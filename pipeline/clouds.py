@@ -23,7 +23,7 @@ GFS, NBM = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com', 'https://noaa-nbm-grib2-
 # the usual share u and ud. Fitted only on airports whose reports mention high cloud; most of the world's do not
 AMOUNT = (.092, .497, .010, -.312, .146, -.096, .116, .384)
 AMOUNT_US = (.047, 1.115, .067, -.263, -.147, .186)
-DATA = 'https://data.skystalker.net/live'
+DATA = 'https://data.skystalker.net/live'            # behind Cloudflare, which turns away Python's own name
 # ln(1 + optical depth): 1, low, middle, high cloud in percent, ln of the water (kg/m2) in the cloudy part, its square
 THICK = (4.0348, .0063, -.0006, -.0004, 1.0517, .0754)
 NAMES = {'t': ':TCDC:entire atmosphere:', 'l': ':LCDC:low cloud layer:', 'm': ':MCDC:middle cloud layer:', 'h': ':HCDC:high cloud layer:', 'w': ':CWAT:entire atmosphere'}
@@ -31,7 +31,7 @@ NAMES = {'t': ':TCDC:entire atmosphere:', 'l': ':LCDC:low cloud layer:', 'm': ':
 
 def get(url, span=None, tries=5):
     for k in range(tries):
-        try: return urllib.request.urlopen(urllib.request.Request(url, headers={'Range': f'bytes={span[0]}-{span[1]}'} if span else {}), timeout=60).read()
+        try: return urllib.request.urlopen(urllib.request.Request(url, headers={**({'Range': f'bytes={span[0]}-{span[1]}'} if span else {}), **({'User-Agent': 'SkyStalker'} if url.startswith(DATA) else {})}), timeout=60).read()
         except Exception:
             if k == tries - 1: raise
             time.sleep(1 + 2 * k)
