@@ -6,7 +6,7 @@ import { SLIDERS, FULL, EXIT, PIN } from './icons.js';
 import { fixed } from './world.js';
 
 const MIN = 6e4, RAD = Math.PI / 180, WEEK = 7 * DAY, LIB = `${FILES.globe}/maplibre-gl`;
-const START = { feed: true, night: true, lights: true, aurora: true, shade: true, names: true }, SWITCHES = { feed: 'Event panel', night: 'Day and night', lights: 'City lights', aurora: 'Aurora', shade: 'Shading: how good the view is', names: 'Names, borders and roads' }, SPEEDS = [1, 2, 4];
+const START = { feed: true, night: true, lights: true, aurora: true, shade: true, names: true, borders: true, roads: true }, SWITCHES = { feed: 'Event panel', night: 'Day and night', lights: 'City lights', aurora: 'Aurora', shade: 'Shading: how good the view is', names: 'Place names', borders: 'Borders', roads: 'Roads' }, SPEEDS = [1, 2, 4];
 const show = () => ({ ...START, ...settings.earth });
 let map, home, from, to, t = Date.now(), list = [], picked = null, view = null, card = null, playing = 0, speed = 1, turnNo = 0, first = true, wide = null, wanted = null, went = false;
 
@@ -42,11 +42,11 @@ function build() {
 
 /* ---- the week and its events ---- */
 async function week(start) {
-  stop(); closeCard(); const me = ++turnNo; from = start; to = start + WEEK; picked = view = null; $('whole').hidden = true; const got = (await ask('during', from, to)).filter(e => !settings.off.includes(e.type)); if (me !== turnNo) return;
+  stop(); closeCard(); const me = ++turnNo; from = start; to = start + WEEK; picked = view = null; $('whole').hidden = true; const got = await ask('during', from, to); if (me !== turnNo) return;
   const now = Date.now(); feedList(got); bar(from, to, 10 * MIN); at(now >= from && now < to ? now : got.length ? clamp(got[0].span[0], from, to) : from); layers();
 }
 function feedList(l) {
-  const s = storm?.series; if (s?.length && !settings.off.includes('aurora')) { const a = [s[0].t, s.at(-1).t + 3 * HOUR]; if (a[1] > from && a[0] < to) l = [{ id: 'aurora', type: 'aurora', title: 'Aurora', span: a, here: !!storm.event?.here, peak: storm.event?.time ?? a[0] }, ...l]; } list = l.sort((a, b) => a.span[0] - b.span[0]);
+  const s = storm?.series; if (s?.length) { const a = [s[0].t, s.at(-1).t + 3 * HOUR]; if (a[1] > from && a[0] < to) l = [{ id: 'aurora', type: 'aurora', title: 'Aurora', span: a, here: !!storm.event?.here, peak: storm.event?.time ?? a[0] }, ...l]; } list = l.sort((a, b) => a.span[0] - b.span[0]);
   $('up').innerHTML = list.map((x, i) => `<li><button data-i="${i}" class="ev"><b>${esc(x.title)}</b> <span></span>${x.here ? `<i title="Can be seen from ${esc(place.name)}">${PIN}<em>${esc(place.name)}</em></i>` : ''}</button></li>`).join('') || '<li class="none">No events this week.</li>'; feed(); say();
 }
 function feed() {
@@ -101,7 +101,7 @@ async function globe() {
 function layers() {
   if (!map?.getSource('path')) return; const s = show(), f = (type, coordinates) => ({ type: 'Feature', properties: {}, geometry: { type, coordinates } });
   map.getSource('path').setData({ type: 'FeatureCollection', features: view?.band ? [f('Polygon', [view.band.ring]), f('LineString', view.band.line)] : [] });
-  for (const id of ['borders', 'roads', 'countries', 'cities', 'towns', 'villages']) map.setLayoutProperty(id, 'visibility', s.names ? 'visible' : 'none');
+  for (const [k, ids] of Object.entries({ borders: ['borders'], roads: ['roads'], names: ['countries', 'cities', 'towns', 'villages'] })) for (const id of ids) map.setLayoutProperty(id, 'visibility', s[k] ? 'visible' : 'none');
 }
 function marker() { home.pin?.remove(); if (!place) return; const d = document.createElement('div'); d.className = 'homepin'; d.innerHTML = `${PIN}<b>${esc(place.name)}</b>`; home.pin = new home.lib.Marker({ element: d, anchor: 'bottom', opacityWhenCovered: '0' }).setLngLat([place.lon, place.lat]).addTo(map); }
 
@@ -142,7 +142,7 @@ void main() {
       if (view && shown !== view) { shown = view; const top = picked.type === 'solar' ? 1 : Math.max(.05, view.best[2]), b = new Float32Array(view.grid.length * 4); for (let i = 0; i < view.grid.length; i++) { b[4 * i] = clamp(view.grid[i] / top, 0, 1); if (view.deep) { b[4 * i + 1] = view.deep[i]; b[4 * i + 2] = view.high[i]; } } gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, grid); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, view.w, view.h, 0, gl.RGBA, gl.FLOAT, b); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); }
       const mat = (k, v) => u[k] && gl.uniformMatrix4fv(u[k], false, v), v4 = (k, v) => u[k] && v && gl.uniform4f(u[k], ...v); mat('u_projection_matrix', d.mainMatrix); mat('u_projection_fallback_matrix', d.fallbackMatrix); v4('u_projection_tile_mercator_coords', d.tileMercatorCoords); v4('u_projection_clipping_plane', d.clippingPlane); v4('u_projection_tile_origin', d.tileOrigin ?? [0, 0, 0, 0]); if (u.u_projection_tile_origin_position) gl.uniform2f(u.u_projection_tile_origin_position, ...(d.tileOriginPosition ?? [0, 0])); if (u.u_projection_transition) gl.uniform1f(u.u_projection_transition, d.projectionTransition);
       const kp = s.aurora ? kpAt(t) : null, one = (k, v) => gl.uniform1f(u[k], v), isSun = picked?.type === 'solar'; gl.uniform3f(u.sun, ...fixed('Sun', t)); gl.uniform3f(u.moon, ...fixed('Moon', t)); gl.uniform3f(u.pole, Math.cos(80.8 * RAD) * Math.cos(72.7 * RAD), -Math.cos(80.8 * RAD) * Math.sin(72.7 * RAD), Math.sin(80.8 * RAD));
-      one('ground', id === 'ground' ? 1 : 0); one('night', s.night ? 1 : 0); one('lit', s.lights && s.night ? 1 : 0); one('near', clamp((map.getZoom() - 5) / 3, 0, 1)); one('kp', kp ?? -1); one('shade', s.shade && view && picked ? 1 : 0); one('solar', isSun ? 1 : 0); gl.uniform1i(u.lamps, 0); gl.uniform1i(u.seen, 1);
+      one('ground', id === 'ground' ? 1 : 0); one('night', s.night ? 1 : 0); one('lit', s.lights ? 1 : 0); one('near', clamp((map.getZoom() - 5) / 3, 0, 1)); one('kp', kp ?? -1); one('shade', s.shade && view && picked ? 1 : 0); one('solar', isSun ? 1 : 0); gl.uniform1i(u.lamps, 0); gl.uniform1i(u.seen, 1);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, grid); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lights); gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.vao); gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null);
     } };
 }
