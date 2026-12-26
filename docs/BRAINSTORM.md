@@ -10,6 +10,7 @@ Last updated 2026-12-26.
 - **Earth view:** a few days around an event, or a chosen week, with every event on the map and play. It shows the line an event takes, and whether the view from home is worth it or travel is needed. Also there to play with.
 - **Sky view:** how the sky and an event look from the visitor's place. Opens on "I'm going outside tonight, what can I see?". Events are pointed out against the constellations; clicking one gives a small popup with a button to its page. Things can be switched on and off, constellations included.
 - **A tab with everything:** search, list and filters. "Almanac" is Claude's suggestion for its name.
+- **Accounts are optional** (2026-12-26). Everyone can change every setting; without an account the settings live only in that browser and can be lost, and the site says so. An account keeps them. No Google and no password: an email address, verified. Claude's proposal, not yet answered: a one-time code by email rather than a link, an optional display name in place of a required user name, on a Cloudflare Worker with D1 and Cloudflare's email sending (in beta; its price and reliability are unchecked), and email alerts driven by the same score as the front page.
 - The main page loads nothing heavy from the start.
 - Work goes directly on `main`.
 
