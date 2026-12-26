@@ -116,13 +116,13 @@ export class SkyView {
     const { g } = this, [ra, dec] = k.radiant, q = this.sky.fixed(ra, dec, this.t), R = hor(q.az, q.alt), e1 = unit([-R[1], R[0], 0]), e2 = [R[1] * e1[2] - R[2] * e1[1], R[2] * e1[0] - R[0] * e1[2], R[0] * e1[1] - R[1] * e1[0]];
     const at = (d, a) => R.map((x, i) => x * Math.cos(d * RAD) + (e1[i] * Math.cos(a) + e2[i] * Math.sin(a)) * Math.sin(d * RAD));
     for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .3, d = 10 + (i * 37 % 23), p = this.put(at(d, a)), e = this.put(at(d + 6 + i % 4 * 2, a)); if (!p || !e) continue; const l = g.createLinearGradient(...p, ...e); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(1, `rgba(255,250,228,${this.show.real ? .4 : .95})`); g.strokeStyle = l; g.lineWidth = this.show.real ? 1 : 2; g.beginPath(); g.moveTo(...p); g.lineTo(...e); g.stroke(); }
-    const p = this.put(R); if (q.alt > 0 && this.inside(p)) { this.ring(p, 13, k.label, k); this.hits.push({ p, r: 12 * RAD * this.b.s, z: 1.5, mark: k }); }
+    const p = this.put(R); if (q.alt > 0 && this.inside(p)) { if (this.show.events) this.ring(p, 13, k.label, k); this.hits.push({ p, r: 12 * RAD * this.b.s, z: 1.5, mark: k }); }
   }
   // an event's own mark: always the same yellow ring and name, so it cannot be taken for a star
   ring(p, r, text, k) { const { g } = this; g.strokeStyle = '#ffd467'; g.lineWidth = this.picked?.id === k?.id ? 3.5 : 2; g.beginPath(); g.arc(...p, r, 0, TAU); g.stroke(); if (text) this.labels.push({ p, t: text, o: 0, c: '#ffd467', f: '600 15px system-ui, sans-serif', dx: r + 7 }); }
   // two bodies close together: one outline around both, and each keeps its own name beside it. Farther apart on the screen, a ring for each
   pairs() {
-    const { g } = this; for (const k of this.up) {
+    if (!this.show.events) return; const { g } = this; for (const k of this.up) {
       if (k.e?.type !== 'pair') continue; const [a, b] = k.bodies.map(n => this.seat[n]); if (!a || !b) continue; const d = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]), far = d > 150, r = Math.max(a.r, b.r) + 9; g.strokeStyle = '#ffd467'; g.lineWidth = this.picked?.id === k.id ? 3.5 : 2; g.beginPath();
       if (far) for (const s of [a, b]) { g.moveTo(s.p[0] + s.r + 8, s.p[1]); g.arc(...s.p, s.r + 8, 0, TAU); } else { const t = Math.atan2(b.p[1] - a.p[1], b.p[0] - a.p[0]); g.arc(...a.p, r, t + TAU / 4, t + TAU * .75); g.arc(...b.p, r, t - TAU / 4, t + TAU / 4); g.closePath(); } g.stroke();
       k.bodies.forEach((n, i) => { const s = [a, b][i]; if (this.picked?.id === n) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(...s.p, s.r + 4, 0, TAU); g.stroke(); } const other = [a, b][1 - i], left = !far && s.p[0] < other.p[0]; this.labels.push({ p: s.p, t: n, o: 0, c: '#ffd467', f: '600 15px system-ui, sans-serif', dx: (far ? s.r + 8 : r) + 7, left }); });
@@ -137,19 +137,19 @@ export class SkyView {
       const p = [hor(mid + a, foot(a)), hor(mid + a + 1.55, foot(a + 1.5)), hor(mid + a + 1.55, high(a + 1.5)), hor(mid + a, high(a))].map(v => this.put(v)); if (p.some(x => !x) || !p.some(x => this.inside(x, 60))) continue;
       const o = (this.show.real ? .25 : .62) * k.strength * Math.cos(a / 76 * 1.57) * (.55 + .45 * Math.sin(a * .9 + 3 * Math.sin(a * .17))), l = g.createLinearGradient(...p[0], ...p[3]); l.addColorStop(0, `rgba(80,230,150,${o * .3})`); l.addColorStop(.12, `rgba(90,240,160,${o})`); l.addColorStop(.5, `rgba(70,190,150,${o * .4})`); l.addColorStop(1, 'rgba(150,90,210,0)'); g.fillStyle = l; g.beginPath(); p.forEach((x, n) => n ? g.lineTo(...x) : g.moveTo(...x)); g.fill();
     }
-    g.restore(); const p = this.put(hor(mid, top * .4)); if (this.inside(p)) { this.labels.push({ p, t: k.label, o: 0, c: '#ffd467', f: '600 15px system-ui, sans-serif', dx: 0 }); this.hits.push({ p, r: 20 * RAD * this.b.s, z: 1.5, mark: k }); }
+    g.restore(); const p = this.put(hor(mid, top * .4)); if (this.inside(p)) { if (this.show.events) this.labels.push({ p, t: k.label, o: 0, c: '#ffd467', f: '600 15px system-ui, sans-serif', dx: 0 }); this.hits.push({ p, r: 20 * RAD * this.b.s, z: 1.5, mark: k }); }
   }
   wanderers(B, sun, time) {
-    const { g } = this, pair = n => this.up.find(k => k.bodies?.includes(n))?.e?.type === 'pair', on = n => this.up.find(k => k.bodies?.includes(n)), lead = k => k.bodies[k.bodies.length - 1], hit = (n, p, r) => { const k = on(n); this.hits.push({ p, r, z: 1, ...(k ? { mark: k, body: n } : { body: n }) }); }, dark = sun < -1, moonR = Math.asin(1737.4 / B.Moon.km), real = moonR * this.b.s, R = Math.max(real, this.show.real ? 3 : this.w < 600 ? 9 : 11), wide = R / real;
+    const { g } = this, on = n => this.up.find(k => k.bodies?.includes(n)), mark = n => this.show.events && on(n), pair = n => mark(n)?.e?.type === 'pair', lead = k => k.bodies[k.bodies.length - 1], hit = (n, p, r) => { const k = on(n); this.hits.push({ p, r, z: 1, ...(k ? { mark: k, body: n } : { body: n }) }); }, dark = sun < -1, moonR = Math.asin(1737.4 / B.Moon.km), real = moonR * this.b.s, R = Math.max(real, this.show.real ? 3 : this.w < 600 ? 9 : 11), wide = R / real;
     for (const [n, [color, r]] of Object.entries(PLANETS)) {
       if (!this.show.bodies && !on(n)) continue;
       const p = B[n].alt > 0 && dark && this.put(B[n].v); if (!this.inside(p, 10)) continue; const seen = this.sheet ? clamp((5.2 - A.Illumination(n, time).mag - this.sheet.thick * this.cloudAt(B[n].v)) / 3, 0, 1) : 1; const grow = clamp(Math.sqrt(100 / this.fov), .9, 1.5), eye = this.show.real && point(A.Illumination(n, time).mag, grow), q = eye ? eye.r : r * grow, c = eye ? PALE[n] : color;
       const s = g.createRadialGradient(...p, 0, ...p, q * 3.2); s.addColorStop(0, c); s.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = (eye ? .2 : .4) * seen; g.fillStyle = s; g.beginPath(); g.arc(...p, q * 3.2, 0, TAU); g.fill(); g.globalAlpha = seen * (eye ? eye.a : 1); g.fillStyle = c; g.beginPath(); g.arc(...p, q, 0, TAU); g.fill(); g.globalAlpha = 1;
-      hit(n, p, 22); this.seat[n] = { p, r: q }; if (pair(n)) continue; if (on(n)) this.ring(p, q + 8, lead(on(n)) === n ? on(n).label : n, on(n)); else if (this.picked?.body === n) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(...p, q + 7, 0, TAU); g.stroke(); this.labels.push({ p, t: n, o: 1, c: '#fff', dx: q + 12 }); } else this.labels.push({ p, t: n, o: 1, c: `rgba(255,255,255,${.45 + .55 * seen})`, dx: q + 6 });
+      hit(n, p, 22); this.seat[n] = { p, r: q }; if (pair(n)) continue; if (mark(n)) this.ring(p, q + 8, lead(on(n)) === n ? on(n).label : n, on(n)); else if (this.picked?.body === n) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(...p, q + 7, 0, TAU); g.stroke(); this.labels.push({ p, t: n, o: 1, c: '#fff', dx: q + 12 }); } else if (this.show.bodies) this.labels.push({ p, t: n, o: 1, c: `rgba(255,255,255,${.45 + .55 * seen})`, dx: q + 6 });
     }
     let s = B.Sun.alt > -1 && this.put(B.Sun.v), m = B.Moon.alt > -1 && this.put(B.Moon.v);
     if (s) { if (Math.abs(s[0]) < 1e5) { const q = g.createRadialGradient(...s, R, ...s, R * 6); q.addColorStop(0, 'rgba(255,244,206,.75)'); q.addColorStop(1, 'rgba(255,244,206,0)'); g.fillStyle = q; g.beginPath(); g.arc(...s, R * 6, 0, TAU); g.fill(); g.fillStyle = '#fff6d6'; g.beginPath(); g.arc(...s, R * .98, 0, TAU); g.fill(); }
-      hit('Sun', s, R + 10); if (on('Sun')) this.ring(s, R + 8, on('Sun').label, on('Sun')); }
+      hit('Sun', s, R + 10); if (mark('Sun')) this.ring(s, R + 8, on('Sun').label, on('Sun')); }
     if (!m || (!this.show.bodies && !on('Moon'))) return;
     if (s && Math.hypot(m[0] - s[0], m[1] - s[1]) < real * 4) {  // an eclipse: discs are drawn larger than life, so their distance is too
       m = [s[0] + (m[0] - s[0]) * wide, s[1] + (m[1] - s[1]) * wide]; g.save(); g.beginPath(); g.arc(...s, R, 0, TAU); g.clip(); g.fillStyle = '#23304a'; g.beginPath(); g.arc(...m, R, 0, TAU); g.fill(); g.restore(); return;
@@ -159,7 +159,7 @@ export class SkyView {
     const dim = this.sheet ? clamp((9 - this.sheet.thick * this.cloudAt(B.Moon.v)) / 8, 0, 1) : 1, glow = g.createRadialGradient(...m, R, ...m, R * 5); glow.addColorStop(0, `rgba(226,232,250,${.28 * lit * (1 - red) * dim})`); glow.addColorStop(1, 'rgba(226,232,250,0)'); g.fillStyle = glow; g.beginPath(); g.arc(...m, R * 5, 0, TAU); g.fill();
     const veil = this.sheet ? this.sheet.thick * this.cloudAt(B.Moon.v) : 0; g.save(); g.globalAlpha = clamp((8.5 - veil) / 7, 0, 1); g.translate(...m); g.rotate(ang); g.fillStyle = dark ? '#39435a' : 'rgba(150,180,212,.35)'; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
     g.fillStyle = red ? `rgb(${[244, 240, 226].map((x, i) => Math.round(x + ([176, 78, 52][i] - x) * red))})` : '#f6f1e0'; g.beginPath(); g.arc(0, 0, R, -Math.PI / 2, Math.PI / 2); g.ellipse(0, 0, R * Math.abs(2 * lit - 1), R, 0, Math.PI / 2, Math.PI * 1.5, lit < .5); g.fill(); g.restore();
-    hit('Moon', m, R + 10); this.seat.Moon = { p: m, r: R }; if (pair('Moon')) return; if (on('Moon')) this.ring(m, R + 8, lead(on('Moon')) === 'Moon' ? on('Moon').label : 'Moon', on('Moon')); else this.labels.push({ p: m, t: 'Moon', o: 1, c: `rgba(255,255,255,${.45 + .55 * clamp((8.5 - veil) / 7, 0, 1)})`, dx: R + 6 });
+    hit('Moon', m, R + 10); this.seat.Moon = { p: m, r: R }; if (pair('Moon')) return; if (mark('Moon')) this.ring(m, R + 8, lead(on('Moon')) === 'Moon' ? on('Moon').label : 'Moon', on('Moon')); else if (this.show.bodies) this.labels.push({ p: m, t: 'Moon', o: 1, c: `rgba(255,255,255,${.45 + .55 * clamp((8.5 - veil) / 7, 0, 1)})`, dx: R + 6 });
   }
   names() {
     const { g } = this, used = []; g.textBaseline = 'middle';

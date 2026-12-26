@@ -10,7 +10,7 @@ import { SkyView, horizonColor, vec, turn } from './sky.js';
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
-const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
+const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
 const show = () => ({ ...START, ...settings.sky });
 let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
 
@@ -77,9 +77,9 @@ async function starsFrom(url) {
 }
 const spotOf = (x, t) => x.star ? null : x.radiant ? sky.fixed(...x.radiant, t) : x.pole ? { az: x.pole === 'south' ? 180 : 0, alt: x.best.alt } : x.body ? sky.at(x.body, t) : null;
 function marks() {
-  const s = show(), out = [], taken = new Set(), same = e => Math.abs(e.night - (night.day ? sky.nightOf(night.mid) : night.mid)) < DAY / 2;
+  const out = [], taken = new Set(), same = e => Math.abs(e.night - (night.day ? sky.nightOf(night.mid) : night.mid)) < DAY / 2;
   for (const e of around) {
-    const mine = e.id === came?.id; if (!s.events && !mine) continue; let k = null;
+    const mine = e.id === came?.id; let k = null;
     if (e.type === 'meteor') { const d = SHOWERS[e.name]; let top = 0, best = 0; for (let m = night.from; m <= night.to; m += 3 * STEP) { const r = meteorRate(sky, d, e.peak, m); if (r > top) { top = r; best = m; } } if (top < 3 && !mine) continue; const u = uptime(m => sky.fixed(d.ra, d.dec, m), 0, -10); if (u) k = { radiant: e.radiant, ...u, best: { ...sky.fixed(d.ra, d.dec, best || u.best.m), m: best || u.best.m }, rate: top, label: `${e.name}s` }; }
     else if (e.type === 'solar') { if (night.day && same(e)) k = { bodies: ['Moon', 'Sun'], body: 'Sun', from: night.from, to: night.to, best: { ...sky.at('Sun', e.time), m: e.time }, label: e.title }; }
     else if (night.day) continue;
@@ -89,7 +89,7 @@ function marks() {
     if (k && e.type === 'lunar') { const h = (e.half[1] || e.half[0]) * MIN; k.from = Math.max(k.from, e.peak - h); k.to = Math.min(k.to, e.peak + h); }      // the eclipse, not the whole night of the Moon
     if (k) out.push({ id: e.id, e, title: e.title, ...k });
   }
-  if ((s.events || came?.id === 'aurora') && !night.day && storm?.event?.here && storm.news && storm.event.time > night.from - HOUR && storm.event.time < night.to) out.push({ id: 'aurora', e: storm.event, title: storm.event.title, pole: storm.event.dir, strength: storm.event.wow, from: night.from, to: night.to, best: { az: storm.event.dir === 'south' ? 180 : 0, alt: storm.event.alt, m: storm.event.time }, label: storm.event.title });
+  if (!night.day && storm?.event?.here && storm.news && storm.event.time > night.from - HOUR && storm.event.time < night.to) out.push({ id: 'aurora', e: storm.event, title: storm.event.title, pole: storm.event.dir, strength: storm.event.wow, from: night.from, to: night.to, best: { az: storm.event.dir === 'south' ? 180 : 0, alt: storm.event.alt, m: storm.event.time }, label: storm.event.title });
   // one thing in the sky carries one mark: the rarer event on it wins, and the other stays in the list
   out.sort((a, b) => b.e.wow - a.e.wow); view.marks = out.filter(k => { if (!k.bodies) return true; if (k.bodies.some(b => taken.has(b))) return false; k.bodies.forEach(b => taken.add(b)); return true; });
   list = out.map(k => ({ ...k, mark: k })); if (!night.day) for (const b of ['Moon', 'Venus', 'Jupiter', 'Saturn', 'Mars', 'Mercury']) if (!out.some(k => k.bodies?.includes(b) && k.e.type !== 'pair')) { const u = uptime(m => sky.at(b, m), b === 'Mercury' ? 4 : UP.alt); if (u) list.push({ id: b, body: b, title: b, ...u }); }

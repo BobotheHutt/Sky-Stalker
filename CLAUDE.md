@@ -26,6 +26,7 @@ Read `docs/BRAINSTORM.md` next. It says which step the project is on and what ha
 - Check premises with a test before building on them. Do not enter data from memory as fact.
 - Our own calculation ships only if it beats the baseline on held-out data. Otherwise use the official source and credit it.
 - No social media or personal reports (EarthTracker's rule). See the open conflict about comets in `docs/BRAINSTORM.md`.
+- Each control does one thing of its own and does not change what another control governs (owner, 2026-12-26). Things may interact, but not be tied together. Not a 100% rule: when tying seems right, ask.
 - The main page must not load a heavy object from the start (owner, 2026-12-26). Heavy things load only when asked for.
 - No bandaids: when code is replaced, take the old code out.
 
