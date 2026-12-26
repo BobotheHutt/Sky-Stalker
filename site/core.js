@@ -8,7 +8,7 @@ import { Clouds, load as loadClouds, loadUsual, sayClouds, percent, through } fr
 
 export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), cap = s => s[0].toUpperCase() + s.slice(1);
 
-/* ---- everything a visitor has chosen, in one record: kept in this browser, and able to move into an account as it is ---- */
+/* ---- everything a visitor has chosen, in one record: kept in this browser ---- */
 const KEY = 'skystalker', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 export const settings = { place: null, off: [], reach: 'country', follow: [], fav: [], recent: [], ...read() };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage off */ } };
