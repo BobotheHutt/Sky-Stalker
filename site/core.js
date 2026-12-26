@@ -108,7 +108,7 @@ function enter(module, { view: name, id }, query) {
 async function go(address, push = true, y = 0) {
   const u = new URL(address, location.href), to = routeOf(u.pathname), me = ++going; let next; try { next = await views[to.view](); } catch { location.href = u.href; return; } if (me !== going) return;
   if (push) { history.replaceState({ y: scrollY }, ''); history.pushState({ y: 0 }, '', u); }
-  turn++; view.leave?.(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); $('view').innerHTML = ''; scrollTo(0, 0); enter(next, to, u.searchParams); if (Date.now() - since > HOUR / 2) settle(); $('view').focus({ preventScroll: true }); await open(y);
+  turn++; view.leave?.(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); $('setMenu').hidePopover(); $('view').innerHTML = ''; scrollTo(0, 0); enter(next, to, u.searchParams); if (Date.now() - since > HOUR / 2) settle(); $('view').focus({ preventScroll: true }); await open(y);
 }
 // back where the page was, once it is long enough again, unless the visitor has moved on
 function scrollBack(y, current) { if (!y) return; const until = performance.now() + 2500; let moved = false; for (const n of ['wheel', 'touchstart', 'keydown']) addEventListener(n, () => { moved = true; }, { once: true, passive: true }); const step = () => { if (moved || !current()) return; scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && performance.now() < until) requestAnimationFrame(step); }; step(); }
@@ -162,18 +162,19 @@ async function aurora(me) {
   if (me === run) redraw();
 }
 
-/* ---- the site's settings, in the box behind the gear ---- */
+/* ---- the site's settings: a small menu under the gear, one row for each, in force as soon as it is changed ---- */
 const CHOICES = () => [
-  ['look', 'Appearance', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Same as device']], settings.look ?? 'dark'], ['red', 'Red light for night eyes', [['', 'Off'], ['1', 'On']], settings.red ? '1' : ''],
-  ['clock', 'Clock', [['12', '12-hour'], ['24', '24-hour']], h12() ? '12' : '24'], ['units', 'Distance', [['mi', 'Miles'], ['km', 'Kilometers']], miles() ? 'mi' : 'km'], ['height', 'Height in the sky', [['', 'Words'], ['deg', 'Degrees']], settings.height ?? ''],
-  ['range', 'How far you\u2019d go for an event', RANGE[miles() ? 'mi' : 'km'].map((n, i) => [String(i), n ? `${n.toLocaleString('en-US')} ${unit()}` : 'Just here']), String(settings.range ?? 0)]];
-const drawSettings = () => { $('choices').innerHTML = CHOICES().map(([k, name, l, now]) => `<fieldset class="seg"><legend>${name}</legend><div>${l.map(([v, t]) => `<label><input type="radio" name="${k}" value="${v}" ${v === now ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join(''); };
+  ['look', 'Appearance', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Device']], settings.look ?? 'dark'], ['red', 'Red light', [['', 'Off'], ['1', 'On']], settings.red ? '1' : ''],
+  ['clock', 'Clock', [['12', '12-hour'], ['24', '24-hour']], h12() ? '12' : '24'], ['units', 'Distance', [['mi', 'Miles'], ['km', 'Kilometers']], miles() ? 'mi' : 'km'], ['height', 'Height', [['', 'Words'], ['deg', 'Degrees']], settings.height ?? ''],
+  ['range', 'Event range', RANGE[miles() ? 'mi' : 'km'].map((n, i) => [String(i), n ? `${n.toLocaleString('en-US')} ${unit()}` : 'Just here']), String(settings.range ?? 0)]];
+const drawSettings = () => { $('setMenu').innerHTML = CHOICES().map(([k, name, l, now]) => `<label><span>${name}</span><select name="${k}">${l.map(([v, t]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join(''); };
 const lightNow = matchMedia('(prefers-color-scheme: light)');
 // index.html does the same before the page is first drawn
 function wear() { const c = document.documentElement.classList, light = settings.look === 'light' || settings.look === 'auto' && lightNow.matches; c.toggle('light', light && !settings.red); c.toggle('red', !!settings.red); document.querySelector('meta[name=theme-color]').content = light && !settings.red ? '#f5f6fa' : '#0a0f1d'; }
 lightNow.onchange = wear; wear();
-$('setBtn').innerHTML = GEAR; $('setBtn').onclick = () => { drawSettings(); $('setDlg').showModal(); };
-$('choices').onchange = ev => { const { name, value } = ev.target; Object.assign(settings, { [name]: name === 'range' ? +value : name === 'red' ? !!value : value }); store(); wear(); around(); if (name === 'units') { drawSettings(); $('choices').querySelector(`[value=${value}]`).focus(); } if (name === 'range' || name === 'units') document.body.dataset.view === 'front' ? open() : redraw(); else redraw(); };
+$('setBtn').innerHTML = GEAR;
+$('setMenu').addEventListener('beforetoggle', ev => { if (ev.newState !== 'open') return; drawSettings(); const b = $('setBtn').getBoundingClientRect(); Object.assign($('setMenu').style, { top: `${b.bottom + 8}px`, right: `${document.documentElement.clientWidth - b.right}px` }); });
+$('setMenu').onchange = ev => { const { name, value } = ev.target; Object.assign(settings, { [name]: name === 'range' ? +value : name === 'red' ? !!value : value }); store(); wear(); around(); if (name === 'units') { drawSettings(); $('setMenu').querySelector('[name=units]').focus(); } if (name === 'range' || name === 'units') document.body.dataset.view === 'front' ? open() : redraw(); else redraw(); };
 
 /* ---- the place. Home is kept in the settings; a place being visited lasts as long as this browser tab, and every view follows it ---- */
 const MOST = 5;

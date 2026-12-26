@@ -22,7 +22,7 @@
     <nav aria-label="Views"><a href="/" aria-current="page">Front page</a><a href="/events">All events</a><a href="/earth">Earth view</a><a href="/sky">Sky view</a></nav>
     <button id="homeBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4.5l8 7M6.5 10v9h11v-9"/></svg><span></span></button>
     <button id="placeBtn" aria-haspopup="dialog" title="Change the place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="placeName"></span><svg class="down" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
-    <button id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings"></button>
+    <button id="setBtn" popovertarget="setMenu" aria-label="Settings" title="Settings"></button>
   </div>
 </header>
 <main class="wrap">
@@ -40,9 +40,7 @@
     <div class="acts"><button type="button" data-close>Close</button></div>
   </form>
 </dialog>
-<dialog id="setDlg" aria-labelledby="setH">
-  <form method="dialog"><h2 id="setH">Settings</h2><div id="choices"></div><div class="acts"><button class="main">Done</button></div></form>
-</dialog>
+<div id="setMenu" popover role="group" aria-label="Settings"></div>
 <script type="module" src="/app.js"></script>
 </body>
 </html>
