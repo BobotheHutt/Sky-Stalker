@@ -1,6 +1,7 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
 import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText } from './core.js';
+import { GEAR, FULL, EXIT } from './icons.js';
 import { height, direction, clamp, count, UP } from './rank.js';
 import { makeSky, meteorRate } from './events.js';
 import { SHOWERS } from './record.js';
@@ -9,8 +10,6 @@ import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180, wanted = new URLSearchParams(location.search).get('event');
 const START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: false, red: false, site: 'dark' }, SWITCHES = { feed: 'List of the night', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names', clouds: 'Clouds (amount, not shape)', red: 'Red light for night eyes' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
-const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, FULL = icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'), EXIT = icon('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>');
-const GEAR = icon(`<path d="${Array.from({ length: 32 }, (_, i) => { const a = (i - .5) / 32 * 2 * Math.PI, r = i % 4 < 2 ? 9.6 : 7; return `${i ? 'L' : 'M'}${(12 + r * Math.sin(a)).toFixed(2)} ${(12 - r * Math.cos(a)).toFixed(2)}`; }).join('')}z"/><circle cx="12" cy="12" r="3"/>`);
 const show = () => ({ ...START, ...settings.sky });
 let sky, view, stars, night, list = [], came = null, playing = 0, around = [], turnNo = 0;
 

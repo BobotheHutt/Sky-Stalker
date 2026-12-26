@@ -38,10 +38,11 @@ export function makeSky(lat, lon) {
 // Faintest star visible overhead at a dark site, from the Moon's height and phase (sky brightness, then the usual limiting-magnitude formula)
 // site: how much brighter than a natural sky the place's own lights make it
 export const SITES = { dark: 1, suburb: 8, city: 40 };
+const moonMag = new Map();                                    // the Moon's brightness, asked for again and again at the same moments
 export function faintest(sky, m, site = 1) {
   const moon = sky.at(Body.Moon, m), sun = sky.at(Body.Sun, m);
   let glow = site;                                              // 1 = a natural dark sky, 21.8 mag per square arcsecond
-  if (moon.alt > 0) { const lit = A.Illumination(Body.Moon, T(m)).mag; glow += 32 * 10 ** (-0.4 * (lit + 12.7)) * Math.sin(moon.alt * RAD) ** 0.5; }
+  if (moon.alt > 0) { let lit = moonMag.get(m); if (lit === undefined) { if (moonMag.size > 40000) moonMag.clear(); moonMag.set(m, lit = A.Illumination(Body.Moon, T(m)).mag); } glow += 32 * 10 ** (-0.4 * (lit + 12.7)) * Math.sin(moon.alt * RAD) ** 0.5; }
   if (sun.alt > -18) glow += 10 ** ((sun.alt + 18) / 3.2) - 1;
   const sb = 21.8 - 2.5 * Math.log10(glow);
   return 7.93 - 5 * Math.log10(10 ** (4.316 - sb / 5) + 1);
@@ -59,13 +60,19 @@ function bearing(p, q) { const d = (q.az - p.az) * RAD, a = p.alt * RAD, b = q.a
 export const WOW = { total: 1, annular: .6 };
 const closeness = (moon, d) => moon ? .22 * Math.exp(-d / 1.5) : .42 * Math.exp(-d / .7);
 
-const LOCAL = {
+// the part of the Sun's face covered, from its and the Moon's apparent radius and their distance
+export function covered(s, m, d) {
+  if (d >= s + m) return 0; if (d <= Math.abs(s - m)) return m >= s ? 1 : (m / s) ** 2;
+  const a = Math.acos(clamp((d * d + s * s - m * m) / (2 * d * s), -1, 1)), b = Math.acos(clamp((d * d + m * m - s * s) / (2 * d * m), -1, 1)); return (s * s * (a - Math.sin(2 * a) / 2) + m * m * (b - Math.sin(2 * b) / 2)) / (Math.PI * s * s);
+}
+
+export const LOCAL = {
   solar(sky, e) {
     const p = e.peak, l = A.SearchLocalSolarEclipse(T(p - DAY / 2), sky.obs), near = Math.abs(ms(l.peak.time) - p) < DAY / 3;
     const here = near && (l.peak.altitude > 0 || l.partial_begin.altitude > 0 || l.partial_end.altitude > 0);
-    // when the greatest moment is below the horizon, the best view is at the end that is above it
-    const time = !here ? p : l.peak.altitude > 0 ? ms(l.peak.time) : l.partial_begin.altitude > 0 ? ms(l.partial_begin.time) + 5 * MIN : ms(l.partial_end.time) - 5 * MIN;
-    const cover = !here ? 0 : l.peak.altitude > 0 ? l.obscuration : l.obscuration / 4, kind = here && l.peak.altitude > 0 ? l.kind : here ? 'partial' : null;
+    // when the greatest moment is below the horizon, the best view is the deepest one while the Sun is up, near sunrise or sunset
+    let time = p, cover = 0; if (here && l.peak.altitude > 0) { time = ms(l.peak.time); cover = l.obscuration; } else if (here) for (let m = ms(l.partial_begin.time); m <= ms(l.partial_end.time); m += MIN) { const s = sky.at(Body.Sun, m), o = sky.at(Body.Moon, m); if (s.alt < 0) continue; const c = covered(Math.asin(695700 / s.km), Math.asin(1737.4 / o.km), sky.sep(Body.Sun, Body.Moon, m) * RAD); if (c > cover) { cover = c; time = m; } }
+    const kind = here && l.peak.altitude > 0 ? l.kind : here ? 'partial' : null;
     const  pct = Math.min(99, Math.round(cover * 100));
     const s = sky.at(Body.Sun, time), m = sky.at(Body.Moon, time);
     return {
@@ -104,7 +111,7 @@ const LOCAL = {
       body: b, time: t, here: h > 0, wow: h > 0 ? most * ease(h, -4, 28) : 0,
       gear: { Jupiter: 'Your eyes. Binoculars show up to four of its moons', Saturn: 'Your eyes. A small telescope shows the rings' }[b] ?? 'Just your eyes',
       why: h <= 0 ? 'It does not clear the horizon here.' : { Mercury: 'It stays close to the horizon, so a clear view is needed.', Venus: 'It outshines every star and planet. The weeks on either side are nearly as good.', Mars: 'A steady orange light. Mars comes around like this only about every 26 months.', Jupiter: 'It is brighter than any star. The weeks on either side are nearly as good.', Saturn: 'A steady yellow light. The weeks on either side are nearly as good.' }[b],
-      ...looks(b, t),
+      ...(sky.quick ? {} : looks(b, t)),
     };
   },
   pair(sky, e) {

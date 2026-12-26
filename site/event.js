@@ -23,7 +23,7 @@ export function draw() {
   const steps = stages.length ? `<section><h2>Step by step</h2><ol class="steps">${stages.map(s => `<li class="${s.up ? '' : 'dim'}"><b>${clock(s.m)}</b>${s.name}${s.up ? '' : ', below the horizon here'}</li>`).join('')}</ol></section>` : '';
   $('view').innerHTML = `<article class="event">${top}
 <div class="head"><div><p class="kick">${out ? `${far(e.there.km)} away, ${lower(inDays(e.time))}` : inDays(e.time)}</p><h1>${e.title}</h1><p class="when">${date(e.time, true)}${e.here ? `, ${clock(e.time)}` : ''}</p></div>
-<div class="acts">${aurora ? '' : `<button class="main" data-follow="${e.id}" aria-pressed="${follows(e.id)}">${follows(e.id) ? 'Following' : 'Follow'}</button>`}${e.here && !aurora ? `<a class="btn" href="/sky?event=${e.id}">See it in the sky</a>` : ''}<button data-cal>Add to calendar</button></div></div>
+<div class="acts">${aurora ? '' : `<button class="main" data-follow="${e.id}" aria-pressed="${follows(e.id)}">${follows(e.id) ? 'Following' : 'Follow'}</button>`}${`<a class="btn" href="/earth?event=${e.id}">See it on the Earth</a>`}${e.here && !aurora ? `<a class="btn" href="/sky?event=${e.id}">See it in the sky</a>` : ''}<button data-cal>Add to calendar</button></div></div>
 <p class="lede">${e.what} ${e.why}${years(e) ? ` ${years(e)}` : ''}${more ? ` ${more}` : ''}</p>${e.warn ? `<p class="warn">${e.warn}</p>` : ''}
 <dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
 ${curve && e.here ? strip(e, curve) : ''}${steps}${next.length ? `<section class="wide"><h2>The next ones</h2><ul class="rows">${next.map(x => row({ e: x, away: !x.here && !!x.there })).join('')}</ul></section>` : ''}</article>`;

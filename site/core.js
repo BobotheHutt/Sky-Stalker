@@ -58,7 +58,7 @@ export function calendar(e) {
 }
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */
 let worker, calls = 0, page = null; const waiting = new Map();
-const here = async (q, args) => { page ??= (await import('./events.js')).localizer(place, world); return page[q](...args); };
+const here = async (q, args) => { page ??= (await import('./world.js')).everything(place, world); return page[q](...args); };
 function begin() {
   page = null; for (const w of waiting.values()) w.done(new Promise(() => {})); waiting.clear();
   if (worker === undefined) try { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { waiting.get(data.id)?.done(data.out); waiting.delete(data.id); }; worker.onerror = () => { worker = null; for (const w of waiting.values()) w.done(here(w.q, w.args)); waiting.clear(); }; } catch { worker = null; }
@@ -97,11 +97,12 @@ async function aurora(me) {
     const hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t))), top = hrs.reduce((p, c) => c.kp > p.kp ? c : p, { kp: -1 });
     if (top.kp < 0) storm = { text: 'No dark sky in the forecast period' };
     else {
-      const p = rules.auroraChance(top.kp, need), word = p < .03 ? 'Very unlikely here' : p < .2 ? 'Unlikely here' : p < .5 ? 'Possible here' : 'Likely here', seen = rules.auroraView(top.kp, need);
+      const p = rules.auroraChance(top.kp, need), word = `${rules.chanceWord(p)} here`, seen = rules.auroraView(top.kp, need);
       storm = { text: `${word} in the next three days` };
       storm.news = p >= .03 || seen.there?.wow > .02;
       storm.event = { id: 'aurora', type: 'aurora', time: top.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, top.kp - need) * 32), dir: pole, sun: -18, ...seen, gear: `Your eyes and a clear view to the ${pole}`, title: `Aurora: ${word.replace(' here', p < .2 ? ' here' : '').toLowerCase()}`, what: 'Storms from the Sun make the aurora reach farther from the poles.', why: `The storm forecast peaks at Kp ${Math.round(top.kp * 10) / 10} on a scale of 0 to 9${need < 9.5 ? `, and about ${Math.max(0, Math.round(need))} brings it to the ${pole}ern horizon here` : ''}.` };
     }
+    storm.series = next;
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
   if (me === run) { view.draw(); drawTonight(); }
 }
@@ -121,7 +122,7 @@ async function places() {
   if (cities) return cities; const r = await fetch('/data/places.txt'); if (!r.ok) throw new Error(r.status); const [z, ...l] = (await r.text()).split('\n'), zones = z.split('|');
   return cities = l.map(s => { const [name, country, state, lat, lon, tz] = s.split('|'); return { name, country, state, lat: +lat, lon: +lon, tz: zones[tz], key: plain(name) }; });
 }
-const nearest = async (lat, lon) => { const k = Math.cos(lat * Math.PI / 180), far = c => (c.lat - lat) ** 2 + (((c.lon - lon + 540) % 360 - 180) * k) ** 2; return (await places()).reduce((p, c) => far(c) < far(p) ? c : p); };
+const nearest = async (lat, lon, within) => { const k = Math.cos(lat * Math.PI / 180), far = c => (c.lat - lat) ** 2 + (((c.lon - lon + 540) % 360 - 180) * k) ** 2; const l = within ? (await places()).filter(c => c.country === within) : await places(); return l.length ? l.reduce((p, c) => far(c) < far(p) ? c : p) : null; };
 const same = (a, b) => !!a && !!b && Math.abs(a.lat - b.lat) < .02 && Math.abs(a.lon - b.lon) < .02;
 const full = c => `${c.name}, ${c.state ? `${c.state}, ` : ''}${country(c.country)}`, label = p => p.label ?? p.name;
 const keep = ({ name, label, country, lat, lon, tz }) => ({ name, label, country, lat, lon, tz });
@@ -163,6 +164,21 @@ async function everywhere() {
     if (me !== typed) return; offer(l); say(l.length ? 'Results from OpenStreetMap' : 'Nothing was found with that name.');
   } catch { if (me === typed) say('The search could not be reached. Try again.'); }
 }
+// a point on the map as a place: named by OpenStreetMap (one question a second at most, its limit), with the time zone of the nearest city
+let asked = 0;
+export async function placeAt(lat, lon) {
+  const c = await nearest(lat, lon).catch(() => null), km = c ? 111 * Math.hypot(c.lat - lat, ((c.lon - lon + 540) % 360 - 180) * Math.cos(lat * Math.PI / 180)) : 1e9, off = Math.round(lon / 15), at = `${Math.abs(lat).toFixed(1)}\u00b0 ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(1)}\u00b0 ${lon < 0 ? 'W' : 'E'}`;
+  const p = { lat: +lat.toFixed(3), lon: +lon.toFixed(3), name: at, label: at, country: km < 300 ? c.country : '', tz: km < 300 ? c.tz : off ? `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` : 'Etc/GMT' };
+  return { ...p, naming: (async () => {
+    const wait = asked + 1100 - Date.now(); asked = Math.max(Date.now(), asked + 1100); if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
+    try { const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&accept-language=en&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`), a = (await r.json()).address; if (!a) return p; const cc = (a.country_code ?? '').toUpperCase(), name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? a.state ?? a.country; return { ...p, name, country: cc || p.country, tz: (cc && cc !== p.country && (await nearest(lat, lon, cc))?.tz) || p.tz, label: [...new Set([name, a.state, cc ? country(cc) : ''].filter(Boolean))].join(', ') }; } catch { return p; }
+  })() };
+}
+export const saved = p => settings.fav.some(f => same(f, p));
+export function save(p) { if (saved(p)) return true; if (settings.fav.length >= MOST) return false; settings.fav = [...settings.fav, keep(p)]; store(); return true; }
+// to another view as a visit to this place
+export function visit(p, href) { if (!settings.place) { settings.place = keep(p); store(); } else session(same(p, settings.place) ? null : keep(p)); location.href = href; }
+
 $('find').oninput = search; $('placeForm').onsubmit = ev => { ev.preventDefault(); hits.length ? goTo(hits[0]) : everywhere(); };
 $('found').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; 'osm' in b.dataset ? everywhere() : goTo(hits[+b.dataset.hit]); };
 $('placeBtn').onclick = () => { $('find').value = ''; say(''); offer([]); rows(); $('placeDlg').showModal(); };

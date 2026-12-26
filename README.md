@@ -17,10 +17,12 @@ A static site. The only build step writes the page of each event.
 | `site/worker.js` | Runs `events.js` away from the page |
 | `tools/build-pages.mjs` | Makes the published site in `_site/` on every deploy: a page for the list, Sky view and each event, and a version on every file so old and new can never mix. For a local copy, run it and serve `_site/` with `.html` added to addresses |
 | `site/skyview.js`, `site/sky.js` | Sky view: the words, switches and cards, and the drawing. The stars load after the words |
+| `site/earth.js`, `site/world.js` | Earth view: the globe, its drawing on the graphics chip and the popup; and the view of an event from everywhere, eclipse paths and times |
+| `site/data/land.webp`, `lights.webp` | Land and sea (Natural Earth, public domain) and city lights (NASA, public domain), made by `tools/build-land.py` and `tools/build-lights.py` |
 | `site/data/places.txt`, `zones.json` | Cities of 15,000 or more, loaded when the visitor searches, and the largest city of each time zone (GeoNames, CC BY 4.0). Made by `tools/build-places.mjs` |
 | `site/data/us-zip.txt` | US ZIP codes (GeoNames, CC BY 4.0) |
 | `site/data/stars.json` | Stars and constellation lines, made by `tools/build-stars.mjs` from d3-celestial (BSD-3-Clause) |
-| `site/vendor/` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), Bricolage Grotesque (OFL) |
+| `site/vendor/` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), Bricolage Grotesque (OFL), [MapLibre GL](https://maplibre.org/) 6.23.1 (BSD-3-Clause), loaded by Earth view only. Towns, roads and borders come from [OpenFreeMap](https://openfreemap.org/), place names from OpenStreetMap |
 | `tools/test-events.mjs` | Checks: `node tools/test-events.mjs` |
 | `tools/dump.mjs` | Prints the front page's order for a place: `node tools/dump.mjs 39 -98` |
 

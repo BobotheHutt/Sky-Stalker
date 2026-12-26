@@ -41,6 +41,7 @@ export function auroraKp(lat, lon) {
 }
 // how likely the aurora is at a place, as a degree: half where the forecast Kp just meets the Kp needed
 export const auroraChance = (kp, need) => 1 / (1 + Math.exp((need - kp) / .6));
+export const chanceWord = p => p < .03 ? 'Very unlikely' : p < .2 ? 'Unlikely' : p < .5 ? 'Possible' : 'Likely';
 // the aurora as an event: how striking it would be here (low on the horizon, then overhead in a storm that reaches farther), and how far toward the pole it is likely
 export function auroraView(kp, need) {
   const view = n => .25 * auroraChance(kp, n) + .65 * auroraChance(kp, n + 2.4), km = (need - kp + .6) * 2.05 * 111;

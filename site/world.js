@@ -1,0 +1,82 @@
+// Events seen from the whole Earth: when each is under way somewhere, how good the view is from everywhere, and an eclipse's path.
+// The view from a point is the same calculation as on every other page (LOCAL in events.js), on a faster sky good enough to shade a map.
+import * as A from './vendor/astronomy.js';
+import { localizer, localEvent, makeSky, covered, LOCAL, WOW } from './events.js';
+import { shadow } from './record.js';
+import { clamp } from './rank.js';
+
+const { Body } = A, DAY = 864e5, HOUR = 36e5, MIN = 6e4, RAD = Math.PI / 180, RE = 6378.137, FLAT = .99664719, RSUN = 695700, RMOON = 1737.4;
+const T = m => A.MakeTime(new Date(m)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(a[0], a[1], a[2]);
+
+// where a body is from the middle of the Earth, in km, in directions fixed to the ground: x to 0 N 0 E, y to 90 E, z to the north pole
+const kept = new Map();
+export function fixed(body, m) {
+  const k = body + m, hit = kept.get(k); if (hit) return hit; const t = T(m), v = A.RotateVector(A.Rotation_EQJ_EQD(t), A.GeoVector(body, t, true)), g = A.SiderealTime(t) * 15 * RAD, c = Math.cos(g) * A.KM_PER_AU, s = Math.sin(g) * A.KM_PER_AU, out = [v.x * c + v.y * s, v.y * c - v.x * s, v.z * A.KM_PER_AU];
+  if (kept.size > 150000) kept.clear(); kept.set(k, out); return out;
+}
+const upAt = (lat, lon) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)];
+function ground(lat, lon) { const n = upAt(lat, lon), N = RE / Math.sqrt(1 - (1 - FLAT * FLAT) * n[2] * n[2]); return [N * n[0], N * n[1], N * FLAT * FLAT * n[2]]; }
+
+function quickSky(lat, lon) {
+  const n = upAt(lat, lon), p = ground(lat, lon), e = [-Math.sin(lon * RAD), Math.cos(lon * RAD), 0], north = [-n[2] * Math.cos(lon * RAD), -n[2] * Math.sin(lon * RAD), Math.cos(lat * RAD)], off = -lon / 360 * DAY;
+  const look = (v, km) => { const alt = Math.asin(clamp(dot(v, n) / km, -1, 1)) / RAD; return { alt: alt + (alt > -2 ? A.Refraction('normal', alt) : 0), az: (Math.atan2(dot(v, e), dot(v, north)) / RAD + 360) % 360, km }; };
+  const at = (b, m) => { const v = sub(fixed(b, m), p); return look(v, len(v)); };
+  return { quick: true, lat, lon, at, fixed: (ra, dec, m) => { const h = ra * RAD - A.SiderealTime(T(m)) * 15 * RAD, c = Math.cos(dec * RAD); return look([c * Math.cos(h), c * Math.sin(h), Math.sin(dec * RAD)], 1); },
+    nightOf: m => Math.round((m - off) / DAY) * DAY + off, sep: (a, b, m) => { const u = sub(fixed(a, m), p), v = sub(fixed(b, m), p); return Math.acos(clamp(dot(u, v) / len(u) / len(v), -1, 1)) / RAD; } };
+}
+
+/* ---- solar eclipses ---- */
+// n is straight up there; the air lifts the Sun by about half a degree, so it is in view until it is that far below the horizon
+function faces(p, S, M, n) { const u = sub(S, p), v = sub(M, p), a = len(u), b = len(v), x = [u[0] / a - v[0] / b, u[1] / a - v[1] / b, u[2] / a - v[2] / b]; return { s: Math.asin(RSUN / a), m: Math.asin(RMOON / b), d: 2 * Math.asin(len(x) / 2), up: dot(u, n) / a > -.0099 }; }
+function eclipse(e) {
+  const step = 4 * MIN, t0 = Math.round(e.peak / MIN) * MIN, all = []; for (let k = -54; k <= 54; k++) all.push([fixed(Body.Sun, t0 + k * step), fixed(Body.Moon, t0 + k * step)]);
+  const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  // from one place: the most of the Sun covered while it is up, and how far inside the path the place is (above 0: total or annular there)
+  return (lat, lon) => {
+    const p = ground(lat, lon), n = upAt(lat, lon); let best = 0, low = 9, at = 0, was = null; for (let k = 0; k < all.length; k++) { const f = faces(p, ...all[k], n); if (was && was.up !== f.up && Math.min(was.d, f.d) < .012) { let a = k - 1, b = k; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (on(m).up === was.up) a = m; else b = m; } const q = on(f.up ? b : a); best = Math.max(best, covered(q.s, q.m, q.d)); } was = f; if (f.d < low) { low = f.d; at = k; } if (f.up) best = Math.max(best, covered(f.s, f.m, f.d)); }
+    function on(x) { const k = clamp(Math.floor(x), 0, all.length - 2), f = x - k; return faces(p, mix(all[k][0], all[k + 1][0], f), mix(all[k][1], all[k + 1][1], f), n); }
+    let a = Math.max(0, at - 2), b = Math.min(all.length - 1, at + 2); for (let i = 0; i < 26; i++) { const u = a + (b - a) * .382, v = a + (b - a) * .618; if (on(u).d < on(v).d) b = v; else a = u; }
+    const f = on((a + b) / 2); if (f.up) best = Math.max(best, covered(f.s, f.m, f.d)); return { cover: best, inside: f.up ? Math.abs(f.m - f.s) - f.d : -1 };
+  };
+}
+// the path as a band: from each point of its center line, out to both sides until the eclipse there is only partial
+function band(e) {
+  if (!e.path) return null; const see = eclipse(e), line = shadow(e.peak, 2), left = [], right = [], wrap = d => ((d + 540) % 360) - 180, go = (lat, lon, az, km) => { const d = km / 6371, a = lat * RAD, s = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(az)); return [s / RAD, lon + Math.atan2(Math.sin(az) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(s)) / RAD]; };
+  let last = null; const mid = [];
+  for (let i = 0; i < line.length; i++) {
+    const [lat, lon0] = line[i], lon = last === null ? lon0 : last + wrap(lon0 - last); last = lon; mid.push([lon, lat]); const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], az = Math.atan2(wrap(b[1] - a[1]) * Math.cos(lat * RAD), b[0] - a[0]);
+    for (const [side, out] of [[-1, left], [1, right]]) { let lo = 0, hi = 600; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2, q = go(lat, lon, az + side * Math.PI / 2, m); if (see(...q).inside > 0) lo = m; else hi = m; } const q = go(lat, lon, az + side * Math.PI / 2, lo); out.push([q[1], q[0]]); }
+  }
+  const ring = [...left, ...right.reverse()]; return { line: mid, ring: [...ring, ring[0]] };
+}
+
+/* ---- when an event is under way anywhere ---- */
+export function span(e) {
+  if (e.type === 'solar') {                                    // while the Moon's outer shadow touches the Earth
+    const touches = m => { const S = fixed(Body.Sun, m), M = fixed(Body.Moon, m), d = sub(M, S), n = len(d), u = d.map(x => x / n), k = -dot(M, u), near = len([0, 1, 2].map(i => M[i] + k * u[i])); return near < 6371 + RMOON + (RSUN + RMOON) * k / n; };
+    let a = e.peak, b = e.peak; while (touches(a - 2 * MIN)) a -= 2 * MIN; while (touches(b + 2 * MIN)) b += 2 * MIN; return [a, b];
+  }
+  if (e.type === 'lunar') { const h = (e.half[1] || e.half[0]) * MIN; return [e.peak - h, e.peak + h]; }
+  const h = { meteor: 12, planet: 12, pair: 6, moon: 6 }[e.type] * HOUR; return [e.peak - h, e.peak + h];
+}
+
+export function everything(place, world) {
+  const local = localizer(place, world), byId = new Map(world.events.map(e => [e.id, e])), known = new Map();
+  return {
+    ...local,
+    // the events under way somewhere in a period, each as seen from the visitor's place
+    during: (from, to) => world.events.filter(e => e.peak > from - DAY && e.peak < to + DAY).map(e => ({ e, s: span(e) })).filter(x => x.s[1] > from && x.s[0] < to).map(({ e, s }) => ({ ...local.ids([e.id])[0], span: s })).sort((a, b) => a.span[0] - b.span[0]),
+    big: after => { const e = world.events.find(e => e.peak > after && (WOW[e.kind] && e.type === 'solar' || e.type === 'lunar' && e.kind === 'total')); return e && { id: e.id, peak: e.peak, title: local.ids([e.id])[0].title }; },
+    // the view from everywhere, 0 to 1 (for a solar eclipse, the part of the Sun covered), rows from the north, and the best point
+    view: id => {
+      if (known.has(id)) return known.get(id); const e = byId.get(id); if (!e) return null; const sun = e.type === 'solar', w = sun ? 180 : 36, h = sun ? 91 : 37, grid = new Float32Array(w * h), see = sun && eclipse(e); let best = [0, 0, -1];
+      if (e.type !== 'moon') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lat = clamp(90 - y * 180 / (h - 1), -89.5, 89.5), lon = -180 + x * 360 / w, v = sun ? see(lat, lon).cover : LOCAL[e.type](quickSky(lat, lon), e).wow; grid[y * w + x] = v; if (v > best[2] + 1e-6) best = [lat, lon, v]; }
+      const out = { w, h, grid, best, band: sun ? band(e) : null }; known.set(id, out); return out;
+    },
+    // one spot on the Earth: an event there, or the most striking of several
+    spot: (lat, lon, ids) => {
+      const sky = makeSky(lat, lon), all = ids.map(id => byId.get(id)).filter(Boolean).map(e => ({ ...localEvent(sky, e) })).sort((a, b) => b.wow - a.wow), e = all[0]; if (!e) return null;
+      if (e.type === 'solar' && (e.seen === 'total' || e.seen === 'annular')) { const l = A.SearchLocalSolarEclipse(T(e.peak - DAY / 2), sky.obs); e.lasts = Math.round((l.total_end.time.date - l.total_begin.time.date) / 1000); } return e;
+    },
+  };
+}

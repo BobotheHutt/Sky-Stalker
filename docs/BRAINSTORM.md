@@ -21,7 +21,7 @@ Last updated 2026-12-26.
 1. Event record and front page: built 2026-12-26.
 2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events, Sky view switches) is one record in the browser, ready to move into an account.
 3. **Sky view: built 2026-12-26 at `/sky`, waiting for the owner's reaction.** Changed the same day at the owner's request: the sky fills the tab, with a full screen option, and the night's events are listed over it like a game's loot feed: faint until up at the time shown, then solid; clicking goes to where a thing is, or to when it is first seen.
-4. **Earth view: being discussed with the owner, not started.** Said by the owner: like Sky view (full tab, the night's list, icons in the same places); a click on a place opens a small popup as in WeatherWatcher, with quick information and the option to add the location. Open: how to show events seen from half the Earth, what solid means in the list, slowing down play for short events, what to open on in a quiet week, flat map or globe.
+4. **Earth view: built 2026-12-26 at `/earth`, waiting for the owner's reaction.** Agreed with the owner: a globe; only events with a real place are always drawn, the others are shaded when picked; solid in the list means under way anywhere on Earth, with a pin when it can be seen from the visitor's place; one steady play speed (their WeatherWatcher rule), 1x to 4x, and the bar narrows to an event when it is picked; opens on this week with a button to the next big event; a click opens a popup with quick information and the option to add the place.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
 
 ## How it works (plan)
@@ -35,6 +35,7 @@ One record per event, read by every display. GitHub does heavy jobs, Cloudflare 
 - **Meteor counts in twilight** look too low (Oslo in August gives about 20 an hour for the Perseids). The sky brightness formula in `faintest()` is untested.
 - **Sky view's "Lights around you"** (dark, suburb, city): the visitor picks it, and how many stars each shows is an estimate. Light pollution data for each place has not been looked for. The clouds drawn in the sky show the forecast amount; their shapes mean nothing.
 - **Aurora:** the Kp needed at a place is a simple estimate from magnetic latitude, and the chance curve around it is Claude's guess. Untested.
+- **Earth view:** the aurora band's width and rays are an illustration around the same Kp estimate; its southern edge is the estimate. The city lights come from an older NASA picture; a newer one could replace it. Clouds are not in the popup.
 - **Clouds** exist only for the US (National Weather Service). Outside it the page says there is no forecast. NOAA's GFS is the candidate for elsewhere; its accuracy there is untested.
 - **Comet brightness** records come mostly from amateur observers, against EarthTracker's rule of no personal reports. Claude suggests allowing organized, credited measurements. The owner has set this aside until the design is right.
 - **Past events:** the record starts in December 2026, so "Past" is nearly empty. Older eclipses could be added.
