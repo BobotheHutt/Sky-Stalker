@@ -35,7 +35,9 @@ Last updated 2026-12-26.
 - Limits checked: GitHub Pages 100 GB a month and 1 GB of site; R2 10 GB, 1 million writes and 10 million reads a month. R2 charges beyond that, so extras must pause before a limit. The price of Cloudflare's email sending is unconfirmed. Firebase is left out.
 - One record per event, read by every display. An event's id follows from what it is and its date, so files do not carry it. `later.json` holds only the later events striking enough to answer "when does one as good return".
 
-**Next steps:** (2) with the owner: turn on Cloudflare's proxy and set its cache. (3) with the owner: R2 and a Worker, first for aurora and place names. (4) measure the size of a worldwide cloud file, then build clouds, then comets.
+**Cloudflare's proxy is on (2026-12-26, checked on the live site):** encryption mode Full, and one cache rule: addresses that start with `/f/` are kept for a year by Cloudflare and browsers, errors are not kept. Pages keep GitHub's 10 minutes. Nothing without a fingerprint in its name may go in `/f/`, apart from the licenses and the versioned map library. Cloudflare's visitor statistics stay on (owner); the About page must say so when it is written.
+
+**Next steps:** (3) with the owner: R2 and a Worker, first for aurora and place names. (4) measure the size of a worldwide cloud file, then build clouds, then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 

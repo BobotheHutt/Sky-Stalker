@@ -37,6 +37,6 @@ Read `docs/BRAINSTORM.md` next. It says which step the project is on and what ha
 
 ## Practical
 
-- Static site in `site/`, deployed to GitHub Pages by `.github/workflows/pages.yml` on a push to `main` that touches `site/`, `tools/` or the workflow. Domain: skystalker.net, DNS on Cloudflare. The owner plans to switch the DNS entries from DNS only to proxied themselves.
+- Static site in `site/`, deployed to GitHub Pages by `.github/workflows/pages.yml` on a push to `main` that touches `site/`, `tools/` or the workflow. Domain: skystalker.net, DNS on Cloudflare, proxied, with one cache rule for `/f/` (see `docs/BRAINSTORM.md`).
 - Commit identity is the owner's account. Set the repository's local git identity from the existing commits; do not leave the default `Claude <noreply@anthropic.com>`.
 - Do not commit secrets, account identifiers or the owner's location.
