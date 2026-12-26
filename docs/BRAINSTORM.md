@@ -10,6 +10,8 @@ Last updated 2026-12-26.
 - **Earth view:** a few days around an event, or a chosen week, with every event on the map and play. It shows the line an event takes, and whether the view from home is worth it or travel is needed. Also there to play with.
 - **Sky view:** how the sky and an event look from the visitor's place. Opens on "I'm going outside tonight, what can I see?". Events are pointed out against the constellations; clicking one gives a small popup with a button to its page. Things can be switched on and off, constellations included.
 - **A tab with everything:** search, list and filters. "Almanac" is Claude's suggestion for its name.
+- **Location works as in WeatherWatcher, worldwide** (2026-12-26): one box with search, current location, five favorites and five recent places, shared by every tab. Suggestions while typing come from our own list; anything else is asked of OpenStreetMap when the visitor asks for it. One place is home, others are visited, with a button back.
+- The scroll wheel zooms the map in Sky view and Earth view.
 - **Accounts are optional** (2026-12-26). Everyone can change every setting; without an account the settings live only in that browser and can be lost, and the site says so. An account keeps them. No Google and no password: an email address, verified. Claude's proposal, not yet answered: a one-time code by email rather than a link, an optional display name in place of a required user name, on a Cloudflare Worker with D1 and Cloudflare's email sending (in beta; its price and reliability are unchecked), and email alerts driven by the same score as the front page.
 - The main page loads nothing heavy from the start.
 - Work goes directly on `main`.
@@ -19,7 +21,7 @@ Last updated 2026-12-26.
 1. Event record and front page: built 2026-12-26.
 2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events, Sky view switches) is one record in the browser, ready to move into an account.
 3. **Sky view: built 2026-12-26 at `/sky`, waiting for the owner's reaction.** Changed the same day at the owner's request: the sky fills the tab, with a full screen option, and the night's events are listed over it like a game's loot feed: faint until up at the time shown, then solid; clicking goes to where a thing is, or to when it is first seen.
-4. Earth view.
+4. **Earth view: being discussed with the owner, not started.** Said by the owner: like Sky view (full tab, the night's list, icons in the same places); a click on a place opens a small popup as in WeatherWatcher, with quick information and the option to add the location. Open: how to show events seen from half the Earth, what solid means in the list, slowing down play for short events, what to open on in a quiet week, flat map or globe.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
 
 ## How it works (plan)

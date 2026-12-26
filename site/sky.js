@@ -49,6 +49,8 @@ export class SkyView {
   put(v, back = -.92) { const b = this.b, d = dot(b.f, v); if (d < back) return null; const k = 2 * b.s / (1 + d); return [b.x + k * dot(b.r, v), b.y - k * dot(b.u, v)]; }
   // where a direction is on the screen, now or once the view has turned to where it is going
   where({ az, alt }, to = {}) { const was = [this.az, this.alt, this.fov, this.b]; Object.assign(this, to); this.b = this.basis(); const p = this.put(hor(az, alt)); [this.az, this.alt, this.fov, this.b] = was; return p; }
+  // the direction under a point of the screen: compass bearing and height
+  from(x, y) { const b = this.basis(), u = (x - b.x) / b.s, v = (b.y - y) / b.s, n = Math.hypot(u, v) || 1e-9, c = 2 * Math.atan(n / 2), k = Math.sin(c) / n, w = b.f.map((f, i) => f * Math.cos(c) + k * (u * b.r[i] + v * b.u[i])); return [(Math.atan2(-w[1], w[0]) / RAD + 360) % 360, Math.asin(clamp(w[2], -1, 1)) / RAD]; }
   inside(p, m = 0) { return p && p[0] > -m && p[1] > -m && p[0] < this.w + m && p[1] < this.h + m; }
 
   // where things stand now: { name: { v, alt, az, ... } }
@@ -163,6 +165,10 @@ export class SkyView {
       this.draw(); this.onMove?.();
     });
     for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { on.delete(e.pointerId); gap = 0; if (n === 'pointerup' && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7) this.tap(e); down = null; });
+    c.addEventListener('wheel', e => {                         // zoom toward the pointer
+      e.preventDefault(); cancelAnimationFrame(this.raf); const b = this.c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, d = e.deltaY * [1, 33, 400][e.deltaMode] * (e.ctrlKey ? 5 : 1), was = this.from(x, y);
+      this.fov = clamp(this.fov * Math.exp(clamp(d, -240, 240) * .0016), 24, 120); for (let i = 0; i < 3; i++) { const now = this.from(x, y); this.az = (this.az + ((was[0] - now[0] + 540) % 360) - 180 + 360) % 360; this.alt = clamp(this.alt + was[1] - now[1], 5, 89); } this.draw(); this.onMove?.();
+    }, { passive: false });
     c.addEventListener('keydown', e => { const k = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key]; if (k) this.look(this.az + k[0], this.alt + k[1], this.fov, false); else if (e.key === '+' || e.key === '=') this.zoom(.8); else if (e.key === '-') this.zoom(1.25); else return; e.preventDefault(); this.onMove?.(); });
   }
 }

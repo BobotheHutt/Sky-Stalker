@@ -7,7 +7,7 @@ export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, es
 
 /* ---- everything a visitor has chosen, in one record: kept in this browser, and able to move into an account as it is ---- */
 const KEY = 'skystalker', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-export const settings = { place: null, off: [], reach: 'country', follow: [], ...read() };
+export const settings = { place: null, off: [], reach: 'country', follow: [], fav: [], recent: [], ...read() };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage off */ } };
 export function change(o) { Object.assign(settings, o); store(); view?.draw(); }
 export const follows = id => settings.follow.includes(id);
@@ -74,7 +74,7 @@ async function load() {
   } catch { if (me === run) $('view').innerHTML = '<p class="empty">The events could not be loaded. Reload the page to try again.</p>'; }
 }
 function around() {
-  $('placeName').textContent = place.guess ? `${place.name} (change)` : place.name;
+  $('placeName').textContent = place.name; const away = !!settings.place && !same(place, settings.place); $('homeBtn').hidden = !away; if (away) { $('homeBtn').lastElementChild.textContent = `Back to ${settings.place.name}`; $('homeBtn').title = `Back to ${settings.place.name}`; }
   $('tzNote').textContent = `Everything here is worked out for ${place.name}${place.guess ? ', chosen from your time zone' : ''}. Times are ${fmt(Date.now(), { timeZoneName: 'long' }).split(', ').pop().replace(/^GMT.*/, 'local')}.`;
 }
 
@@ -114,43 +114,72 @@ export function openSettings() {
 $('kinds').onchange = () => change({ off: [...$('kinds').querySelectorAll('input:not(:checked)')].map(i => i.value) });
 $('reach').onchange = ev => change({ reach: ev.target.value });
 
-/* ---- the place: a city anywhere, a US ZIP code, or where the visitor is ---- */
-let cities; const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/* ---- the place. Home is kept in the settings; a place being visited lasts as long as this browser tab, and every view follows it ---- */
+let cities; const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), MOST = 5;
+const session = v => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(KEY)); v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch { /* storage off */ } return null; };
 async function places() {
   if (cities) return cities; const r = await fetch('/data/places.txt'); if (!r.ok) throw new Error(r.status); const [z, ...l] = (await r.text()).split('\n'), zones = z.split('|');
   return cities = l.map(s => { const [name, country, state, lat, lon, tz] = s.split('|'); return { name, country, state, lat: +lat, lon: +lon, tz: zones[tz], key: plain(name) }; });
 }
 const nearest = async (lat, lon) => { const k = Math.cos(lat * Math.PI / 180), far = c => (c.lat - lat) ** 2 + (((c.lon - lon + 540) % 360 - 180) * k) ** 2; return (await places()).reduce((p, c) => far(c) < far(p) ? c : p); };
-const setPlace = p => { place = p; settings.place = p; store(); $('placeDlg').close(); load(); };
-const full = c => `${c.name}, ${c.state ? `${c.state}, ` : ''}${country(c.country)}`;
-let hits = [], typed = 0;
-async function search() {
-  const me = ++typed, q = plain($('find').value.trim()), say = t => { $('placeMsg').textContent = t; }; hits = []; $('found').innerHTML = ''; say(''); if (q.length < 2) return;
-  try {
-    if (/^\d+$/.test(q)) {
-      if (q.length !== 5) return; const r = await fetch('/data/us-zip.txt'); if (!r.ok) throw new Error(r.status); const hit = ('\n' + await r.text()).match(new RegExp(`\\n${q} (\\S+) (\\S+)`));
-      if (hit) { const c = await nearest(+hit[1], +hit[2]); hits = [{ lat: +hit[1], lon: +hit[2], tz: c.tz, country: 'US', name: `ZIP ${q}`, label: `ZIP ${q}, near ${c.name}` }]; }
-    } else { const [n, ...w] = q.split(/\s*,\s*/), l = (await places()).filter(c => c.key.startsWith(n) && w.every(x => plain(full(c)).includes(x))); hits = l.sort((a, b) => (b.key === n) - (a.key === n)).slice(0, 7).map(c => ({ lat: c.lat, lon: c.lon, tz: c.tz, country: c.country, name: c.name, label: full(c) })); }
-    if (me !== typed) return; $('found').innerHTML = hits.map((h, i) => `<button type="button" data-hit="${i}">${esc(h.label)}</button>`).join(''); if (!hits.length) say('No match. Try the nearest larger city.');
-  } catch { if (me === typed) say('The list of places could not be loaded. Try again.'); }
+const same = (a, b) => !!a && !!b && Math.abs(a.lat - b.lat) < .02 && Math.abs(a.lon - b.lon) < .02;
+const full = c => `${c.name}, ${c.state ? `${c.state}, ` : ''}${country(c.country)}`, label = p => p.label ?? p.name;
+const keep = ({ name, label, country, lat, lon, tz }) => ({ name, label, country, lat, lon, tz });
+const once = l => l.filter((x, i) => l.findIndex(y => same(x, y)) === i);
+// to a place: the first one chosen becomes home; after that others are visited, and home stays where it is
+export function goTo(p) {
+  p = keep(p); const left = place; if (!settings.place) settings.place = p; else session(same(p, settings.place) ? null : p);
+  settings.recent = [p, ...(left && !left.guess ? [keep(left)] : []), ...settings.recent]; settings.recent = once(settings.recent).slice(0, MOST + 2); store(); place = same(p, settings.place) ? settings.place : p; $('placeDlg').close(); load();
 }
-const pick = i => { if (hits[i]) { const { label, ...p } = hits[i]; setPlace(p); } };
-$('find').oninput = search; $('placeForm').onsubmit = ev => { ev.preventDefault(); pick(0); }; $('found').onclick = ev => { const b = ev.target.closest('[data-hit]'); if (b) pick(+b.dataset.hit); };
-$('placeBtn').onclick = () => { $('find').value = ''; search(); $('placeDlg').showModal(); };
+let hits = [], typed = 0;
+const say = t => { $('placeMsg').textContent = t; }, starIcon = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 3 1.1-6.1L3.2 9.6l6.1-.8z" ${on ? 'class="on"' : ''}/></svg>`;
+function rows() {                                              // the present place, favorites and recent places
+  const list = [], isFav = p => settings.fav.some(f => same(f, p)), row = (p, kind) => { const i = list.push(p) - 1, now = same(p, place), at = same(p, settings.place); return `<li><button type="button" class="go" data-go="${i}" ${now ? 'aria-current="true"' : ''}>${esc(label(p))}${at ? ' <small>Home</small>' : ''}</button>${kind === 'now' && !at ? `<button type="button" class="small" data-home="${i}">Make home</button>` : ''}<button type="button" class="ic" data-star="${i}" aria-pressed="${isFav(p)}" aria-label="Favorite: ${esc(label(p))}">${starIcon(isFav(p))}</button>${kind === 'recent' ? `<button type="button" class="ic" data-drop="${i}" aria-label="Remove ${esc(label(p))}">\u00d7</button>` : ''}</li>`; };
+  const others = [...(settings.place && !same(settings.place, place) ? [settings.place] : [])], fav = settings.fav.filter(p => !same(p, place) && !others.some(o => same(o, p))), recent = settings.recent.filter(p => !same(p, place) && !isFav(p) && !same(p, settings.place)).slice(0, MOST), part = (t, l, k) => l.length ? `<h3>${t}</h3><ul>${l.map(p => row(p, k)).join('')}</ul>` : '';
+  $('mine').innerHTML = `<ul>${place.guess ? '' : row(keep(place), 'now')}${others.map(p => row(p, 'home')).join('')}</ul>${part('Favorites', fav, 'fav')}${part('Recent', recent, 'recent')}`;
+  $('mine').onclick = ev => {
+    const b = ev.target.closest('button'), d = b?.dataset; if (!b) return; const p = list[+(d.go ?? d.star ?? d.home ?? d.drop)];
+    if (d.go) return same(p, place) ? $('placeDlg').close() : goTo(p);
+    if (d.star) { if (isFav(p)) settings.fav = settings.fav.filter(f => !same(f, p)); else if (settings.fav.length >= MOST) return say(`There is room for ${MOST} favorites. Remove one first.`); else settings.fav = [...settings.fav, p]; }
+    if (d.home) { settings.recent = once([settings.place, ...settings.recent]).filter(x => !same(x, p)); settings.place = p; session(null); place = p; around(); }
+    if (d.drop) settings.recent = settings.recent.filter(x => !same(x, p)); say(''); store(); rows();
+  };
+}
+function offer(list, q) { hits = list; $('found').innerHTML = hits.map((h, i) => `<button type="button" data-hit="${i}">${esc(h.label)}</button>`).join('') + (q ? `<button type="button" class="wide" data-osm>Search everywhere for \u201c${esc(q)}\u201d</button>` : ''); $('mine').hidden = !!$('find').value.trim(); }
+async function search() {                                      // while typing: our own list, or a US ZIP code
+  const me = ++typed, raw = $('find').value.trim(), q = plain(raw); say(''); if (q.length < 2) return offer([]);
+  try {
+    let l = []; if (/^\d{5}$/.test(q)) { const r = await fetch('/data/us-zip.txt'); if (!r.ok) throw new Error(r.status); const hit = ('\n' + await r.text()).match(new RegExp(`\\n${q} (\\S+) (\\S+)`)); if (hit) { const c = await nearest(+hit[1], +hit[2]); l = [{ lat: +hit[1], lon: +hit[2], tz: c.tz, country: 'US', name: `ZIP ${q}`, label: `ZIP ${q}, near ${c.name}` }]; } }
+    else if (!/^\d/.test(q)) { const [n, ...w] = q.split(/\s*,\s*/); l = (await places()).filter(c => c.key.startsWith(n) && w.every(x => plain(full(c)).includes(x))).sort((a, b) => (b.key === n) - (a.key === n)).slice(0, 6).map(c => ({ ...keep(c), label: full(c) })); }
+    if (me === typed) offer(l, raw);
+  } catch { if (me === typed) { offer([], raw); say('The list of places could not be loaded.'); } }
+}
+// anything else in the world, asked of OpenStreetMap only when the visitor asks (its rules do not allow it while typing)
+async function everywhere() {
+  const me = ++typed, q = $('find').value.trim(); if (q.length < 2) return; offer([]); say('Searching\u2026');
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=en&q=${encodeURIComponent(q)}`); if (!r.ok) throw new Error(r.status); const got = await r.json(), l = [];
+    for (const x of got) { const a = x.address ?? {}, lat = +(+x.lat).toFixed(3), lon = +(+x.lon).toFixed(3), town = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality, name = x.name || [a.house_number, a.road].filter(Boolean).join(' ') || x.display_name.split(',')[0], cc = (a.country_code ?? '').toUpperCase(), c = await nearest(lat, lon); l.push({ name, label: [...new Set([name, town, a.state, cc ? country(cc) : a.country].filter(Boolean))].join(', '), lat, lon, tz: c.tz, country: cc || c.country }); }
+    if (me !== typed) return; offer(l); say(l.length ? 'Results from OpenStreetMap' : 'Nothing was found with that name.');
+  } catch { if (me === typed) say('The search could not be reached. Try again.'); }
+}
+$('find').oninput = search; $('placeForm').onsubmit = ev => { ev.preventDefault(); hits.length ? goTo(hits[0]) : everywhere(); };
+$('found').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; 'osm' in b.dataset ? everywhere() : goTo(hits[+b.dataset.hit]); };
+$('placeBtn').onclick = () => { $('find').value = ''; say(''); offer([]); rows(); $('placeDlg').showModal(); };
+$('homeBtn').onclick = () => goTo(settings.place);
 $('geo').onclick = () => {
-  $('placeMsg').textContent = 'Finding you\u2026';
-  navigator.geolocation.getCurrentPosition(async p => { const lat = +p.coords.latitude.toFixed(2), lon = +p.coords.longitude.toFixed(2); try { const c = await nearest(lat, lon); setPlace({ lat, lon, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, country: c.country, name: `Near ${c.name}` }); } catch { $('placeMsg').textContent = 'The list of places could not be loaded. Try again.'; } }, () => { $('placeMsg').textContent = 'Your location is not available. Search for a city instead.'; }, { timeout: 15000 });
+  if (!navigator.geolocation) return say('Your location is not available in this browser.'); say('Finding you\u2026');
+  navigator.geolocation.getCurrentPosition(async p => { const lat = +p.coords.latitude.toFixed(2), lon = +p.coords.longitude.toFixed(2); try { const c = await nearest(lat, lon); goTo({ lat, lon, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, country: c.country, name: `Near ${c.name}`, label: `Near ${full(c)}` }); } catch { say('The list of places could not be loaded. Try again.'); } }, () => say('Your location is not available. Search for a place instead.'), { timeout: 15000 });
 };
 // before a visitor says where they are: the largest city of their time zone
 async function guess() {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; let z = {}; try { z = await (await fetch('/data/zones.json')).json(); } catch { /* fall through to London */ }
-  const same = t => new Intl.DateTimeFormat('en-US', { timeZone: t }).resolvedOptions().timeZone, k = z[tz] ? tz : Object.keys(z).find(t => { try { return same(t) === same(tz); } catch { return false; } }), [name, c, lat, lon] = z[k] ?? ['London', 'GB', 51.51, -.13];
+  const real = t => new Intl.DateTimeFormat('en-US', { timeZone: t }).resolvedOptions().timeZone, k = z[tz] ? tz : Object.keys(z).find(t => { try { return real(t) === real(tz); } catch { return false; } }), [name, c, lat, lon] = z[k] ?? ['London', 'GB', 51.51, -.13];
   return { name, country: c, lat, lon, tz: z[k] ? tz : 'Europe/London', guess: true };
 }
-
 
 document.addEventListener('click', ev => {
   const d = ev.target.closest?.('dialog'); if (ev.target.closest?.('[data-close]') || (ev.target === d && d.open)) d.close();
   const f = ev.target.closest?.('[data-follow]')?.dataset.follow; if (f) change({ follow: follows(f) ? settings.follow.filter(x => x !== f) : [...settings.follow, f] });
 });
-export async function start(v) { view = v; place = settings.place?.tz ? settings.place : await guess(); load(); }
+export async function start(v) { view = v; place = settings.place?.tz ? session() ?? settings.place : await guess(); load(); }

@@ -19,7 +19,8 @@
   <div class="mast">
     <a class="brand" href="/">SkyStalker</a>
     <nav aria-label="Views"><a href="/" aria-current="page">Front page</a><a href="/events">All events</a><a href="/sky">Sky view</a></nav>
-    <button id="placeBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="placeName"></span></button>
+    <button id="homeBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4.5l8 7M6.5 10v9h11v-9"/></svg><span></span></button>
+    <button id="placeBtn" aria-haspopup="dialog" title="Change the place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="placeName"></span><svg class="down" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
   </div>
   <div id="tonight" aria-live="polite"></div>
 </header>
@@ -29,15 +30,16 @@
 </main>
 <footer class="wrap">
   <p id="tzNote"></p>
-  <p>Meteor counts are estimates for a dark place away from city lights. Positions: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>. Meteor showers: <a href="https://www.imo.net/">International Meteor Organization</a>. Clouds in the US: <a href="https://www.weather.gov/">National Weather Service</a>. Aurora: <a href="https://www.swpc.noaa.gov/">NOAA Space Weather Prediction Center</a>. Places: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>.</p>
+  <p>Meteor counts are estimates for a dark place away from city lights. Positions: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>. Meteor showers: <a href="https://www.imo.net/">International Meteor Organization</a>. Clouds in the US: <a href="https://www.weather.gov/">National Weather Service</a>. Aurora: <a href="https://www.swpc.noaa.gov/">NOAA Space Weather Prediction Center</a>. Places: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0, and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>.</p>
 </footer>
 <dialog id="placeDlg" aria-labelledby="placeH">
-  <form id="placeForm"><h2 id="placeH">Your location</h2>
-    <label for="find">City, or US ZIP code</label>
-    <input id="find" type="search" autocomplete="off" spellcheck="false">
+  <form id="placeForm"><h2 id="placeH">Location</h2>
+    <input id="find" type="search" placeholder="City, address or ZIP code" aria-label="City, address or ZIP code" autocomplete="off" spellcheck="false">
     <div id="found" role="group" aria-label="Matching places"></div>
     <p id="placeMsg" role="status"></p>
-    <div class="acts"><button type="button" id="geo">Use my current location</button><button type="button" data-close>Cancel</button></div>
+    <button type="button" id="geo">Use my current location</button>
+    <div id="mine"></div>
+    <div class="acts"><button type="button" data-close>Close</button></div>
   </form>
 </dialog>
 <dialog id="kindDlg" aria-labelledby="kindH">

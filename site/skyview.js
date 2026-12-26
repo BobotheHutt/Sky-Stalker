@@ -29,6 +29,7 @@ function build() {
 <div class="skybar"><ol id="up" aria-label="In the sky this night"></ol><div class="skyrow"><button id="prev" aria-label="Night before">\u2039</button><b id="when"></b><button id="next" aria-label="Night after">\u203a</button><button id="play">Play the night</button><button id="now">Tonight</button></div><input type="range" id="time" step="${STEP}" aria-label="Time of night"><div id="cloudbar" hidden></div></div></div>`;
   view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show();
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label data-k="${k}"><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
+  $('switches').append(document.querySelector('body > footer'));      // the sky fills the page, so the credits live under the gear
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
   $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) close(); };
   // the browser's own full screen where it has one, and the whole window where it does not (iPhones)
