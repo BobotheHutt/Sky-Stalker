@@ -1,0 +1,50 @@
+# SkyStalker: notes for Claude sessions
+
+Read `docs/BRAINSTORM.md` next. It says which step the project is on and what has and has not been decided.
+
+**Current step: 1, deciding what the site is. This is a discussion. Do not build, edit the site or add features until the owner says to.**
+
+## The owner's three steps, in this order
+
+1. Figure out what this site is going to be.
+2. Find the best way to show that.
+3. Then start adding.
+
+Do not start a step until the owner is happy with the one before. The first session skipped to step 3 and was stopped for it.
+
+## Working with the owner (carried over from WeatherWatcher, and from this project)
+
+- When the owner is discussing or asking a question, answer it. Do not edit files until they say to.
+- While brainstorming, bring thoughts to the conversation. Do not reduce it to two options and ask for a pick.
+- Do what the owner asks and nothing more. Do not grab features, data or services and put them on the site.
+- The owner said (2026-12-26) that work can go directly on `main`, since the site is just being made, unless a branch is needed. That is about where work goes, not permission to start it.
+- Do not create pull requests unless asked.
+- After the owner finishes a step on their side (DNS, deploys, secrets), do not check at once. Wait for their go-ahead, or say a realistic wait.
+- Report what happened, including failures and skipped steps, in plain terms. The owner checks details.
+- Ask before changing the look or layout, with a picture.
+- A test result that undercuts an owner decision goes back to the owner, stated plainly.
+- Use American English spelling.
+
+## Design rules
+
+- The goal is the best site of its kind, with no half measures. For each part, find the best option and say why; say plainly when something is only a stopgap.
+- Design comes first. Read the sibling projects (BobotheHutt/WeatherWatcher, BobotheHutt/EarthTracker) before designing, and use the good ideas there: GitHub does the heavy jobs, Cloudflare does what must be fast and near the visitor.
+- Nothing on the page may contradict anything else on the page. One value for each quantity, place and time, and every display reads it.
+- Gray area, not yes or no: show chances and degrees, not cutoffs.
+- Check premises with a test before building on them. Do not enter data from memory as fact.
+- Our own calculation ships only if it beats the baseline on held-out data. Otherwise use the official source and credit it.
+- No social media or personal reports (EarthTracker's rule). See the open conflict about comets in `docs/BRAINSTORM.md`.
+- The main page must not load a heavy object from the start (owner, 2026-12-26). Heavy things load only when asked for.
+- No bandaids: when code is replaced, take the old code out.
+
+## Site copy
+
+- Plain, scientific wording. No slang, filler or instructions on how to use the page.
+- Do not describe an experimental part as proven. No test numbers on the public site.
+- Do not add defensive statements about what the site does not do (no ads, no tracking and so on).
+
+## Practical
+
+- Static site in `site/`, deployed to GitHub Pages by `.github/workflows/pages.yml` on a push to `main` that touches `site/`, `tools/` or the workflow. Domain: skystalker.net, DNS on Cloudflare. The owner plans to switch the DNS entries from DNS only to proxied themselves.
+- Commit identity is the owner's account. Set the repository's local git identity from the existing commits; do not leave the default `Claude <noreply@anthropic.com>`.
+- Do not commit secrets, account identifiers or the owner's location.
