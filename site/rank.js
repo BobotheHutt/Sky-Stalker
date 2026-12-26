@@ -2,7 +2,6 @@
 const DAY = 864e5, RAD = Math.PI / 180;
 const DIRS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 export const direction = az => DIRS[Math.round(az / 45) % 8];
-export const height = alt => alt < 12 ? 'very low' : alt < 25 ? 'low' : alt < 50 ? 'about halfway up' : alt < 75 ? 'high' : 'nearly overhead';
 // "up" means this many degrees above the horizon with the Sun this far below it, at times on whole five minutes: every list of what is up uses these
 export const UP = { alt: 8, sun: -6, step: 3e5, first: m => Math.ceil(m / 3e5) * 3e5 };
 // how a meteor count is said, everywhere the same

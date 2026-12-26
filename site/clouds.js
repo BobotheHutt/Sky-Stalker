@@ -58,6 +58,4 @@ export class Usual {
 export async function loadUsual(place, base, json) { const g = await json(`${base}/live/usual.json`), at = find(g, place.lat, place.lon); return new Usual(g, at, await slot(`${base}/live/usual/${g.name}.bin`, g, at)); }
 
 /* ---- words ---- */
-const amount = c => c < 12 ? 'Clear' : c < 35 ? 'Mostly clear' : c < 65 ? 'About half covered' : c < 88 ? 'Mostly covered' : 'Overcast', kind = t => t === null ? '' : t < 2.5 ? 'thin ' : t < 6 ? '' : 'thick ';
-export const sayClouds = c => `${amount(c.cover)} (${Math.round(c.cover / 5) * 5}% ${c.cover < 12 ? '' : kind(c.thick)}cloud)`;
 export const percent = p => `${clamp(Math.round(p * 20) * 5, 5, 95)}%`;          // never none, never certain

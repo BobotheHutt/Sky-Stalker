@@ -1,9 +1,8 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText, noClouds, chanceOf, footer } from './core.js';
-import { percent } from './clouds.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies, footer } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD } from './icons.js';
-import { height, direction, clamp, UP } from './rank.js';
+import { direction, clamp, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow, few } from './events.js';
 import { SHOWERS } from './record.js';
 import { SkyView, horizonColor, vec, turn } from './sky.js';
@@ -101,7 +100,7 @@ function words() {
   $('skyH').textContent = came?.here ? came.title : now ? 'Tonight' : `The night of ${date(night.mid - 6 * HOUR)}`;
   const c = dark.map(m => ({ m, v: cloudAt(m)?.cover ?? null })).filter(x => x.v !== null), lit = Math.round(A.Illumination('Moon', new Date(night.mid)).phase_fraction * 100), moon = !night.day && uptime(m => sky.at('Moon', m)), parts = [];
   if (night.day) parts.push(`${date(came.time, true)}, ${clock(came.time)}.`); else if (came) parts.push(`The night of ${date(night.mid - 6 * HOUR)}.`); if (!night.day && !uptime(m => ({ alt: 90 }), 0, -9)) parts.push('It does not get fully dark.');
-  if (c.length) { const low = c.reduce((a, b) => b.v < a.v ? b : a), high = c.reduce((a, b) => b.v > a.v ? b : a); parts.push(high.v - low.v < 15 ? `Cloud cover near ${Math.round((low.v + high.v) / 2)}% all night.` : `Cloud cover from ${Math.round(low.v)}% to ${Math.round(high.v)}%, lowest around ${fmt(low.m, { hour: 'numeric' })}.`);
+  if (c.length) { const low = c.reduce((a, b) => b.v < a.v ? b : a), high = c.reduce((a, b) => b.v > a.v ? b : a); const word = v => v < 35 ? 'Clear skies' : v < 65 ? 'Some clouds' : 'Cloudy'; parts.push(high.v - low.v < 25 || word(low.v) === word(high.v) ? `${word((low.v + high.v) / 2)} all night.` : `${word(low.v)} around ${fmt(low.m, { hour: 'numeric' })}, ${word(high.v).toLowerCase()} around ${fmt(high.m, { hour: 'numeric' })}.`);
     if (low.v > 50) { const other = [1, 2, 3, 4, 5].map(n => night.mid + n * DAY).map(m => ({ m, v: Math.min(...[-3, -1, 1, 3].map(h => cloudAt(m + h * HOUR)?.cover ?? 101)) })).filter(x => x.v < low.v - 20)[0]; if (other) parts.push(`${fmt(other.m - 6 * HOUR, { weekday: 'long' })} night looks clearer.`); } }
   else if (now || clouds) parts.push(clouds === null ? 'Loading the cloud forecast.' : `${noClouds(night.mid)}.`);
   if (moon && lit > 25) parts.push(`The Moon is ${lit}% lit and up ${times(moon).replace(/^\w+/, w => w.toLowerCase())}, which hides faint stars.`);
@@ -128,7 +127,7 @@ const eqj = x => { if (x.star) { const v = x.star.v; return { ra: (Math.atan2(v[
 function among(x) {
   if (x.pole || x.body === 'Sun') return {}; const p = eqj(x), c = A.Constellation(p.ra / 15, p.dec), con = stars?.cons.find(k => k[4] === c.symbol), v = vec(p.ra, p.dec), rot = A.Rotation_EQJ_HOR(A.MakeTime(new Date(view.t)), sky.obs).rot;
   const near = stars?.stars.filter(s => s[4] && s[2] < 2.1).map(s => { const w = vec(s[0], s[1]); return { n: s[4], w, d: Math.acos(clamp(v[0] * w[0] + v[1] * w[1] + v[2] * w[2], -1, 1)) / RAD }; }).filter(s => s.d > 1 && s.d < 28 && turn(rot, s.w)[2] > .03).sort((a, b) => a.d - b.d)[0];
-  let from = ''; if (near) { const a = turn(rot, near.w), b = turn(rot, v), h = Math.hypot(a[0], a[1]), right = (a[1] * b[0] - a[0] * b[1]) / h, up = b[2] * h - a[2] * (a[0] * b[0] + a[1] * b[1]) / h, w = [['above', 'to the upper right of', 'to the right of', 'to the lower right of', 'below', 'to the lower left of', 'to the left of', 'to the upper left of'][Math.round(Math.atan2(right, up) / RAD / 45 + 8) % 8]]; from = `${near.d < 6 ? 'Just' : near.d < 15 ? 'A little way' : 'Farther'} ${w} the star ${near.n}`; }
+  let from = ''; if (near) { const a = turn(rot, near.w), b = turn(rot, v), h = Math.hypot(a[0], a[1]), right = (a[1] * b[0] - a[0] * b[1]) / h, up = b[2] * h - a[2] * (a[0] * b[0] + a[1] * b[1]) / h, w = ['above', 'to the right of', 'below', 'to the left of'][Math.round(Math.atan2(right, up) / RAD / 90 + 4) % 4]; if (near.d < 15) from = `${near.d < 6 ? 'Just' : 'A little way'} ${w} the star ${near.n}`; }
   return { con: c.symbol, name: con?.[2] ?? c.name, from };
 }
 
@@ -143,12 +142,12 @@ function put(x, at) {
 }
 function pick(x, spot) {
   if (!x) return; const e = x.e, a = x.con?.n ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
-  if (x.best && !night.day) facts.push(['Up', times(x)], ['Best', clock(x.best.m)]);
-  if (p) facts.push(['Now at', p.alt > 0 ? `${cap(direction(p.az))}, ${height(p.alt)}` : 'Below the horizon']);
-  if (a.name) facts.push([x.radiant ? 'Meteors trace back to' : 'In', a.name]); if (a.from && p?.alt > 0) facts.push(['Find it', a.from]);
-  if (x.con) { const inside = list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body); facts.push(['Kind', 'Constellation']); if (inside.length) facts.push(['In it tonight', [...new Set(inside)].join(', ')]); }
-  if (x.star) facts.push(['Kind', 'Star']); if (e) facts.push(['What you need', e.gear]); if (!x.con) { if (c && !x.star) facts.push(['Clouds', cloudText(c)]); const seen = p?.alt > 0 ? chanceOf(e ?? { body: x.body }, view.t) : null; if (seen !== null) facts.push([`${c ? 'Chance' : 'Usual chance'} through the clouds`, percent(seen)]); }
-  $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${e ? `<p>${e.type === 'meteor' ? `${few(x.rate)}, away from city lights.` : e.why}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
+  if (x.best && !night.day) facts.push(['When', `${times(x)}${e ? `, best around ${clock(x.best.m)}` : ''}`]);
+  if (p) facts.push(['Where', p.alt > 0 ? `Face ${direction(p.az)}` : x.from > view.t ? 'Not up yet' : 'Not up any more']); if (a.from && p?.alt > 0 && !x.radiant) facts.push(['Find it', a.from]);
+  if (x.con) { const inside = [...new Set(list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body === 'Moon' ? 'the Moon' : y.body))]; if (inside.length) facts.push(['In it tonight', cap(inside.join(', '))]); }
+  if (e) facts.push(['You need', e.gear]); if (c && !x.con && p?.alt > 0) facts.push(['Clouds', skies(chanceOf(e ?? { body: x.body }, view.t))]);
+  const about = x.con ? 'A constellation.' : x.star ? `A star${a.name ? ` in the constellation ${a.name}` : ''}.` : e ? e.type === 'meteor' ? `${few(x.rate)}, away from city lights.` : e.why : a.name ? `In the constellation ${a.name}.` : '';
+  $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${about ? `<p>${about}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
   card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw();
 }
 

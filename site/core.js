@@ -4,7 +4,7 @@ import { plain, bare, what, gear, stormSay } from './names.js';
 import * as rules from './rank.js';
 import { PAGES, routeOf } from './pages.js';
 import { GEAR } from './icons.js';
-import { Clouds, load as loadClouds, loadUsual, sayClouds, percent, through } from './clouds.js';
+import { Clouds, load as loadClouds, loadUsual, percent, through } from './clouds.js';
 
 // FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
 
@@ -40,7 +40,7 @@ const own = e => e.here || e.type === 'aurora' ? {} : { timeZone: 'UTC' }, momen
 export const dayOf = (e, long, year) => fmt(moment(e), { weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', ...((year || Math.abs(e.peak - Date.now()) > 300 * DAY) && { year: 'numeric' }), ...own(e) });
 export const inDaysOf = e => ahead((e.here || e.type === 'aurora' ? dayNo(moment(e)) : Math.floor(e.peak / DAY)) - dayNo(Date.now()));
 export const monthOf = (e, o) => fmt(moment(e), { ...o, ...own(e) }), peakOf = e => fmt(e.peak, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', ...own(e) });
-export const cloudAt = m => clouds?.at?.(m) ?? null, cloudText = sayClouds;      // clouds: null while loading, false when there are none
+export const cloudAt = m => clouds?.at?.(m) ?? null;      // clouds: null while loading, false when there are none
 // the chance of seeing an event through the clouds at its best time, and the words for it, or for why there is none yet
 // from the forecast while it reaches that far, and from then on what is usual here in that month
 export const usualOf = (e, m = e.time) => m < Date.now() - HOUR ? null : usual?.chance(m, through(e)) ?? null;

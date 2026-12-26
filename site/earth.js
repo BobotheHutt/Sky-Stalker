@@ -57,7 +57,7 @@ function feed() {
 }
 function say() {
   const w = `${date(from + HOUR)} to ${date(to - HOUR)}`; $('skyH').textContent = picked ? picked.title : t >= from && Date.now() >= from && Date.now() < to ? 'This week' : `Week of ${fmt(from + HOUR, { month: 'short', day: 'numeric' })}`; if (!picked) return $('say').textContent = `${w}.`;
-  $('say').textContent = picked.type === 'aurora' ? 'The green band is where the storm forecast puts the aurora.' : picked.type === 'solar' ? `${view?.band ? 'The bright band is the path. ' : ''}Each line is another fifth of the Sun covered.` : picked.type === 'moon' ? `A full moon can be seen from the whole night side.` : `The brighter the shading, the better the view.`;
+  $('say').textContent = picked.type === 'aurora' ? 'The green band is where the aurora is expected.' : picked.type === 'solar' ? view?.band ? `In the bright band, ${picked.kind === 'annular' ? 'you see a full ring of Sun' : 'the Sun is completely covered'}. The farther from it, the less is covered.` : view ? 'The brighter the shading, the more of the Sun is covered.' : '' : picked.type === 'moon' ? `A full moon can be seen from the whole night side.` : `The brighter the shading, the better the view.`;
 }
 function bar(a, b, step) { const i = $('time'); i.min = Math.ceil(a / step) * step; i.max = Math.floor(b / step) * step; i.step = step; i.style.setProperty('--night', 'linear-gradient(#33426a, #33426a)'); }
 function at(m) { t = clamp(m, picked ? picked.span[0] : from, picked ? picked.span[1] : to); const i = $('time'); i.value = t; i.setAttribute('aria-valuetext', when()); $('when').textContent = when(); feed(); if (card) cardNow(); map?.triggerRepaint(); }
