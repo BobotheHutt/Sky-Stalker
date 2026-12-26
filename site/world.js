@@ -72,6 +72,7 @@ export function everything(place, files) {
   return {
     tonight: local.tonight, curve: local.curve,
     range: async (from, to) => { await between(from - 3 * DAY, to); return local.range(from, to); },
+    nearby: async (from, to, soon, km) => { await between(from, to); return local.nearby(from, to, soon, km); },
     ids: async ids => { await named(ids); return local.ids(ids); }, look: async ids => { await named(ids); return local.look(ids); },
     // one event with all its detail; the next ones of its kind come from as many years as it takes, three at most
     page: async id => { const y = yearOf(id); await years([y]); if (!local.has(id)) return null; const e = local.get(id); for (let n = 1; n <= 3 && local.kin(e).filter(x => x.peak > e.peak).length < 5; n++) await years([y + n]); return local.page(id); },

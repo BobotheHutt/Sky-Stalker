@@ -152,12 +152,27 @@ export function localizer(place, world) {
     tonight: now => sky && tonight(sky, now), curve: e => nightCurve(sky, e),
     range: (from, to) => [...byId.values()].filter(e => e.peak > from - 3 * DAY && e.peak < to).map(local).filter(e => Math.max(e.time, e.peak) > from - 3 * 60 * MIN).sort((p, q) => p.time - q.time),
     ids: ids => ids.map(id => byId.get(id)).filter(Boolean).map(local),
-    page: id => { const e = byId.get(id); return e ? { e: local(e), look: look(e), stages: stages(sky, e), next: kin[like(e)].filter(x => x.peak > e.peak).slice(0, 5).map(local) } : null; },
+    page: id => { const e = byId.get(id); return e ? { e: local(e), look: look(e), path: sky && edge(sky, e), stages: stages(sky, e), next: kin[like(e)].filter(x => x.peak > e.peak).slice(0, 5).map(local) } : null; },
+    // what cannot be seen here but can within a distance: an eclipse's path by its nearest edge, anything else by eight places that far away
+    nearby: (from, to, soon, km) => {
+      const l = [...byId.values()].filter(e => e.peak > from - DAY && e.peak < to), out = l.map(e => [e.id, edge(sky, e)]).filter(x => x[1] && x[1].km <= km), round = [0, 45, 90, 135, 180, 225, 270, 315].map(z => [direction(z), makeSky(...away(sky, z, km))]);
+      for (const e of l) if (!e.path && e.peak < soon && e.w.wow > .03 && !local(e).here) { const hit = round.find(([, s]) => { const o = LOCAL[e.type](s, e); return o.here && o.wow > .03; }); if (hit) out.push([e.id, { km, dir: hit[0] }]); } return out;
+    },
     look: ids => ids.map(id => byId.get(id)).filter(Boolean).map(look),
   };
 }
 // the event where it is best on Earth: the numbers its picture is drawn from, the same picture for everyone
 const look = e => localEvent(makeSky(...e.w.at), e);
+// the nearest place inside an eclipse's path, in km and as a direction: from the nearest point of its center line, back toward here until the path's edge.
+// Null when this place is inside it
+function edge(sky, e) {
+  if (!e.path) return null; const turn = lon => ((lon - sky.lon + 540) % 360) - 180, far = p => apart(sky, p), inside = ([lat, lon]) => { const l = A.SearchLocalSolarEclipse(T(e.peak - DAY / 2), new A.Observer(lat, lon, 0)); return l.kind !== 'partial' && l.peak.altitude > 0; };
+  if (inside([sky.lat, sky.lon])) return null; const p = e.path.reduce((q, x) => far(x) < far(q) ? x : q), at = k => [p[0] + (sky.lat - p[0]) * k, p[1] - turn(p[1]) * k];
+  let k = 0; const most = Math.min(1, 1500 / Math.max(1, far(p))); for (let n = most / 2; n * far(p) > 5; n /= 2) if (inside(at(k + n))) k += n; const q = at(k); return { km: far(q), dir: toward(sky, q), path: true };
+}
+const apart = ({ lat, lon }, [a, b]) => 6371 * Math.acos(clamp(Math.sin(lat * RAD) * Math.sin(a * RAD) + Math.cos(lat * RAD) * Math.cos(a * RAD) * Math.cos((b - lon) * RAD), -1, 1));
+const toward = ({ lat, lon }, [a, b]) => { const p = lat * RAD, q = a * RAD, d = (b - lon) * RAD; return direction((Math.atan2(Math.sin(d) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(d)) / RAD + 360) % 360); };
+const away = ({ lat, lon }, az, km) => { const d = km / 6371, a = lat * RAD, z = az * RAD, s = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(z)); return [s / RAD, ((lon + Math.atan2(Math.sin(z) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(s)) / RAD + 540) % 360) - 180]; };
 // the steps of an eclipse in order, each with whether the Sun or Moon is up here. Those of a solar eclipse differ from place to place
 function stages(sky, e) {
   const step = (body, name, m) => ({ name, m, up: !sky || sky.at(body, m).alt > 0 });

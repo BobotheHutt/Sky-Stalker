@@ -10,6 +10,7 @@
 <meta property="og:description" content="The great eclipses, meteor showers, planets, moons and aurora ahead, and what can be seen from your location.">
 <meta property="og:url" content="https://skystalker.net/">
 <meta name="theme-color" content="#0a0f1d">
+<script>try { const s = JSON.parse(localStorage.skystalker), c = document.documentElement.classList; if (s.red) c.add('red'); else if (s.look === 'light' || s.look === 'auto' && matchMedia('(prefers-color-scheme: light)').matches) c.add('light'); } catch {}</script>
 <link rel="icon" href="/favicon.svg">
 <link rel="preload" href="/vendor/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
@@ -21,6 +22,7 @@
     <nav aria-label="Views"><a href="/" aria-current="page">Front page</a><a href="/events">All events</a><a href="/earth">Earth view</a><a href="/sky">Sky view</a></nav>
     <button id="homeBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4.5l8 7M6.5 10v9h11v-9"/></svg><span></span></button>
     <button id="placeBtn" aria-haspopup="dialog" title="Change the place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="placeName"></span><svg class="down" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button>
+    <button id="setBtn" aria-haspopup="dialog" aria-label="Settings" title="Settings"></button>
   </div>
 </header>
 <main class="wrap">
@@ -41,8 +43,8 @@
     <div class="acts"><button type="button" data-close>Close</button></div>
   </form>
 </dialog>
-<dialog id="kindDlg" aria-labelledby="kindH">
-  <form method="dialog"><h2 id="kindH">Kinds of event</h2><div id="kinds"></div><div class="acts"><button class="main">Done</button></div></form>
+<dialog id="setDlg" aria-labelledby="setH">
+  <form method="dialog"><h2 id="setH">Settings</h2><div id="choices"></div><div class="acts"><button class="main">Done</button></div></form>
 </dialog>
 <script type="module" src="/app.js"></script>
 </body>

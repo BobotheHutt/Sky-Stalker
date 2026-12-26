@@ -3,6 +3,7 @@
 import { KINDS, plain, bare } from './names.js';
 import * as rules from './rank.js';
 import { PAGES, routeOf } from './pages.js';
+import { GEAR } from './icons.js';
 import { Clouds, load as loadClouds, loadUsual, sayClouds, percent, through } from './clouds.js';
 
 // FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
@@ -13,6 +14,11 @@ export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, es
 const KEY = 'skystalker', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 export const settings = { place: null, off: [], follow: [], fav: [], recent: [], ...read() };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage off */ } };
+// how things are said and shown. Without a choice: the clock of the device, miles where the place uses them, height in words, dark
+const MILES = ['US', 'GB', 'LR'], miles = () => settings.units ? settings.units === 'mi' : MILES.includes(place?.country ?? navigator.language.split('-').pop());
+export const RANGE = { mi: [0, 50, 150, 300, 1000], km: [0, 100, 250, 500, 1500] }, unit = () => miles() ? 'miles' : 'km', range = () => RANGE[miles() ? 'mi' : 'km'][settings.range ?? 0], rangeKm = () => range() * (miles() ? 1.609 : 1);
+export const far = km => { const x = miles() ? km / 1.609 : km, n = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(x, 1))) - 1); return `${(Math.max(1, Math.round(x / n)) * n).toLocaleString('en-US')} ${unit()}`; };
+export const height = alt => settings.height === 'deg' ? `${Math.round(alt)}\u00b0 up` : rules.height(alt);
 export function change(o) { Object.assign(settings, o); store(); redraw(); }
 export const follows = id => settings.follow.includes(id);
 
@@ -20,8 +26,8 @@ export let place = null, night = null, clouds = null, storm = null; let usual = 
 
 /* ---- words for times: in the place's own time zone, or by the visitor's clock when no place is set, and the visitor's own 12 or 24 hours ---- */
 export const zone = () => place?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-const h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
-export const fmt = (m, o) => new Intl.DateTimeFormat('en-US', { timeZone: zone(), ...(o.hour && (h12 ? { hour12: true } : { hourCycle: 'h23' })), ...o }).format(m);
+const device12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12, h12 = () => settings.clock ? settings.clock === '12' : device12;
+export const fmt = (m, o) => new Intl.DateTimeFormat('en-US', { timeZone: zone(), ...(o.hour && (h12() ? { hour12: true } : { hourCycle: 'h23' })), ...o }).format(m);
 export const clock = m => fmt(m, { hour: 'numeric', minute: '2-digit' });
 const dayNo = m => { const [y, mo, d] = new Intl.DateTimeFormat('en-CA', { timeZone: zone() }).format(m).split('-').map(Number); return Date.UTC(y, mo - 1, d) / DAY; };
 const ahead = n => { if (n < 0) return n === -1 ? 'Yesterday' : n > -60 ? `${-n} days ago` : `${Math.round(-n / 30.44)} months ago`; return n < 1 ? 'Today' : n === 1 ? 'Tomorrow' : n < 60 ? `In ${n} days` : n < 730 ? `In ${Math.round(n / 30.44)} months` : `In ${Math.round(n / 365.25)} years`; };
@@ -46,8 +52,9 @@ export const link = (e, text = e.title) => `<a href="/event/${e.id}">${text}</a>
 export const lower = s => s.replace(/^(In|Today|Tomorrow|Yesterday)/, w => w.toLowerCase());
 // one event in a list: the date and words everyone gets, and under them, in gray, what is particular to the visitor's place
 export function row(e, { local: show = true, say = false } = {}) {
-  const local = !show ? '' : e.here ? `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}. Look ${e.dir}, ${rules.height(e.alt)}.${e.note ? ` ${e.note}.` : ''}${chanceText(e) ? ` ${chanceText(e)}.` : ''}` : say && e.here === false ? `Not visible from ${esc(place.name)}.` : '';
-  return `<li><p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${follows(e.id) || local ? `<p class="meta">${follows(e.id) ? 'Following. ' : ''}${local}</p>` : ''}</div></li>`;
+  const local = !show ? '' : e.here ? `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}. Look ${e.dir}, ${height(e.alt)}.${e.note ? ` ${e.note}.` : ''}${chanceText(e) ? ` ${chanceText(e)}.` : ''}` : say && e.here === false && !e.reach ? `Not visible from ${esc(place.name)}.` : '';
+  const off = show && e.reach ? `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.` : '', meta = [follows(e.id) ? 'Following.' : '', local, off].filter(Boolean).join(' ');
+  return `<li><p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
 }
 export const rows = l => `<ul class="rows">${l.join('')}</ul>`;
 
@@ -65,7 +72,7 @@ export function tonight() {
 
 export function calendar(e) {
   const z = m => new Date(m).toISOString().replace(/[-:]|\.\d+/g, ''), t = s => s.replace(/[,;\\]/g, '\\$&');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}, ${rules.height(e.alt)}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}, ${height(e.alt)}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `${e.id}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */
@@ -149,18 +156,25 @@ async function aurora(me) {
     if (place) {
       const need = rules.auroraKp(place.lat, place.lon), dark = new Set(night.dark), hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t)));
       if (!hrs.length) { storm.text = 'No dark sky in the forecast period'; event.here = false; }
-      else { const k = best(hrs, x => x.kp), p = rules.auroraChance(k.kp, need), word = rules.chanceWord(p); storm.text = `${word} here in the next three days`; Object.assign(event, { time: k.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, k.kp - need) * 32), dir: place.lat < 0 ? 'south' : 'north', sun: -18, wow: rules.auroraView(k.kp, need), note: word }); }
+      else { const k = best(hrs, x => x.kp), p = rules.auroraChance(k.kp, need), word = rules.chanceWord(p); storm.text = `${word} here in the next three days`; Object.assign(event, { time: k.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, k.kp - need) * 32), dir: place.lat < 0 ? 'south' : 'north', sun: -18, off: p < .5 ? { km: (need - k.kp) * 2.05 * 111, dir: place.lat < 0 ? 'south' : 'north' } : null, wow: rules.auroraView(k.kp, need), note: word }); }
     }
     if (got.old) storm.text += `. The forecast is from ${lower(inDays(got.made)) === 'today' ? clock(got.made) : lower(inDays(got.made))}`;
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
   if (me === run) redraw();
 }
 
-/* ---- the settings box ---- */
-export function openSettings() {
-  $('kinds').innerHTML = Object.entries(KINDS).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${settings.off.includes(k) ? '' : 'checked'}>${t}</label>`).join(''); $('kindDlg').showModal();
-}
-$('kinds').onchange = () => change({ off: [...$('kinds').querySelectorAll('input:not(:checked)')].map(i => i.value) });
+/* ---- the site's settings, in the box behind the gear ---- */
+const CHOICES = () => [
+  ['look', 'Appearance', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Same as device']], settings.look ?? 'dark'], ['red', 'Red light for night eyes', [['', 'Off'], ['1', 'On']], settings.red ? '1' : ''],
+  ['clock', 'Clock', [['12', '12-hour'], ['24', '24-hour']], h12() ? '12' : '24'], ['units', 'Distance', [['mi', 'Miles'], ['km', 'Kilometers']], miles() ? 'mi' : 'km'], ['height', 'Height in the sky', [['', 'Words'], ['deg', 'Degrees']], settings.height ?? ''],
+  ['range', 'How far you\u2019d go for an event', RANGE[miles() ? 'mi' : 'km'].map((n, i) => [String(i), n ? `${n.toLocaleString('en-US')} ${unit()}` : 'Just here']), String(settings.range ?? 0)]];
+const drawSettings = () => { $('choices').innerHTML = CHOICES().map(([k, name, l, now]) => `<fieldset class="seg"><legend>${name}</legend><div>${l.map(([v, t]) => `<label><input type="radio" name="${k}" value="${v}" ${v === now ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join(''); };
+const lightNow = matchMedia('(prefers-color-scheme: light)');
+// index.html does the same before the page is first drawn
+function wear() { const c = document.documentElement.classList, light = settings.look === 'light' || settings.look === 'auto' && lightNow.matches; c.toggle('light', light && !settings.red); c.toggle('red', !!settings.red); document.querySelector('meta[name=theme-color]').content = light && !settings.red ? '#f5f6fa' : '#0a0f1d'; }
+lightNow.onchange = wear; wear();
+$('setBtn').innerHTML = GEAR; $('setBtn').onclick = () => { drawSettings(); $('setDlg').showModal(); };
+$('choices').onchange = ev => { const { name, value } = ev.target; Object.assign(settings, { [name]: name === 'range' ? +value : name === 'red' ? !!value : value }); store(); wear(); around(); if (name === 'units') { drawSettings(); $('choices').querySelector(`[value=${value}]`).focus(); } if (name === 'range' || name === 'units') document.body.dataset.view === 'front' ? open() : redraw(); else redraw(); };
 
 /* ---- the place. Home is kept in the settings; a place being visited lasts as long as this browser tab, and every view follows it ---- */
 const MOST = 5;

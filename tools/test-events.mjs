@@ -59,6 +59,11 @@ await test('One set of words for an event, whatever the place, and none of them 
   for (const l of localizer(null, world).look(['solar-eclipse-2027-08-02'])) assert.equal(l.seen, 'total');
 });
 await test('The countries of a path are right where the Sun is low: February 2027 ends in Nigeria', () => { const e = world.events.find(e => e.id === 'solar-eclipse-2027-02-06'); assert.deepEqual(e.w.lands.slice(-3), ['Togo', 'Benin', 'Nigeria']); });
+await test('How far a visitor would go: a path is found by its nearest edge, and not when it is farther or already here', () => {
+  const a = Date.parse('2027-07-20'), near = (la, lo, km) => new Map(localizer({ lat: la, lon: lo }, world).nearby(a, a + 60 * DAY, a + 60 * DAY, km)).get('solar-eclipse-2027-08-02'), cairo = near(30.04, 31.24, 1000), R = Math.PI / 180, drawn = Math.min(...viewOf(world.events.find(e => e.id === 'solar-eclipse-2027-08-02')).band.ring.map(([lo, l]) => 6371 * Math.acos(Math.sin(30.04 * R) * Math.sin(l * R) + Math.cos(30.04 * R) * Math.cos(l * R) * Math.cos((lo - 31.24) * R)))); assert.ok(Math.abs(cairo.km - drawn) < 25 && /south/.test(cairo.dir), `${JSON.stringify(cairo)} ${drawn}`); assert.equal(near(30.04, 31.24, 150), undefined); assert.equal(near(25.69, 32.64, 1000), undefined);
+  const page = localizer({ lat: 34.05, lon: -118.24 }, world).page('solar-eclipse-2027-08-02'); assert.ok(page.path.km > 6000 && page.path.km < 9000); assert.equal(localizer(null, world).page('solar-eclipse-2027-08-02').path, null);
+  for (const e of sections([{ ...localizer({ lat: 30.04, lon: 31.24 }, world).ids(['solar-eclipse-2027-08-02'])[0], reach: cairo }], a).mine) assert.equal(e.id, 'solar-eclipse-2027-08-02');
+});
 await test('Aurora: a storm counts more the nearer it reaches and the stronger it is', () => { assert.ok(auroraView(8, 6) > auroraView(6, 6)); assert.ok(stormView(8) > stormView(6) && stormView(3) === 0); });
 await test('An event page: the steps of an eclipse in order, and later ones of its kind', () => {
   const at = localizer({ lat: 25.69, lon: 32.64 }, world), p = at.page('solar-eclipse-2027-08-02'); assert.equal(p.stages.length, 5); assert.ok(p.stages.every((s, i) => s.up && (!i || s.m > p.stages[i - 1].m))); assert.ok(p.next.length && p.next.every(x => x.peak > p.e.peak));

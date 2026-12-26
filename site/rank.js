@@ -11,14 +11,15 @@ export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x, a, b) 
 
 /* ---- the front page ----
    big     the greatest events ahead, for the whole world: how striking where it is best, and less the longer it is off (half after a year)
-   mine    what can be seen from the place in the next two months: how striking from here, how soon, and the chance through the clouds
+   mine    what can be seen from the place in the next two months: how striking from here, how soon, and the chance through the clouds.
+           What can only be seen some way off (reach) is in it as far as the visitor would go
    rest    the others, for the whole world: how striking, how soon, how rare
    Each kind of event is on the page once with its next date; the later ones are in the list of all events. Without a place there is no mine. */
 export const greatness = (e, now) => e.w.wow * 365 / (365 + Math.max(0, e.peak - now) / DAY);
 export function pull(wow, days, gap, seen = null) { const lead = 5 + 55 * wow ** 1.5 * Math.sqrt(1 + gap); return wow * lead / (lead + Math.max(0, days)) * (1 + .2 * Math.log2(1 + gap)) * (seen === null ? 1 : .2 + .8 * seen); }
 export function sections(events, now, { off = new Set(), chanceOf = () => null } = {}) {
   const on = events.filter(e => !off.has(e.type)), once = l => { const had = new Set(); return l.filter(e => !had.has(e.title) && had.add(e.title)); }, best = (l, n, f) => l.map(e => [f(e), e]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]), days = e => (e.time - now) / DAY, byTime = (a, b) => a.time - b.time;
-  const big = once(best(on, 99, e => greatness(e, now))).slice(0, 4), mine = best(once(on.filter(e => e.here && e.wow > .03 && days(e) < 60).sort(byTime)), 8, e => pull(e.wow, days(e), e.w.gap, chanceOf(e))).sort(byTime), had = new Set([...big, ...mine].map(e => e.title));
+  const big = once(best(on, 99, e => greatness(e, now))).slice(0, 4), mine = best(once(on.filter(e => e.reach || e.here && e.wow > .03 && days(e) < 60).sort(byTime)), 8, e => pull(e.reach ? e.w.wow : e.wow, days(e), e.w.gap, e.here ? chanceOf(e) : null)).sort(byTime), had = new Set([...big, ...mine].map(e => e.title));
   return { big, mine, rest: best(once(on.filter(e => !had.has(e.title)).sort(byTime)), 12, e => pull(e.w.wow, days(e), e.w.gap)).sort(byTime) };
 }
 

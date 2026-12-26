@@ -90,7 +90,13 @@ Measured on real GFS runs:
 
 **Moving between pages without loading anew, built (2026-12-26).** `go` in `site/core.js`: the view is swapped (each has `enter` and, where it holds something, `leave`), while the worker, the night, clouds and aurora of the place stay; they are renewed after half an hour. Every address still works by itself. When a view cannot be fetched, as after an update, the browser loads the page the ordinary way.
 
-**Next steps:** site settings at the upper right, beside the location, with the views' gear becoming a switch for what they show (owner, 2026-12-26; its contents and look are being settled); whether the odds are rising, and a second night when an event has one; then comets.
+**Site settings, built (2026-12-26).** The gear at the upper right, beside the location, is the site's settings and nothing else: appearance (dark, light, same as device; Sky view and Earth view are always dark), red light on the whole site, 12 or 24 hours, miles or kilometers, height in words or degrees, and how far the visitor would go for an event.
+- **How far you'd go (the owner's idea):** the location's section on the front page also holds what can only be seen within that distance, by name "Within 150 miles of ...": an eclipse's path by its nearest edge, the aurora where it is likely, and anything else seen from there and not from here. For events only, not for clearer skies (owner). Most events look the same for hundreds of miles, so it seldom adds something.
+- **Event pages** tell in the location's section how far off the nearest part of an eclipse's path is, and the likely aurora. Not for other events, where the best place on Earth says nothing useful.
+- **Kinds of event** are a bar of switches under the header on the front page, not a setting (owner).
+- **On Sky view and Earth view** the button with two sliders is "Show or hide", for what that view draws.
+
+**Next steps:** whether the odds are rising, and a second night when an event has one; then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 

@@ -2,7 +2,7 @@
 // this view and with no other. What is drawn comes from world.js, so the shading, a clicked place and an event's page give the same answer.
 import { $, DAY, HOUR, settings, change, place, storm, ask, esc, fmt, clock, date, placeAt, save, saved, visit, zone, footer } from './core.js';
 import { auroraKp, auroraChance, chanceWord, clamp } from './rank.js';
-import { GEAR, FULL, EXIT, PIN } from './icons.js';
+import { SLIDERS, FULL, EXIT, PIN } from './icons.js';
 import { fixed } from './world.js';
 
 const MIN = 6e4, RAD = Math.PI / 180, WEEK = 7 * DAY, LIB = `${FILES.globe}/maplibre-gl`;
@@ -19,7 +19,7 @@ export async function load(current) {
   await ready; if (!current() || !map) return; marker(); map.jumpTo({ center: place ? [place.lon, clamp(place.lat, -60, 60)] : [0, 20], zoom: base(), padding: room() }); await week(from); if (!current()) return; if (!wanted || !first) map.jumpTo({ zoom: base(), padding: room() });
   if (wanted && first) { const x = list.find(e => e.id === wanted); if (x) await pick(x); } first = false;
 }
-export function draw() { if (!map || !from) return; const s = show(); $('up').hidden = !s.feed; layers(); if (storm?.series && !list.some(x => x.id === 'aurora')) feedList(list.filter(x => x.id !== 'aurora')); if (wanted === 'aurora' && !picked && storm?.series) { const a = list.find(x => x.id === 'aurora'); if (a && !went) { went = true; pick(a); } } map.triggerRepaint(); }
+export function draw() { if (!map || !from) return; const s = show(); $('up').hidden = !s.feed; layers(); at(t); say(); if (storm?.series && !list.some(x => x.id === 'aurora')) feedList(list.filter(x => x.id !== 'aurora')); if (wanted === 'aurora' && !picked && storm?.series) { const a = list.find(x => x.id === 'aurora'); if (a && !went) { went = true; pick(a); } } map.triggerRepaint(); }
 const dayStart = m => { const h = +new Intl.DateTimeFormat('en-US', { timeZone: zone(), hour: 'numeric', hourCycle: 'h23' }).format(m); return Math.floor(m / HOUR) * HOUR - h * HOUR; };
 
 const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
@@ -28,7 +28,7 @@ addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key === 'Es
 
 function build() {
   $('view').innerHTML = `<div class="skymap earth" id="skyBox"><div id="globe"></div><div class="skysay"><h1 id="skyH">Earth view</h1><p id="say" role="status"></p></div>
-<div class="skytools"><button id="layers" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="switches">${GEAR}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="This place" hidden></div>
+<div class="skytools"><button id="layers" aria-label="Show or hide" title="Show or hide" aria-expanded="false" aria-controls="switches">${SLIDERS}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="This place" hidden></div>
 <div class="skybar"><div id="left"><ol id="up" aria-label="Events of the week"></ol><button id="big">Next big event</button></div><div class="skyrow"><button id="prev" aria-label="Week before">\u2039</button><b id="when"></b><button id="next" aria-label="Week after">\u203a</button><button id="play">Play</button><button id="speed" aria-label="Speed">1x</button><button id="now">This week</button><button id="whole" hidden>Whole week</button></div><input type="range" id="time" aria-label="Time"></div></div>`;
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, n]) => `<label><input type="checkbox" value="${k}" ${show()[k] ? 'checked' : ''}>${n}</label>`).join(''); footer($('switches'));
   $('switches').onchange = ev => change({ earth: { ...settings.earth, [ev.target.value]: ev.target.checked } });

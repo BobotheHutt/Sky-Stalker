@@ -1,6 +1,5 @@
 // The page of one event. Its words are already in the file (sheet.js); this adds the picture and what is particular to the visitor's place.
-import { $, HOUR, follows, place, storm, ask, esc, cap, fmt, clock, dayOf, inDaysOf, peakOf, when, cloudAt, cloudText, chanceOf, noClouds, row, rows, calendar, zone } from './core.js';
-import { height } from './rank.js';
+import { $, HOUR, follows, place, storm, ask, esc, cap, fmt, clock, dayOf, inDaysOf, peakOf, when, cloudAt, cloudText, chanceOf, noClouds, row, rows, calendar, zone, height, far } from './core.js';
 import { percent } from './clouds.js';
 import { art, caption } from './art.js';
 import { sheet, list } from './sheet.js';
@@ -16,12 +15,13 @@ export async function load(current) {
 export function draw() {
   if (aurora) { if (!storm) return; if (!storm.event) { $('view').innerHTML = `<div class="event"><h1>Aurora</h1><p class="lede">${storm.text}.</p></div>`; return; } got = { e: storm.event, look: storm.event, stages: [], next: [] }; }
   if (!got) { if (done) $('view').innerHTML = '<p class="empty">This event is not in the record.</p>'; return; }
-  const { e, look, stages, next } = got, c = cloudAt(e.time), facts = [], name = place && esc(place.name);
+  const { e, look, stages, next, path } = got, c = cloudAt(e.time), facts = [], name = place && esc(place.name);
   if (e.here) {
     facts.push(['Best time', when(e, true)], ['Where to look', `${cap(e.dir)}, ${height(e.alt)}`]); if (e.note) facts.push([{ solar: 'How much', lunar: 'How much', meteor: 'Meteors' }[e.type] ?? 'Here', e.note]);
     if (e.time > Date.now() - HOUR) { facts.push(['Clouds', c === null ? noClouds(e.time) : cloudText(c)]); const p = chanceOf(e); if (p !== null) facts.push([c ? 'Chance of seeing it' : `Usual chance in ${fmt(e.time, { month: 'long' })}`, percent(p)]); }
   }
-  const from = place ? `<section><h2>From ${name}</h2>${e.here ? `${list(facts)}${curve ? strip(e, curve) : ''}` : `<p>${{ solar: 'The Sun is not covered here', lunar: 'The Moon is below the horizon here while it happens', pair: 'They are not up in a dark sky here at their closest', planet: 'It does not clear the horizon here', meteor: 'The point the meteors come from does not rise in a dark sky here' }[e.type] ?? 'It cannot be seen here'}.</p>`}</section>` : '';
+  if (path) facts.push(['Nearest part of the path', `About ${far(path.km)} from you, to the ${path.dir}`]); if (e.off) facts.push(['Likely', `About ${far(e.off.km)} from you, to the ${e.off.dir}`]);
+  const from = place ? `<section><h2>From ${name}</h2>${e.here ? `${list(facts)}${curve ? strip(e, curve) : ''}` : `<p>${{ solar: 'The Sun is not covered here', lunar: 'The Moon is below the horizon here while it happens', pair: 'They are not up in a dark sky here at their closest', planet: 'It does not clear the horizon here', meteor: 'The point the meteors come from does not rise in a dark sky here' }[e.type] ?? 'It cannot be seen here'}.</p>${facts.length ? list(facts) : ''}`}</section>` : '';
   const steps = stages.length ? `<section><h2>Step by step</h2><ol class="steps">${stages.map(s => `<li class="${s.up ? '' : 'dim'}"><b>${clock(s.m)}</b>${s.name}${s.up ? '' : ', below the horizon here'}</li>`).join('')}</ol></section>` : '';
   $('view').innerHTML = sheet(e, { on: dayOf(e, true, true), peak: peakOf(e), soon: inDaysOf(e), pic: art(look, 1200, 460), cap: caption(look),
     acts: `${aurora ? '' : `<button class="main" data-follow="${e.id}" aria-pressed="${follows(e.id)}">${follows(e.id) ? 'Following' : 'Follow'}</button>`}<a class="btn" href="/earth?event=${e.id}">See it on the Earth</a>${e.here ? `<a class="btn" href="/sky?event=${e.id}">See it in the sky</a>` : ''}<button data-cal>Add to calendar</button>`,
