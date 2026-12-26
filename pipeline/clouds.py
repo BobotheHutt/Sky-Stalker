@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""The cloud forecast for every place, one file a run, four times a day (.github/workflows/clouds.yml), all from NOAA's open data.
+
+Two numbers for each place and hour: how much of the sky is covered, and how thick the cloud is (how many magnitudes it dims a star).
+    world   the global model (GFS), hourly to day 5, then every 3 hours to day 7, every half degree. The amount is the mean over about 110 km,
+            then corrected with what weather stations saw at night (AMOUNT): by itself GFS is far too sure outside the United States
+    us      the National Blend of Models over the contiguous United States and its borders, every tenth of a degree, the mean over about 12 km,
+            as it is: it proved honest. The thickness there is the world's, which the blend does not have
+The tests are in docs/BRAINSTORM.md. The thickness follows from the water in the cloud and its low, middle and high parts (THICK), fitted to the
+sunlight that the same model lets through where it is overcast; it was never held against a real sky.
+
+    python3 pipeline/clouds.py OUT_DIR      writes OUT_DIR/<run>.bin and OUT_DIR/clouds.json
+
+The .bin is slots of equal size, one for a square of the grid (its own points and one row and column more, so that a page can blend between
+points): 4 bytes, the length n, then n bytes of gzip: uint8 (2, hours, side + 1, side + 1), the amount in percent, in steps of 2, and the thickness
+in tenths of a magnitude, in steps of 5, each as the change from the hour before. A page reads one slot with a range request. clouds.json says how to find it."""
+import concurrent.futures as cf, datetime as dt, gzip, hashlib, json, os, sys, time, urllib.request
+import numpy as np, pygrib
+
+GFS, NBM = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com', 'https://noaa-nbm-grib2-pds.s3.amazonaws.com'
+# share of the sky covered as seen by stations, from the forecast share x and the days ahead (in weeks, d): 1, x, d, xd, x2, x2d
+AMOUNT = (.128, .392, .191, -.187, .220, -.197)
+# ln(1 + optical depth): 1, low, middle, high cloud in percent, ln of the water (kg/m2) in the cloudy part, its square
+THICK = (4.0348, .0063, -.0006, -.0004, 1.0517, .0754)
+NAMES = {'t': ':TCDC:entire atmosphere:', 'l': ':LCDC:low cloud layer:', 'm': ':MCDC:middle cloud layer:', 'h': ':HCDC:high cloud layer:', 'w': ':CWAT:entire atmosphere'}
+
+
+def get(url, span=None, tries=5):
+    for k in range(tries):
+        try: return urllib.request.urlopen(urllib.request.Request(url, headers={'Range': f'bytes={span[0]}-{span[1]}'} if span else {}), timeout=60).read()
+        except Exception:
+            if k == tries - 1: raise
+            time.sleep(1 + 2 * k)
+
+
+def fields(url, want):
+    """{name: GRIB message} for the lines of the index that hold the words asked for, values at one time only"""
+    x = get(url + '.idx').decode().splitlines(); out = {}
+    for name, words in want.items():
+        k = next(i for i, l in enumerate(x) if words in l and ' ave ' not in l and 'std dev' not in l and 'prob' not in l); a = int(x[k].split(':')[1]); out[name] = get(url, (a, int(x[k + 1].split(':')[1]) - 1 if k + 1 < len(x) else ''))
+    return out
+
+
+def there(url):
+    try: return urllib.request.urlopen(urllib.request.Request(url, method='HEAD'), timeout=20).status == 200
+    except Exception: return False
+
+
+def newest(url, leads, now):
+    """the newest run that has every hour: they come out over an hour or so, and not in order"""
+    r = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=now.hour % 6)
+    with cf.ThreadPoolExecutor(24) as ex:
+        for _ in range(8):
+            if there(url(r, leads[-1]) + '.idx') and all(ex.map(lambda h: there(url(r, h) + '.idx'), leads)): return r
+            r -= dt.timedelta(hours=6)
+    raise RuntimeError('no complete run in two days')
+
+
+def wide(a, n=5):
+    """the mean over n x n points of the whole Earth"""
+    h = n // 2; p = np.concatenate([a[:, -h:], a, a[:, :h]], 1); p = np.pad(p, ((h, h), (0, 0)), mode='edge'); c = np.pad(p, ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); return ((c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]) / (n * n)).astype(np.float32)
+
+
+def amount(t, days):
+    x, d = t / 100, days / 7; a, b, c, e, f, g = AMOUNT; return np.clip(100 * (a + b * x + c * d + e * x * d + f * x * x + g * x * x * d), 0, 100)
+
+
+def thickness(f):
+    """magnitudes; where there is hardly any cloud, that of thin cloud"""
+    share = np.clip(f['t'], 5, 100) / 100; w = np.log(np.clip(f['w'] / share, 1e-4, None)); a, l, m, h, p, q = THICK
+    return np.clip(1.086 * np.expm1(np.clip(a + l * f['l'] + m * f['m'] + h * f['h'] + p * w + q * w * w, 0, 5)), 0, 12)
+
+
+def world(now):
+    url = lambda r, h: f'{GFS}/gfs.{r:%Y%m%d}/{r:%H}/atmos/gfs.t{r:%H}z.pgrb2.0p25.f{h:03d}'; leads = [*range(0, 121), *range(123, 169, 3)]; run = newest(url, leads, now)
+    with cf.ThreadPoolExecutor(16) as ex: raw = list(ex.map(lambda h: fields(url(run, h), NAMES), leads))
+    A, T = [], []
+    for h, r in zip(leads, raw):
+        f = {k: np.ma.filled(pygrib.fromstring(b).values, 0).astype(np.float32) for k, b in r.items()}; assert all(v.shape == (721, 1440) for v in f.values()) and 20 < f['t'].mean() < 95, f't at {h} h: {f["t"].mean()}'
+        A.append(amount(wide(f['t']), h / 24)[::2, ::2]); T.append(wide(np.clip(thickness(f), 0, 12))[::2, ::2])
+    return run, leads, np.stack(A), np.stack(T)
+
+
+def us(now):
+    url = lambda r, h: f'{NBM}/blend.{r:%Y%m%d}/{r:%H}/core/blend.t{r:%H}z.core.f{h:03d}.co.grib2'; leads = [*range(1, 37), *range(39, 169, 3)]; run = newest(url, leads, now)
+    with cf.ThreadPoolExecutor(12) as ex: raw = list(ex.map(lambda h: fields(url(run, h), {'t': ':TCDC:surface:'})['t'], leads))
+    lats, lons = np.round(np.arange(53, 21.95, -.1), 1), np.round(np.arange(-130, -59.95, .1), 1); out = np.full((len(leads), len(lats), len(lons)), np.nan, np.float32); at = None
+    for i, b in enumerate(raw):
+        m = pygrib.fromstring(b); v = np.ma.filled(m.values.astype(np.float32), np.nan)
+        if at is None:
+            import pyproj; la, lo = m.latlons(); p = pyproj.Proj(m.projparams); x0, y0 = p(lo[0, 0], la[0, 0]); dx, dy = p(lo[0, 1], la[0, 1])[0] - x0, p(lo[1, 0], la[1, 0])[1] - y0; X, Y = p(*np.meshgrid(lons, lats)); at = np.rint((Y - y0) / dy).astype(int), np.rint((X - x0) / dx).astype(int); ok = (at[0] >= 2) & (at[0] < v.shape[0] - 2) & (at[1] >= 2) & (at[1] < v.shape[1] - 2)
+        c = np.pad(np.nan_to_num(v, nan=0), ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); n = np.pad(np.isfinite(v).astype(np.float32), ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); y, x = at[0][ok], at[1][ok]; box = lambda q: q[y + 3, x + 3] - q[y - 2, x + 3] - q[y + 3, x - 2] + q[y - 2, x - 2]; s, k = box(c), box(n); out[i][ok] = np.where(k > 12, s / np.maximum(k, 1), np.nan)
+    out[:, ~np.isfinite(out).all(0)] = np.nan; mean = np.nanmean(out); assert 15 < mean < 95, mean; return run, leads, lats, lons, out
+
+
+def slots(A, T, side, wrap):
+    """A, T: (hours, ny, nx), rows from the north; None for a square without a full set of values"""
+    q = np.stack([np.where(np.isfinite(A), np.rint(np.nan_to_num(A) / 2) * 2, 255), np.rint(np.clip(T, 0, 12) * 2) * 5]).astype(np.uint8); ny, nx = A.shape[1:]; out = []
+    for y in range(0, ny - 1, side):
+        for x in range(0, nx if wrap else nx - 1, side):
+            iy, ix = np.minimum(np.arange(y, y + side + 1), ny - 1), np.arange(x, x + side + 1); ix = ix % nx if wrap else np.minimum(ix, nx - 1); b = q[:, :, iy][:, :, :, ix]
+            out.append(None if (b[0] == 255).all() else gzip.compress(np.diff(b, axis=1, prepend=np.uint8(0)).tobytes(), 9, mtime=0))
+    return out
+
+
+def main(out):
+    t0 = time.time(); now = dt.datetime.now(dt.UTC).replace(tzinfo=None); rw, lw, Aw, Tw = world(now); print(f'world: run {rw}, {len(lw)} hours, covered {Aw.mean():.0f}%, thickness {np.median(Tw):.1f}, {time.time() - t0:.0f} s', flush=True)
+    ru, lu, lats, lons, Au = us(now); hu = [(ru - rw).total_seconds() / 3600 + h for h in lu]; Tu = np.empty_like(Au)
+    y, x = (90 - lats) / .5, (lons % 360) / .5; j, i = np.floor(y).astype(int), np.floor(x).astype(int); a, b = (y - j)[:, None], (x - i)[None]
+    for k, h in enumerate(hu): n = np.interp(h, lw, np.arange(len(lw))); g = Tw[int(n)] * (1 - n % 1) + Tw[min(int(n) + 1, len(lw) - 1)] * (n % 1); f = lambda p, q: g[np.minimum(j + p, 360)][:, (i + q) % 720]; Tu[k] = f(0, 0) * (1 - a) * (1 - b) + f(1, 0) * a * (1 - b) + f(0, 1) * (1 - a) * b + f(1, 1) * a * b
+    print(f'us: run {ru}, {len(lu)} hours, covered {np.nanmean(Au):.0f}%, {time.time() - t0:.0f} s', flush=True)
+    hours = lambda r, l: [int((r - dt.datetime(1970, 1, 1)).total_seconds() // 3600) + h for h in l]; parts, at, index = [], 0, {'made': int(time.time() * 1000), 'file': '', 'source': 'NOAA'}
+    for key, r, l, A, T, side, wrap, grid in (('world', rw, lw, Aw, Tw, 5, True, {'north': 90, 'west': 0, 'step': .5}), ('us', ru, lu, Au, Tu, 10, False, {'north': 53, 'west': -130, 'step': .1})):
+        s = slots(A, T, side, wrap); size = max(len(z) for z in s if z) + 4; nx = A.shape[2] if wrap else A.shape[2] - 1
+        parts += [(len(z).to_bytes(4, 'little') + z if z else b'\0' * 4).ljust(size, b'\0') for z in s]; index[key] = {**grid, 'side': side, 'across': -(-nx // side), 'down': -(-(A.shape[1] - 1) // side), 'at': at, 'size': size, 'run': int(r.replace(tzinfo=dt.UTC).timestamp() * 1000), 'hours': hours(r, l)}; at += size * len(s)
+    data = b''.join(parts); index['file'] = f'{rw:%Y%m%d%H}-{hashlib.sha256(data).hexdigest()[:10]}.bin'      # a new name for new contents, so that caches never mix two files
+    os.makedirs(out, exist_ok=True); open(f'{out}/{index["file"]}', 'wb').write(data); json.dump(index, open(f'{out}/clouds.json', 'w'), separators=(',', ':')); print(f'{at / 1e6:.1f} MB; one place reads {index["world"]["size"] / 1024:.0f} KB (world), {index["us"]["size"] / 1024:.0f} KB (us); {time.time() - t0:.0f} s')
+
+
+if __name__ == '__main__': main(sys.argv[1])
