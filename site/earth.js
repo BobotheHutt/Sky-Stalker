@@ -6,7 +6,7 @@ import { SLIDERS, FULL, EXIT, PIN } from './icons.js';
 import { fixed } from './world.js';
 
 const MIN = 6e4, RAD = Math.PI / 180, WEEK = 7 * DAY, LIB = `${FILES.globe}/maplibre-gl`;
-const START = { feed: true, night: true, lights: true, aurora: true, shade: true, names: true }, SWITCHES = { feed: 'List of the week', night: 'Day and night', lights: 'City lights', aurora: 'Aurora', shade: 'Shading: how good the view is', names: 'Names, borders and roads' }, SPEEDS = [1, 2, 4];
+const START = { feed: true, night: true, lights: true, aurora: true, shade: true, names: true }, SWITCHES = { feed: 'Event cards', night: 'Day and night', lights: 'City lights', aurora: 'Aurora', shade: 'Shading: how good the view is', names: 'Names, borders and roads' }, SPEEDS = [1, 2, 4];
 const show = () => ({ ...START, ...settings.earth });
 let map, home, from, to, t = Date.now(), list = [], picked = null, view = null, card = null, playing = 0, speed = 1, turnNo = 0, first = true, wide = null, wanted = null, went = false;
 
