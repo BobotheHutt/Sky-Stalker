@@ -1,6 +1,7 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText } from './core.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText, noClouds } from './core.js';
+import { percent, through } from './clouds.js';
 import { GEAR, FULL, EXIT } from './icons.js';
 import { height, direction, clamp, count, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow } from './events.js';
@@ -9,9 +10,9 @@ import { SkyView, horizonColor, vec, turn } from './sky.js';
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180, wanted = new URLSearchParams(location.search).get('event');
-const START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: false, red: false, site: 'dark' }, SWITCHES = { feed: 'List of the night', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names', clouds: 'Clouds (amount, not shape)', red: 'Red light for night eyes' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
+const START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, red: false, site: 'dark' }, SWITCHES = { feed: 'List of the night', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names', clouds: 'Clouds (their places are not known)', red: 'Red light for night eyes' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
 const show = () => ({ ...START, ...settings.sky });
-let sky, view, stars, night, list = [], came = null, playing = 0, around = [], turnNo = 0;
+let sky, view, stars, night, list = [], came = null, card = null, playing = 0, around = [], turnNo = 0;
 
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Working out your sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
@@ -20,7 +21,7 @@ export async function load(current) {
   if (!stars) try { stars = await starsFrom(FILES.stars); view.setStars(stars); if (came?.here) pick(list.find(x => x.mark?.id === came.id)); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
 // after a switch, the clouds or the aurora change
-export function draw() { if (!night) return; const s = show(); view.show = s; document.documentElement.classList.toggle('red', s.red); marks(); words(); view.draw(); }
+export function draw() { if (!night) return; const s = show(); view.show = s; view.cover = cloudAt(view.t); document.documentElement.classList.toggle('red', s.red); marks(); words(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
 
 function build() {
   $('view').innerHTML = `<div class="skymap" id="skyBox"><canvas id="canvas" tabindex="0" role="img"></canvas><div class="skysay"><h1 id="skyH">Tonight</h1><p id="say" role="status"></p><p id="note"></p></div>
@@ -93,15 +94,15 @@ const times = x => { const early = night.set && x.from - night.set < 75 * MIN, l
 function words() {
   const now = isTonight(), dark = []; for (let m = Math.max(night.from, now ? Date.now() : 0); m < night.to; m += HOUR) if (sky.at('Sun', m).alt < -9) dark.push(m);
   $('skyH').textContent = came?.here ? came.title : now ? 'Tonight' : `The night of ${date(night.mid - 6 * HOUR)}`;
-  const c = dark.map(m => ({ m, v: cloudAt(m) })).filter(x => x.v !== null), lit = Math.round(A.Illumination('Moon', new Date(night.mid)).phase_fraction * 100), moon = !night.day && uptime(m => sky.at('Moon', m)), parts = [];
+  const c = dark.map(m => ({ m, v: cloudAt(m)?.cover ?? null })).filter(x => x.v !== null), lit = Math.round(A.Illumination('Moon', new Date(night.mid)).phase_fraction * 100), moon = !night.day && uptime(m => sky.at('Moon', m)), parts = [];
   if (night.day) parts.push(`${date(came.time, true)}, ${clock(came.time)}.`); else if (came) parts.push(`The night of ${date(night.mid - 6 * HOUR)}.`); if (!night.day && !uptime(m => ({ alt: 90 }), 0, -9)) parts.push('It does not get fully dark.');
   if (c.length) { const low = c.reduce((a, b) => b.v < a.v ? b : a), high = c.reduce((a, b) => b.v > a.v ? b : a); parts.push(high.v - low.v < 15 ? `Cloud cover near ${Math.round((low.v + high.v) / 2)}% all night.` : `Cloud cover from ${Math.round(low.v)}% to ${Math.round(high.v)}%, lowest around ${fmt(low.m, { hour: 'numeric' })}.`);
-    if (low.v > 50) { const other = [1, 2, 3, 4, 5].map(n => night.mid + n * DAY).map(m => ({ m, v: Math.min(...[-3, -1, 1, 3].map(h => cloudAt(m + h * HOUR) ?? 101)) })).filter(x => x.v < low.v - 20)[0]; if (other) parts.push(`${fmt(other.m - 6 * HOUR, { weekday: 'long' })} night looks clearer.`); } }
-  else if (now) parts.push(place.country === 'US' && clouds === null ? 'Loading the cloud forecast.' : 'No cloud forecast for this location yet.');
+    if (low.v > 50) { const other = [1, 2, 3, 4, 5].map(n => night.mid + n * DAY).map(m => ({ m, v: Math.min(...[-3, -1, 1, 3].map(h => cloudAt(m + h * HOUR)?.cover ?? 101)) })).filter(x => x.v < low.v - 20)[0]; if (other) parts.push(`${fmt(other.m - 6 * HOUR, { weekday: 'long' })} night looks clearer.`); } }
+  else if (now || clouds) parts.push(clouds === null ? 'Loading the cloud forecast.' : `${noClouds(night.mid)}.`);
   if (moon && lit > 25) parts.push(`The Moon is ${lit}% lit and up ${times(moon).replace(/^\w+/, w => w.toLowerCase())}, which hides faint stars.`);
   $('say').textContent = parts.join(' ');
   $('up').hidden = !show().feed; $('up').innerHTML = list.map((x, i) => `<li><button data-i="${i}" class="${x.mark ? 'ev' : ''}"><b>${esc(x.title)}</b> <span></span></button></li>`).join(''); feed();
-  const has = [...Array(25)].map((_, i) => cloudAt(night.from + i / 24 * (night.to - night.from))); $('cloudbar').hidden = has.every(v => v === null); $('switches').querySelector('[data-k=clouds]').hidden = $('cloudbar').hidden;
+  const has = [...Array(25)].map((_, i) => cloudAt(night.from + i / 24 * (night.to - night.from))?.cover ?? null); $('cloudbar').hidden = has.every(v => v === null); $('switches').querySelector('[data-k=clouds]').hidden = $('cloudbar').hidden;
   $('cloudbar').style.background = `linear-gradient(90deg,${has.map(v => `rgba(214,222,236,${(v ?? 0) / 100})`)})`; $('cloudbar').title = 'Cloud cover through the night';
 }
 
@@ -141,9 +142,9 @@ function pick(x, spot) {
   if (p) facts.push(['Now at', p.alt > 0 ? `${cap(direction(p.az))}, ${height(p.alt)}` : 'Below the horizon']);
   if (a.name) facts.push([x.radiant ? 'Meteors trace back to' : 'In', a.name]); if (a.from && p?.alt > 0) facts.push(['Find it', a.from]);
   if (x.con) { const inside = list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body); facts.push(['Kind', 'Constellation']); if (inside.length) facts.push(['In it tonight', [...new Set(inside)].join(', ')]); }
-  if (x.star) facts.push(['Kind', 'Star']); if (e) facts.push(['What you need', e.gear]); if (c !== null && !x.con && !x.star) facts.push(['Clouds', cloudText(c)]);
+  if (x.star) facts.push(['Kind', 'Star']); if (e) facts.push(['What you need', e.gear]); if (c !== null && !x.con) { if (!x.star) facts.push(['Clouds', cloudText(c)]); if (p?.alt > 0) facts.push(['Chance through the clouds', percent(clouds.chance(view.t, through(e ?? { body: x.body })))]); }
   $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${e ? `<p>${e.type === 'meteor' ? `About ${count(x.rate)} an hour from a dark place this night.` : e.type === 'planet' ? e.what : e.why}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
-  $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw();
+  card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw();
 }
 
 /* ---- time and direction ---- */

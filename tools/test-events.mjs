@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeSky, faintest, localEvent, localizer, tonight, nightNow, ceiling } from '../site/events.js';
 import { record } from '../site/record.js';
 import { idOf, yearOf, bare } from '../site/names.js';
+import { Clouds, find, read } from '../site/clouds.js';
 import { viewOf, span } from '../site/world.js';
 import { rank, order, auroraKp, auroraView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, e)).filter(e => re.test(e.title)); };
@@ -44,7 +45,7 @@ test('The published record: unique ids, years to spare, and every place gets a s
 test('The record in the file is the one the code makes', () => { const a = Date.parse('2027-01-01'), b = Date.parse('2027-07-01'), strip = e => { const { near, ...x } = e; return JSON.stringify(x); }; assert.deepEqual(world.events.filter(e => e.peak >= a && e.peak < b).map(strip), record(a, b).map(strip)); });
 test('Order: clouds and distance in time lower an event, and a total eclipse overhead beats everything', () => {
   const a = Date.parse('2027-07-20'), list = eventsFor(25.69, 32.64, a, a + 60 * DAY), top = list.reduce((p, e) => rank(e, a).score > rank(p, a).score ? e : p); assert.equal(top.id, 'solar-eclipse-2027-08-02'); assert.equal(top.seen, 'total');
-  assert.ok(rank(top, a, { cloud: 90 }).score < rank(top, a, { cloud: 10 }).score); assert.ok(rank(top, a - 100 * DAY).score < rank(top, a).score);
+  assert.ok(rank(top, a, { seen: .1 }).score < rank(top, a, { seen: .9 }).score); assert.ok(rank(top, a - 100 * DAY).score < rank(top, a).score);
 });
 test('Every eclipse path lies inside the shadow', () => { for (const e of world.events.filter(e => e.path)) for (const i of [.2, .5, .8]) { const p = e.path[Math.floor(e.path.length * i)], l = A.SearchLocalSolarEclipse(new Date(e.peak - DAY / 2), new A.Observer(p[0], p[1], 0)); assert.notEqual(l.kind, 'partial', `${e.id} ${p}`); } });
 test('Order: distance, the willingness to travel and switches', () => {
@@ -68,6 +69,13 @@ test('Tonight is the night under way or the coming one, at every hour, also wher
     const s = makeSky(la, lo), now = Date.parse(day) + h * 36e5, t = tonight(s, now), mid = nightNow(s, now); assert.ok(mid > now - DAY / 2 && mid <= now + DAY * 1.01); assert.equal(t.mid, mid); if (s.at('Sun', now).alt < -18 && now < mid + 7 * 36e5) assert.ok(Math.abs(mid - now) <= DAY / 2 + 6e4);
     if (polar) { assert.equal(t.light, polar === 'light', `${day} ${h}`); assert.ok(!t.set || !t.rise); } else assert.ok(t.set && t.rise > now, `${la} ${h}`); if (polar === 'dark') assert.ok(t.up.length, `${h}`);
   }
+});
+test('Clouds: a place finds its square, blends its four points, and thin cloud hides a meteor and not the Moon', () => {
+  const g = { north: 90, west: 0, step: .5, side: 5, across: 144, down: 72, hours: [100, 101, 103] }; assert.deepEqual(find(g, 90, 0), { n: 0, y: 0, x: 0 }); const at = find(g, 39.1, -94.6); assert.equal(at.n, 20 * 144 + 106); assert.ok(Math.abs(at.y - 1.8) < 1e-9 && Math.abs(at.x - .8) < 1e-9);
+  assert.equal(find({ ...g, north: 53, west: -130, step: .1, side: 10, across: 70, down: 31 }, 60, -100), null); assert.equal(find({ ...g, north: 53, west: -130, step: .1, side: 10, across: 70, down: 31 }, 40, 10), null);
+  const value = (q, t, y, x) => q ? 10 * (t + 1) + x : 20 * t + 4 * y, b = new Uint8Array(2 * 3 * 36); for (let q = 0; q < 2; q++) for (let t = 0; t < 3; t++) for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) b[((q * 3 + t) * 6 + y) * 6 + x] = value(q, t, y, x) - (t ? value(q, t - 1, y, x) : 0);
+  const [c, k] = read(g, { y: 1.8, x: .8 }, b.buffer); assert.ok(Math.abs(c[2] - 47.2) < 1e-4 && Math.abs(k[1] - 2.08) < 1e-4); b[0] = 255; assert.equal(read(g, { y: .5, x: .5 }, b.buffer), null);
+  const s = new Clouds([0, 36e5], [40, 80], [1.8, 1.8]); assert.equal(s.at(18e5).cover, 60); assert.equal(s.at(-72e5), null); assert.ok(s.chance(36e5, 8) > .95 && s.chance(36e5, 1.5) < .55); assert.ok(new Clouds([0, 36e5], [80, 80], [10, 10]).chance(0, 6.5) < .25);
 });
 test('Places are found as typed on a plain keyboard', () => { for (const [a, b] of [['Troms\u00f8', 'tromso'], ['\u0141\u00f3d\u017a', 'lodz'], ['S\u00e3o Paulo', 'sao paulo'], ['Gie\u00dfen', 'giessen'], ['\u0130zmir', 'izmir'], ['St. Louis', 'st louis']]) assert.equal(bare(a), bare(b)); });
 test('Earth view: the shading and the path agree with the exact calculation', () => {

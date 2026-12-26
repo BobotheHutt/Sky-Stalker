@@ -60,7 +60,9 @@ Measured on real GFS runs:
 
 **The owner on clouds (2026-12-26):** people who know that something is coming want the odds days in advance, not only tonight. They like one source such as NOAA for everything.
 
-**Next steps:** build clouds (needs a key with which GitHub can write to R2), then comets.
+**Forecast clouds, built (2026-12-26, the owner: "Yes, in that order"):** `pipeline/clouds.py` four times a day: the NBM as it is for the contiguous US and its borders (0.1 degree), GFS elsewhere (0.5 degree, mean over 110 km, corrected with the stations of the test above). 78 MB a run in R2, deleted after a day by a rule of the bucket; a page reads 6 to 8 KB for the week. GitHub writes with the Worker's own secret, so no second key. In the US the National Weather Service's grid is the backup. Sky view draws the approved clouds; each event has its own chance (thin cloud hides meteors, not the Moon) and the front page order uses it. How much cloud each kind of thing shines through (`THROUGH` in `site/clouds.js`) is a judgment, and the thickness was never held against a real sky.
+
+**Next steps:** the owner's satellite method for the last 6 to 8 hours outside the US, tested over land first; the usual odds for the season (a source for all places is needed), then whether the odds are rising, and a second night when an event has one; then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 

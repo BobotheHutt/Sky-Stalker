@@ -2,6 +2,7 @@
 // aurora, and the parts of the page around the view. app.js picks the view.
 import { KINDS, plain, bare } from './names.js';
 import * as rules from './rank.js';
+import { Clouds, load as loadClouds, sayClouds, percent, through } from './clouds.js';
 
 // FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
 
@@ -26,8 +27,11 @@ export const inDays = m => { const n = dayNo(m) - dayNo(Date.now()); if (n < 0) 
 export const date = (m, long) => fmt(m, { weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', ...(Math.abs(m - Date.now()) > 300 * DAY && { year: 'numeric' }) });
 export const country = c => { try { return new Intl.DisplayNames('en', { type: 'region' }).of(c); } catch { return c; } };
 export const when = (e, long) => `${date(e.time, long)}, ${clock(e.time)}`;
-export const cloudAt = m => clouds?.find(c => m >= c.a && m < c.b)?.v ?? null;
-export const cloudText = c => `${Math.round(c)}% cloud cover forecast`;
+export const cloudAt = m => clouds?.at?.(m) ?? null, cloudText = sayClouds;      // clouds: null while loading, false when there are none
+// the chance of seeing an event through the clouds at its best time, and the words for it, or for why there is none yet
+export const chanceOf = (e, m = e.time) => clouds?.chance?.(m, through(e)) ?? null;
+export const chanceText = e => { const p = chanceOf(e); return p === null ? '' : `${percent(p)} chance of seeing it through the clouds`; };
+export const noClouds = m => clouds === null ? 'Loading' : clouds && m > clouds.hours.at(-1) ? 'The forecast reaches 7 days ahead' : 'The forecast could not be loaded';
 export const years = e => { if (!(e.gap >= 1.5) || e.wow < .1) return ''; const n = Math.round(e.gap); return e.more ? `Nothing as good of this kind comes here for at least ${n} years.` : `The next one as good from here is in ${n} years.`; };
 const region = e => e.near ? `near ${esc(e.near[0])}, ${country(e.near[1])}` : 'far from any large city';
 export const path = e => e.type !== 'solar' || e.kind === 'partial' ? '' : `The path\u2019s midpoint is ${region(e)}${e.kind === 'total' && e.secs > 60 ? `, where the Sun stays covered for about ${Math.floor(e.secs / 60)} minutes` : ''}.`;
@@ -38,8 +42,8 @@ export const trip = e => !e.there ? '' : e.type === 'aurora' ? `The forecast mak
 export const link = (e, text = e.title) => `<a href="/event/${e.id}">${text}</a>`;
 export const lower = s => s.replace(/^(In|Today|Tomorrow|Yesterday)/, w => w.toLowerCase());
 export function row(x) {
-  const { e, away } = x, c = cloudAt(e.time), y = m => fmt(m, { year: 'numeric' });
-  return `<li><p class="date"><b>${fmt(e.time, { day: 'numeric' })}</b>${fmt(e.time, { month: 'short' })}${y(e.time) === y(Date.now()) || (e.time > Date.now() && e.time - Date.now() < 300 * DAY) ? '' : ` ${y(e.time)}`}</p><div><h3>${link(e)}</h3><p>${away ? trip(e) : e.why}</p><p class="meta">${follows(e.id) ? 'Following. ' : ''}${away ? '' : `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`}${c === null || away ? '' : `. ${cloudText(c)}`}</p></div></li>`;
+  const { e, away } = x, c = chanceText(e), y = m => fmt(m, { year: 'numeric' });
+  return `<li><p class="date"><b>${fmt(e.time, { day: 'numeric' })}</b>${fmt(e.time, { month: 'short' })}${y(e.time) === y(Date.now()) || (e.time > Date.now() && e.time - Date.now() < 300 * DAY) ? '' : ` ${y(e.time)}`}</p><div><h3>${link(e)}</h3><p>${away ? trip(e) : e.why}</p><p class="meta">${follows(e.id) ? 'Following. ' : ''}${away ? '' : `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`}${!c || away ? '' : `. ${c}`}</p></div></li>`;
 }
 
 function drawTonight() {
@@ -47,7 +51,7 @@ function drawTonight() {
   const span = u => { const first = u.from - Math.max(set ?? 0, Date.now()) < 1.3 * HOUR, last = rise && rise - u.to < 1.5 * HOUR; return first && last ? 'until dawn' : first ? `until ${clock(u.to)}` : last ? `from ${clock(u.from)}` : `${clock(u.from)} to ${clock(u.to)}`; };
   parts.push(['Night', set && rise ? `${clock(set)} to ${clock(rise)}${black && black > set ? `, fully dark by ${clock(black)}` : ''}` : light ? 'The Sun does not set' : 'The Sun does not rise']);
   if (up.length) parts.push(['In the sky', up.map(u => `${u.body}${u.body === 'Moon' ? ` (${Math.round(lit * 100)}% lit)` : ''} ${span(u)}`).join(', ')]);
-  parts.push(['Clouds', c !== null ? cloudText(c) : place.country !== 'US' ? 'No forecast for this location yet' : clouds === null ? 'Loading' : 'The forecast could not be loaded']);
+  parts.push(['Clouds', c !== null ? cloudText(c) : noClouds(mid)]);
   if (storm) parts.push(['Aurora', storm.text]);
   $('tonight').innerHTML = `<h2>${set && Date.now() < set - 6 * HOUR ? 'Coming night' : 'Tonight'}</h2><dl>${parts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
 }
@@ -80,15 +84,14 @@ function around() {
   $('tzNote').textContent = `Everything here is worked out for ${place.name}${place.guess ? ', chosen from your time zone' : ''}. Times are ${fmt(Date.now(), { timeZoneName: 'long' }).split(', ').pop().replace(/^GMT.*/, 'local')}.`;
 }
 
-/* ---- clouds: the National Weather Service, for places it covers ---- */
+/* ---- clouds: our own file, from NOAA; in the United States the National Weather Service when that fails ---- */
 async function weather(me) {
-  if (place.country !== 'US') return; let got = [];
-  try {
-    const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return (await r.json()).properties; };
-    const g = await get((await get(`https://api.weather.gov/points/${+place.lat.toFixed(4)},${+place.lon.toFixed(4)}`)).forecastGridData);
-    got = g.skyCover.values.map(({ validTime, value }) => { const [t, d] = validTime.split('/'), [, D, H] = d.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/), a = Date.parse(t); return { a, b: a + (+(D || 0) * 24 + +(H || 0)) * HOUR, v: value }; });
-  } catch { /* the page works without clouds and says so */ }
+  let got = false; try { got = await loadClouds(place, DATA, load1); } catch { if (place.country === 'US') got = await fromNWS().catch(() => false); }
   if (me !== run) return; clouds = got; view.draw(); drawTonight();
+}
+async function fromNWS() {
+  const g = (await load1((await load1(`https://api.weather.gov/points/${+place.lat.toFixed(4)},${+place.lon.toFixed(4)}`, 10000)).properties.forecastGridData, 10000)).properties, hours = [], cover = [];
+  for (const { validTime, value } of g.skyCover.values) { const [t, d] = validTime.split('/'), [, D, H] = d.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/); for (let h = 0; h < +(D || 0) * 24 + +(H || 0); h++) { hours.push(Date.parse(t) + h * HOUR); cover.push(value); } } return new Clouds(hours, cover, null, {});
 }
 /* ---- aurora: NOAA's Kp forecast against the Kp this place needs, as a degree and not a cutoff ---- */
 // our own copy, one small file kept by the Worker for everyone; NOAA itself when that copy is missing or was not checked lately; an old copy, with its age, when both fail

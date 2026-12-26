@@ -1,7 +1,8 @@
 // One event: what it is, how it looks from the visitor's place, what traveling would gain, and the ones that follow.
-import { $, HOUR, settings, follows, place, storm, night, ask, esc, cap, fmt, clock, date, when, inDays, lower, cloudAt, cloudText, years, path, trip, far, row, calendar } from './core.js';
+import { $, HOUR, settings, follows, place, storm, night, ask, esc, cap, fmt, clock, date, when, inDays, lower, cloudAt, cloudText, chanceOf, noClouds, years, path, trip, far, row, calendar } from './core.js';
 import { art, caption } from './art.js';
 import { height } from './rank.js';
+import { percent } from './clouds.js';
 
 const id = document.body.dataset.id, aurora = id === 'aurora'; let got = null, curve = null;
 export const wait = () => { got = curve = null; $('view').innerHTML = '<p class="empty">Working out your sky\u2026</p>'; };
@@ -14,7 +15,7 @@ export function draw() {
   if (!got) { if (night) $('view').innerHTML = '<p class="empty">This event is not in the record.</p>'; return; }
   const { e, stages, next } = got, c = cloudAt(e.time), out = !e.here && !!e.there, name = esc(place.name), facts = [];
   if (e.here) facts.push(['Best time', when(e, true)], ['Where to look', `${cap(e.dir)}, ${height(e.alt)}`]); else facts.push(['Greatest moment', `${when(e, true)}, in ${name} time`]);
-  facts.push(['What you need', e.gear]); if (e.here && e.time > Date.now() - HOUR) facts.push(['Clouds', c === null ? place.country === 'US' ? 'No forecast this far ahead' : 'No forecast for this location yet' : cloudText(c)]);
+  facts.push(['What you need', e.gear]); if (e.here && e.time > Date.now() - HOUR) { facts.push(['Clouds', c === null ? noClouds(e.time) : cloudText(c)]); if (c) facts.push(['Chance of seeing it', percent(chanceOf(e))]); }
   const share = e.type === 'solar' && e.here ? `${Math.max(1, Math.round(e.cover * 100))}% of the Sun covered` : '';
   // home beside the best place within reach: the picture says more than the number
   // home beside the best place within reach: the picture says more than the number
