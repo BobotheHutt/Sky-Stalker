@@ -12,7 +12,7 @@ Last updated 2026-12-26.
 - **A tab with everything:** search, list and filters. "Almanac" is Claude's suggestion for its name.
 - **Location works as in WeatherWatcher, worldwide** (2026-12-26): one box with search, current location, five favorites and five recent places, shared by every tab. Suggestions while typing come from our own list; anything else is asked of OpenStreetMap when the visitor asks for it. One place is home, others are visited, with a button back.
 - The scroll wheel zooms the map in Sky view and Earth view.
-- **No accounts** (owner, 2026-12-26). Settings are saved in the browser only and can be lost. The site does not say so yet; asked the owner. Reasons: Cloudflare's free plan does not send email to visitors, Firebase's free plan sends 5 sign-in emails a day, and the owner does not want Resend. Do not bring accounts up again unless the owner does.
+- **No accounts** (owner, 2026-12-26). Settings are saved in the browser. The site carries no note about losing them (the owner: that was only meant for a site with accounts). Reasons: Cloudflare's free plan does not send email to visitors, Firebase's free plan sends 5 sign-in emails a day, and the owner does not want Resend. Do not bring accounts up again unless the owner does.
 - The main page loads nothing heavy from the start.
 - Work goes directly on `main`.
 
