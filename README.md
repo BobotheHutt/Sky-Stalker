@@ -6,13 +6,14 @@ A static site, built by one script (`npm ci && npm run build`) into `_site/`.
 
 | Path | Contents |
 |---|---|
-| `site/data/events.json` | The world's record of events to 2041: what happens and when, the same for everyone. Made by `tools/build-events.mjs`; published as one file a year |
+| `site/data/events.json` | The world's record of events to 2041: what happens and when, the same for everyone. Made by `tools/build-events.mjs`, then `tools/build-world.mjs`; published as one file a year |
 | `site/record.js` | The code that makes the record |
-| `site/events.js` | What each event looks like from one latitude and longitude, how striking it is there, and the wait until one as good returns |
-| `site/rank.js` | The order of the front page, the aurora's reach, words for directions |
+| `site/events.js` | What each event looks like from one latitude and longitude, how striking it is there, or for everyone when there is no place |
+| `site/rank.js` | The sections of the front page, the aurora's reach, words for directions |
 | `site/art.js` | The pictures, drawn from each event's own numbers |
 | `site/names.js` | What each event is called and what it is, and the words a search looks through |
 | `site/app.js`, `site/core.js` | Starts the page; the settings, place, times, clouds and aurora every view shares |
+| `site/sheet.js` | The page of one event, written at build time with the words everyone gets, and again on the page with the picture and the local facts |
 | `site/front.js`, `site/list.js`, `site/event.js` | The front page, all events, one event |
 | `site/worker.js` | Runs `events.js` away from the page |
 | `tools/build.mjs` | Makes the published site: code bundled and minified, data cut into small files, every file named by a fingerprint of its contents (an unchanged file is never fetched twice), and a page for each event. The deploy also keeps the live version's files for pages open at that moment. For a local copy, serve `_site/` with `.html` added to addresses |
@@ -29,7 +30,7 @@ A static site, built by one script (`npm ci && npm run build`) into `_site/`.
 | `pipeline/usual.py` | The usual odds for every place, month and time of day, from NOAA's archive, made once (`.github/workflows/usual.yml`), into R2 |
 | `worker/` | The Cloudflare Worker (api.skystalker.net): the aurora forecast into R2 on a schedule, and names of places. `cd worker && npm ci && npm test`; published by `.github/workflows/worker.yml` |
 | `tools/test-events.mjs` | Checks: `node tools/test-events.mjs` |
-| `tools/dump.mjs` | Prints the front page's order for a place: `node tools/dump.mjs 39 -98` |
+| `tools/dump.mjs` | Prints the front page's sections for a place, or for the world without one: `node tools/dump.mjs 39 -98` |
 
 ## How it works
 

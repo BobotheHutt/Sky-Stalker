@@ -1,6 +1,6 @@
 // Earth view: a globe with night, city lights, the aurora and the events of a week on it. The map library, the land, the lights and the towns load with
 // this view and with no other. What is drawn comes from world.js, so the shading, a clicked place and an event's page give the same answer.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, inDays, lower, far, placeAt, save, saved, visit } from './core.js';
+import { $, DAY, HOUR, settings, change, place, storm, ask, esc, fmt, clock, date, placeAt, save, saved, visit, zone } from './core.js';
 import { auroraKp, auroraChance, chanceWord, clamp } from './rank.js';
 import { GEAR, FULL, EXIT, PIN } from './icons.js';
 import { fixed } from './world.js';
@@ -14,11 +14,11 @@ export function wait() { stop(); if (!$('skyBox')) build(); $('say').textContent
 export async function load(current) {
   const ready = map ? null : globe(); if (first) from = dayStart(Date.now());
   if (wanted && first) { const e = (await ask('ids', [wanted]))[0]; if (e) from = dayStart(e.peak) - 3 * DAY; } if (!current()) return;
-  await ready; marker(); map.jumpTo({ center: [place.lon, clamp(place.lat, -60, 60)], zoom: base(), padding: room() }); await week(from); if (!current()) return; if (!wanted || !first) map.jumpTo({ zoom: base(), padding: room() });
+  await ready; marker(); map.jumpTo({ center: place ? [place.lon, clamp(place.lat, -60, 60)] : [0, 20], zoom: base(), padding: room() }); await week(from); if (!current()) return; if (!wanted || !first) map.jumpTo({ zoom: base(), padding: room() });
   if (wanted && first) { const x = list.find(e => e.id === wanted); if (x) await pick(x); } first = false;
 }
 export function draw() { if (!map || !from) return; const s = show(); $('up').hidden = !s.feed; layers(); if (storm?.series && !list.some(x => x.id === 'aurora')) feedList(list.filter(x => x.id !== 'aurora')); if (wanted === 'aurora' && !picked && storm?.series) { const a = list.find(x => x.id === 'aurora'); if (a && !draw.done) { draw.done = true; pick(a); } } map.triggerRepaint(); }
-const dayStart = m => { const h = +new Intl.DateTimeFormat('en-US', { timeZone: place.tz, hour: 'numeric', hourCycle: 'h23' }).format(m); return Math.floor(m / HOUR) * HOUR - h * HOUR; };
+const dayStart = m => { const h = +new Intl.DateTimeFormat('en-US', { timeZone: zone(), hour: 'numeric', hourCycle: 'h23' }).format(m); return Math.floor(m / HOUR) * HOUR - h * HOUR; };
 
 function build() {
   $('view').innerHTML = `<div class="skymap earth" id="skyBox"><div id="globe"></div><div class="skysay"><h1 id="skyH">Earth view</h1><p id="say" role="status"></p></div>
@@ -65,7 +65,7 @@ function stop() { cancelAnimationFrame(playing); playing = 0; if ($('play')) $('
 
 async function pick(x) {
   if (picked === x) return; stop(); closeCard(); if (!picked) wide = t; const me = ++turnNo; picked = x; view = null; $('whole').hidden = false; bar(...x.span, MIN); at(x.peak); say(); layers(); const v = x.type === 'aurora' ? null : await ask('view', x.id); if (me !== turnNo) return;
-  view = v; layers(); say(); map.triggerRepaint(); const spot = x.type === 'solar' && x.lat !== undefined ? [x.lon, x.lat] : x.here || !v || v.best[2] <= 0 ? [place.lon, place.lat] : [v.best[1], v.best[0]]; map.flyTo({ center: [spot[0], clamp(spot[1], -65, 65)], zoom: base(), padding: room(), speed: 1.1, essential: false });
+  view = v; layers(); say(); map.triggerRepaint(); const spot = x.type === 'solar' && x.lat !== undefined ? [x.lon, x.lat] : place && (x.here || !v || v.best[2] <= 0) ? [place.lon, place.lat] : !v ? [map.getCenter().lng, map.getCenter().lat] : [v.best[1], v.best[0]]; map.flyTo({ center: [spot[0], clamp(spot[1], -65, 65)], zoom: base(), padding: room(), speed: 1.1, essential: false });
 }
 function unpick() { turnNo++; stop(); picked = view = null; $('whole').hidden = true; closeCard(); bar(from, to, 10 * MIN); at(wide ?? t); layers(); say(); }
 
@@ -100,7 +100,7 @@ function layers() {
   map.getSource('path').setData({ type: 'FeatureCollection', features: view?.band ? [f('Polygon', [view.band.ring]), f('LineString', view.band.line)] : [] });
   for (const id of ['borders', 'roads', 'countries', 'cities', 'towns', 'villages']) map.setLayoutProperty(id, 'visibility', s.names ? 'visible' : 'none');
 }
-function marker() { home.pin?.remove(); const d = document.createElement('div'); d.className = 'homepin'; d.innerHTML = `${PIN}<b>${esc(place.name)}</b>`; home.pin = new home.lib.Marker({ element: d, anchor: 'bottom', opacityWhenCovered: '0' }).setLngLat([place.lon, place.lat]).addTo(map); }
+function marker() { home.pin?.remove(); if (!place) return; const d = document.createElement('div'); d.className = 'homepin'; d.innerHTML = `${PIN}<b>${esc(place.name)}</b>`; home.pin = new home.lib.Marker({ element: d, anchor: 'bottom', opacityWhenCovered: '0' }).setLngLat([place.lon, place.lat]).addTo(map); }
 
 // two layers worked out for each point on the graphics chip: the ground (land and sea, poles included), and over the map's own lines the day
 // and night, city lights, the Moon's shadow, the view and the aurora
@@ -142,16 +142,15 @@ void main() {
 
 /* ---- the card of a clicked place ---- */
 const sunUp = (lat, lon, m) => { const s = fixed('Sun', m), n = [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)]; return Math.asin((s[0] * n[0] + s[1] * n[1] + s[2] * n[2]) / Math.hypot(...s)) / RAD; };
-const away = p => { const a = p.lat * RAD, b = place.lat * RAD; return 6371 * Math.acos(clamp(Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos((p.lon - place.lon) * RAD), -1, 1)); };
 const minutes = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`;
 async function openCard(lat, lon) {
   stop(); $('switches').hidden = true; const me = card = { lat, lon }; $('card').innerHTML = '<h2>Finding the place\u2026</h2>'; $('card').hidden = false; putCard();
   const [p, e] = await Promise.all([placeAt(lat, lon), picked?.type === 'aurora' ? null : ask('spot', lat, lon, picked ? [picked.id] : list.filter(x => x.id !== 'aurora').map(x => x.id))]); if (card !== me) return; Object.assign(card, { p, e }); cardBody(); const { naming, ...rest } = p, named = await naming; if (card !== me) return; card.p = named ?? rest; card.done = true; cardBody();
 }
 function cardBody() {
-  const { p, e } = card, km = away(p), kind = !picked && e ? '<p class="meta">Best here this week</p>' : ''; let what = '';
-  if (picked?.type === 'aurora') what = '<p id="glow"></p>'; else if (e && (e.here || picked)) what = `${kind}<h3><a href="/event/${e.id}">${e.title}</a></h3><p>${e.lasts ? `The Sun is ${e.seen === 'total' ? 'completely covered' : 'a full ring'} for ${minutes(e.lasts)}.` : e.why}</p>${e.here ? `<p class="meta">${fmt(e.time, { weekday: 'short', month: 'short', day: 'numeric', timeZone: p.tz })}, ${fmt(e.time, { hour: 'numeric', minute: '2-digit', timeZone: p.tz })} there</p>` : ''}`; else what = '<p>No events can be seen here this week.</p>';
-  $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(p.name)}</h2><p class="meta">${p.label !== p.name ? `${esc(p.label.split(', ').slice(1).join(', '))}. ` : ''}${km > 5 ? `${far(km)} from ${esc(place.name)}` : ''}</p>${what}<p class="meta" id="there"></p><div class="acts"><button class="main" id="goSky">See the sky here</button><button id="addIt">${saved(p) ? 'Added' : 'Add this place'}</button></div><p class="meta" id="addSay" role="status"></p>`;
+  const { p, e } = card, kind = !picked && e ? '<p class="meta">Best here this week</p>' : ''; let what = '';
+  if (picked?.type === 'aurora') what = '<p id="glow"></p>'; else if (e && (e.here || picked)) what = `${kind}<h3><a href="/event/${e.id}">${e.title}</a></h3><p>${e.lasts ? `The Sun is ${e.seen === 'total' ? 'completely covered' : 'a full ring'} for ${minutes(e.lasts)}.` : e.here ? e.note ? `${e.note}.` : e.why : 'It cannot be seen here.'}</p>${e.here ? `<p class="meta">${fmt(e.time, { weekday: 'short', month: 'short', day: 'numeric', timeZone: p.tz })}, ${fmt(e.time, { hour: 'numeric', minute: '2-digit', timeZone: p.tz })} there</p>` : ''}`; else what = '<p>No events can be seen here this week.</p>';
+  $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(p.name)}</h2><p class="meta">${p.label !== p.name ? `${esc(p.label.split(', ').slice(1).join(', '))}. ` : ''}</p>${what}<p class="meta" id="there"></p><div class="acts"><button class="main" id="goSky">See the sky here</button><button id="addIt">${saved(p) ? 'Added' : 'Add this place'}</button></div><p class="meta" id="addSay" role="status"></p>`;
   $('cardX').onclick = closeCard; $('goSky').onclick = () => visit(p, e?.here ? `/sky?event=${e.id}` : '/sky'); $('addIt').onclick = () => { if (save(p)) $('addIt').textContent = 'Added'; else $('addSay').textContent = 'There is room for 5 favorites. Remove one in the location box first.'; }; cardNow(); putCard();
 }
 // what is true there at the moment shown

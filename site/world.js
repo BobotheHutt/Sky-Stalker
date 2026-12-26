@@ -4,7 +4,7 @@ import * as A from './vendor/astronomy.js';
 import { localizer, localEvent, makeSky, covered, LOCAL, WOW } from './events.js';
 import { shadow } from './record.js';
 import { clamp } from './rank.js';
-import { idOf, yearOf, words, plain } from './names.js';
+import { yearOf, words, plain } from './names.js';
 
 const { Body } = A, DAY = 864e5, HOUR = 36e5, MIN = 6e4, RAD = Math.PI / 180, RE = 6378.137, FLAT = .99664719, RSUN = 695700, RMOON = 1737.4;
 const T = m => A.MakeTime(new Date(m)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(a[0], a[1], a[2]);
@@ -63,22 +63,23 @@ export function span(e) {
 
 // Every question the page asks, answered for one place. The record is one file a year, fetched when a question reaches that year.
 const got = new Map(), json = url => { if (!got.has(url)) got.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); }).catch(e => { got.delete(url); throw e; })); return got.get(url); };
-const whole = e => { const o = { ...e, peak: e.peak * MIN }; return { id: idOf(o), ...o }; };
+const whole = e => ({ ...e, peak: e.peak * MIN });
 export function everything(place, files) {
-  const local = localizer(place), views = new Map(), have = new Set(), year = m => new Date(m).getUTCFullYear(); let span0 = null;
-  const later = async () => { const k = await json(`${files.events}/later.json`); if (!span0) { span0 = [k.from * MIN, k.to * MIN]; local.later(k.events.map(whole), span0[1]); } };
-  const years = async list => { await later(); const [a, b] = span0.map(year); await Promise.all([...new Set(list)].filter(y => y >= a && y < b && !have.has(y)).map(async y => { const l = await json(`${files.events}/${y}.json`); if (!have.has(y)) { have.add(y); local.add(l.map(whole)); } })); };
-  const between = (a, b) => years(Array.from({ length: Math.max(0, year(b) - year(a) + 1) }, (_, i) => year(a) + i)), named = ids => years(ids.map(yearOf).filter(Boolean));
+  const local = localizer(place), views = new Map(), have = new Set(), year = m => new Date(m).getUTCFullYear(), [first, last] = files.years;
+  // an event is in the file of the year in its id. A corrected date can put it just past the year's end, so a few days more are looked at
+  const years = async list => { await Promise.all([...new Set(list)].filter(y => y >= first && y <= last && !have.has(y)).map(async y => { const l = await json(`${files.events}/${y}.json`); if (!have.has(y)) { have.add(y); local.add(l.map(whole)); } })); };
+  const between = (a, b) => years(Array.from({ length: Math.max(0, Math.min(year(b + 9 * DAY), last) - Math.max(first, year(a - 9 * DAY)) + 1) }, (_, i) => Math.max(first, year(a - 9 * DAY)) + i)), named = ids => years(ids.map(yearOf).filter(Boolean));
   return {
     tonight: local.tonight, curve: local.curve,
     range: async (from, to) => { await between(from - 3 * DAY, to); return local.range(from, to); },
-    ids: async ids => { await named(ids); return local.ids(ids); },
-    page: async id => { const y = yearOf(id); await years([y, y + 1]); if (!local.has(id)) return null; const e = local.get(id); await named(local.kin(e).filter(x => x.peak > e.peak).slice(0, 8).map(x => x.id)); return local.page(id); },
+    ids: async ids => { await named(ids); return local.ids(ids); }, look: async ids => { await named(ids); return local.look(ids); },
+    // one event with all its detail; the next ones of its kind come from as many years as it takes, three at most
+    page: async id => { const y = yearOf(id); await years([y]); if (!local.has(id)) return null; const e = local.get(id); for (let n = 1; n <= 3 && local.kin(e).filter(x => x.peak > e.peak).length < 5; n++) await years([y + n]); return local.page(id); },
     // the ids of the events whose words hold every word asked for, of some kinds and in a period, soonest first
-    find: async (from, to, kinds, asked) => { await later(); await between(Math.max(from, span0[0]), Math.min(to, span0[1] - 1)); return local.every().filter(e => kinds.includes(e.type) && e.peak > from && e.peak < to && asked.every(w => plain(words(e, country)).includes(w))).sort((a, b) => a.peak - b.peak).map(e => e.id); },
-    // the events under way somewhere in a period, each as seen from the visitor's place
+    find: async (from, to, kinds, asked) => { await between(from, to); return local.every().filter(e => kinds.includes(e.type) && e.peak > from && e.peak < to && asked.every(w => plain(words(e, country)).includes(w))).sort((a, b) => a.peak - b.peak).map(e => e.id); },
+    // the events under way somewhere in a period, each as seen from the visitor's place if there is one
     during: async (from, to) => { await between(from - DAY, to + DAY); return local.every().filter(e => e.peak > from - DAY && e.peak < to + DAY).map(e => ({ e, s: span(e) })).filter(x => x.s[1] > from && x.s[0] < to).map(({ e, s }) => ({ ...local.ids([e.id])[0], span: s })).sort((a, b) => a.span[0] - b.span[0]); },
-    big: async after => { const k = await json(`${files.events}/later.json`), e = k.events.map(whole).find(e => e.peak > after && (WOW[e.kind] && e.type === 'solar' || e.type === 'lunar' && e.kind === 'total')); return e && { id: e.id, peak: e.peak }; },
+    big: async after => { for (let y = year(after); y <= last; y++) { await years([y]); const e = local.every().filter(e => e.peak > after && (WOW[e.kind] && e.type === 'solar' || e.type === 'lunar' && e.kind === 'total')).sort((a, b) => a.peak - b.peak)[0]; if (e) return { id: e.id, peak: e.peak }; } return null; },
     view: async id => { await named([id]); if (!views.has(id)) views.set(id, local.has(id) ? viewOf(local.get(id)) : null); return views.get(id); },
     // one spot on the Earth: an event there, or the most striking of several
     spot: async (lat, lon, ids) => { await named(ids); return spotOf(lat, lon, ids.map(local.get).filter(Boolean)); },

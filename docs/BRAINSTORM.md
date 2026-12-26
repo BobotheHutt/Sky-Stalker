@@ -6,7 +6,10 @@ Last updated 2026-12-26.
 
 - **What it is:** tracking events in the sky in the most helpful and optimized way possible. It stands on its own; the sibling sites are there to borrow from, not to follow.
 - **Worldwide** from the start.
-- **Front page:** advertises events by importance, not only by date, the way a news site does. Filters and a location setting.
+- **Front page (owner, 2026-12-26):** three sections. The greatest events ahead, the same for everyone; then what can be seen from the visitor's location, which is not there when none is set; then the rest. Filters by kind.
+- **Location is a filter, not a condition.** The site works without one and never guesses one (it used to take the largest city of the visitor's time zone; the owner had it out). Only Sky view needs one, and asks. With a location the same words get plain facts under them, in gray: time, where to look, clouds.
+- **One set of words for an event, for everyone.** No "miles away", no "from here" in the words (the owner and their wife found them silly).
+- **The header stays in view while scrolling** (owner).
 - **Earth view:** a few days around an event, or a chosen week, with every event on the map and play. It shows the line an event takes, and whether the view from home is worth it or travel is needed. Also there to play with.
 - **Sky view:** how the sky and an event look from the visitor's place. Opens on "I'm going outside tonight, what can I see?". Events are pointed out against the constellations; clicking one gives a small popup with a button to its page. Things can be switched on and off, constellations included.
 - **A tab with everything:** search, list and filters. "Almanac" is Claude's suggestion for its name.
@@ -19,7 +22,7 @@ Last updated 2026-12-26.
 ## Order of work
 
 1. Event record and front page: built 2026-12-26.
-2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events, Sky view switches) is one record in the browser.
+2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, followed events, Sky view switches) is one record in the browser.
 3. **Sky view: built 2026-12-26 at `/sky`, waiting for the owner's reaction.** Changed the same day at the owner's request: the sky fills the tab, with a full screen option, and the night's events are listed over it like a game's loot feed: faint until up at the time shown, then solid; clicking goes to where a thing is, or to when it is first seen.
 4. **Earth view: built 2026-12-26 at `/earth`, waiting for the owner's reaction.** Agreed with the owner: a globe; only events with a real place are always drawn, the others are shaded when picked; solid in the list means under way anywhere on Earth, with a pin when it can be seen from the visitor's place; one steady play speed (their WeatherWatcher rule), 1x to 4x, and the bar narrows to an event when it is picked; opens on this week with a button to the next big event; a click opens a popup with quick information and the option to add the place.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
@@ -32,7 +35,9 @@ Last updated 2026-12-26.
 - **Live data** (worldwide clouds, comets, aurora) goes to R2: one writer per file, one small index naming the current files and written last, every file saying when it was made. Pages read it through Cloudflare's cache, never through a Worker. **Not built.**
 - **Archive:** a small daily summary of what was predicted and what happened. Old live files are deleted within days. **Not built.**
 - Limits checked: GitHub Pages 100 GB a month and 1 GB of site; R2 10 GB, 1 million writes and 10 million reads a month. R2 charges beyond that, so extras must pause before a limit.
-- One record per event, read by every display. An event's id follows from what it is and its date, so files do not carry it. `later.json` holds only the later events striking enough to answer "when does one as good return".
+- One record per event, read by every display, cut into a file a year. Each event also carries what is the same for everyone (`w`, made by `tools/build-world.mjs`): how striking it is where it is best, where that is, the wait until one as good, meteors an hour, and the countries an eclipse crosses.
+- **An event keeps its address for good.** Its id is made once from what it is and its date, and stays when the date is corrected (`tools/build-events.mjs`).
+- Each event's page is written with its words in it at build time (`site/sheet.js`), so it can be read before any code runs; `sitemap.xml` lists all of them.
 
 **Cloudflare's proxy is on (2026-12-26, checked on the live site):** encryption mode Full, and one cache rule: addresses that start with `/f/` are kept for a year by Cloudflare and browsers, errors are not kept. Pages keep GitHub's 10 minutes. Nothing without a fingerprint in its name may go in `/f/`, apart from the licenses and the versioned map library. Cloudflare's visitor statistics stay on (owner); the About page must say so when it is written.
 
@@ -83,13 +88,13 @@ Measured on real GFS runs:
 - **By daylight both forecasts said too little cloud** (51% for 59%), since they were fitted at night: one line (`DAY` in `pipeline/clouds.py`) now corrects both and the usual odds. It matters for solar eclipses.
 - **GitHub's own schedule is not to be trusted on this account** (one run in the first day, 5.5 hours late; WeatherWatcher found the same). The Worker starts the jobs: the satellite at minute 45, clouds at 05:25, 11:25, 17:25 and 23:25 UTC. It needs the Worker secret `GH_TOKEN`: a fine-grained GitHub token for this repository only, Actions read and write. **It expires on November 1, 2027** (the owner made it on 2026-12-26); from then on clouds are refreshed late or not at all until there is a new one.
 
-**Next steps:** whether the odds are rising, and a second night when an event has one; then comets.
+**Next steps:** moving between pages without loading each one anew (the owner agreed to it as its own step); whether the odds are rising, and a second night when an event has one; then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 
 ## To settle or check
 
-- **The order of the front page** is an algorithm (owner, 2026-12-26: not as simple as a rank), in `site/rank.js`: score = view x travel x time x rarity x clouds, with staying home and going there scored apart, what is switched off left out, and repeats of a kind counting for less. How far the visitor would travel is a setting. The path of every eclipse is in the record, for distances now and Earth view later. The numbers inside it (how striking each kind is, how fast interest fades with distance and time) are Claude's judgments, waiting for the owner's reaction. `node tools/dump.mjs <lat> <lon>` prints every part of every score.
+- **The order of the front page** is an algorithm (owner, 2026-12-26: not as simple as a rank), in `site/rank.js`: `sections`. The greatest: how striking where it is best, half as much a year off. From the location: how striking there, how soon, the chance through the clouds. The rest: how striking, how soon, how rare. Each kind of event is on the page once, with its next date. How far the visitor would travel is no longer a setting: nothing used it any more.
 - **Meteor showers** (`SHOWERS` in `site/record.js`): checked 2026-12-26 against the International Meteor Organization's 2027 calendar and corrected. How fast each fades around its peak (`B`) is not in that calendar and is still unchecked. The calendar lists more showers of 5 or more an hour, for the full list. It also names possible extra Leonid activity on November 17 to 20, 2027.
 - **Meteor counts in twilight** look too low (Oslo in August gives about 20 an hour for the Perseids). The sky brightness formula in `faintest()` is untested.
 - **Sky view's "Lights around you"** (dark, suburb, city): the visitor picks it, and how many stars each shows is an estimate. Light pollution data for each place has not been looked for. The clouds drawn in the sky show the forecast amount; their shapes mean nothing.

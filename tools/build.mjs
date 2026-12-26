@@ -1,13 +1,13 @@
 // Makes the site that is published, in _site/. Every script, style, picture and data file goes to _site/f/ with a fingerprint of its contents in
 // its name: a file that did not change keeps its name, so a browser never fetches it twice, and one that did change can never be mistaken for the
-// old one. The record of events is cut into a file a year, the places into small files by name and by position. Every event gets its own page.
+// old one. The record of events is cut into a file a year, the places into small files by name and by position. Every event gets its own page, with its words in it.
 //   npm ci && node tools/build.mjs [address of the live site]     with the address, the live version's files are kept too, for pages open now
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build, transform } from 'esbuild';
-import { title, what, bare } from '../site/names.js';
-import { ceiling } from '../site/events.js';
+import { title, story, bare, yearOf } from '../site/names.js';
+import { sheet } from '../site/sheet.js';
 
 const root = new URL('../', import.meta.url), src = new URL('site/', root), out = new URL('_site/', root), MIN = 6e4, read = f => readFileSync(new URL(f, src)), mark = b => createHash('sha256').update(b).digest('hex').slice(0, 10);
 rmSync(out, { recursive: true, force: true }); mkdirSync(new URL('f/', out), { recursive: true }); const kept = [];
@@ -15,9 +15,8 @@ const file = (name, data) => { const i = name.lastIndexOf('.'), path = `f/${name
 const folder = (name, files) => { const h = createHash('sha256'); for (const [f, d] of files) h.update(f).update(d); const path = `f/${name}.${h.digest('hex').slice(0, 10)}`; mkdirSync(new URL(`${path}/`, out)); for (const [f, d] of files) writeFileSync(new URL(`${path}/${f}`, out), d); return `/${path}`; };
 
 /* ---- data ---- */
-const { from, to, events } = JSON.parse(read('data/events.json')), slim = ({ id, ...e }) => ({ ...e, peak: e.peak / MIN }), years = {}; for (const e of events) (years[new Date(e.peak).getUTCFullYear()] ??= []).push(slim(e));
-for (let y = new Date(from).getUTCFullYear(); y < new Date(to).getUTCFullYear(); y++) years[y] ??= [];
-const later = events.filter(e => ceiling(e) >= .095).map(({ path, near, ...e }) => slim(e));             // what can tell when something as good returns
+const { from, to, events } = JSON.parse(read('data/events.json')), years = {}, first = new Date(from).getUTCFullYear(), last = new Date(to).getUTCFullYear() - 1; for (let y = first; y <= last; y++) years[y] = [];
+for (const e of events) years[yearOf(e.id)].push({ ...e, peak: e.peak / MIN });
 const [zoneLine, ...cities] = read('data/places.txt').toString().split('\n'), zones = zoneLine.split('|'), letters = {}, squares = {};
 for (const line of cities) {
   const c = line.split('|'), [lat, lon] = [+c[3], +c[4]], row = [...c.slice(0, 5), zones[c[5]]].join('|'), k = bare(c[0]); (letters[/^[a-z]{2}/.test(k) ? k.slice(0, 2) : '_'] ??= []).push(row);
@@ -29,7 +28,7 @@ const s = JSON.parse(read('data/stars.json')), n = s.stars.length, b = Buffer.al
 s.stars.forEach(([ra, dec, mag, color], i) => { b.writeUInt16LE(Math.round(ra / 360 * 65536) % 65536, 4 + i * 2); b.writeInt16LE(Math.round(dec / 90 * 32767), 4 + n * 2 + i * 2); b.writeInt8(Math.round(mag * 18), 4 + n * 4 + i); b.writeInt8(Math.max(-127, Math.min(127, Math.round(color * 50))), 4 + n * 5 + i); });
 const text = o => Object.entries(o).map(([k, l]) => [`${k}.txt`, l.join('\n')]);
 const FILES = {
-  events: folder('events', [...Object.entries(years).map(([y, l]) => [`${y}.json`, JSON.stringify(l)]), ['later.json', JSON.stringify({ from: from / MIN, to: to / MIN, events: later })]]),
+  events: folder('events', Object.entries(years).map(([y, l]) => [`${y}.json`, JSON.stringify(l)])), years: [first, last],
   places: folder('places', text(letters)), near: folder('near', text(squares)), zip: folder('zip', text(zips)), zones: file('zones.json', read('data/zones.json')),
   stars: file('stars.bin', gzipSync(Buffer.concat([b, Buffer.from(JSON.stringify({ names: s.stars.map((x, i) => x[4] && [i, x[4]]).filter(Boolean), lines: s.lines, cons: s.cons }))]), { level: 9 })),
   land: file('land.png', read('data/land.png')), lights: file('lights.webp', read('data/lights.webp')), globe: '/f/maplibre-6.23.1',
@@ -48,18 +47,25 @@ const fonts = Object.fromEntries(['bricolage-latin.woff2', 'bricolage-accents.wo
 /* ---- pages ---- */
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), swap = (s, a, b) => { if (!a.test(s)) throw new Error(`not in index.html: ${a}`); return s.replace(a, () => b); };
 const VIEW = { front: 'front.js', list: 'list.js', event: 'event.js', sky: 'skyview.js', earth: 'earth.js' }, shell = view => { let s = swap(read('index.html').toString(), /"\/app\.css"/, `"${css}"`); s = swap(s, /"\/vendor\/bricolage-latin\.woff2"/, `"${fonts['bricolage-latin.woff2']}"`); s = swap(s, /"\/app\.js"/, `"${web(main)}"`); s = swap(s, / data-view="front"/, ` data-worker="${worker}" data-view="front"`); return swap(s, /<\/head>/, `${needs(VIEW[view]).map(p => `<link rel="modulepreload" href="${p}">`).join('\n')}\n</head>`); }, shells = {};
-function page({ path, name, text, view, id }) {
+function page({ path, name, text, view, id, body }) {
   let s = shells[view] ??= shell(view); if (name) { s = swap(s, /<title>.*?<\/title>/, `<title>${esc(name)}</title>`); s = swap(s, /(?<=<meta name="description" content=").*?(?=")/, esc(text)); s = swap(s, /(?<=property="og:title" content=").*?(?=")/, esc(name)); s = swap(s, /(?<=property="og:description" content=").*?(?=")/, esc(text));
     s = swap(s, /(?<=rel="canonical" href="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, /(?<=property="og:url" content="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, / data-view="front"/, ` data-view="${view}"${id ? ` data-id="${id}"` : ''}`); s = swap(s, /  <h1 class="hide">.*?<\/h1>\n/, ''); s = swap(s, / aria-current="page"/, ''); }
+  if (body) s = swap(s, /<div id="view"><\/div>/, `<div id="view">${body}</div>`);
   if (['events', 'sky', 'earth'].includes(path)) s = swap(s, new RegExp(`<a href="/${path}">`), `<a href="/${path}" aria-current="page">`); writeFileSync(new URL(`${path}.html`, out), s);
 }
 for (const f of ['vendor/bricolage-LICENSE.txt', 'data/stars-LICENSE.txt']) cpSync(new URL(f, src), new URL(`f/${f.split('/')[1]}`, out));
 cpSync(new URL('favicon.svg', src), new URL('favicon.svg', out)); mkdirSync(new URL('event/', out)); page({ path: 'index', view: 'front' });
-page({ path: 'events', view: 'list', name: 'All events: SkyStalker', text: 'Search every eclipse, meteor shower, planet, close pair and full moon to 2041, as seen from where you are.' });
+page({ path: 'events', view: 'list', name: 'All events: SkyStalker', text: 'Search every eclipse, meteor shower, planet, close pair and full moon to 2041.' });
 page({ path: 'sky', view: 'sky', name: 'The sky tonight: SkyStalker', text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
 page({ path: 'earth', view: 'earth', name: 'Earth view: SkyStalker', text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
 page({ path: 'event/aurora', view: 'event', id: 'aurora', name: 'Aurora forecast: SkyStalker', text: 'How likely the aurora is from where you are in the next three days.' });
-for (const e of events) { const d = new Date(e.peak).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }); page({ path: `event/${e.id}`, view: 'event', id: e.id, name: `${title(e)}, ${d}: SkyStalker`, text: `${d}. ${what(e)}` }); }
+for (const e of events) {
+  const say = o => new Date(e.peak).toLocaleString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', ...o }), d = say();
+  page({ path: `event/${e.id}`, view: 'event', id: e.id, name: `${title(e)}, ${d}: SkyStalker`, text: `${d}. ${story(e)}`, body: sheet(e, { on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
+}
+// for search engines: every page there is
+const all = ['', 'events', 'earth', 'sky', 'event/aurora', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+writeFileSync(new URL('robots.txt', out), 'User-agent: *\nAllow: /\nSitemap: https://skystalker.net/sitemap.xml\n');
 
 /* ---- everything in /f/ may be kept for good by browsers and Cloudflare, so the list of it stays outside.
    the live version's code stays for pages that are open, or held by a cache, while this one goes out ---- */

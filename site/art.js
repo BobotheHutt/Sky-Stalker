@@ -17,14 +17,14 @@ const land = (W, H, r, h) => { let d = `M0 ${H}`, y; for (let i = 0; i <= 60; i+
 const maria = (x, y, R) => [[-.35, -.35, .28], [.2, -.3, .22], [.42, -.02, .17], [-.5, .1, .24], [-.1, .3, .15]].map(([a, b, r]) => `<circle cx="${f(x + a * R)}" cy="${f(y + b * R)}" r="${f(r * R)}" fill="#8b8472" opacity=".22"/>`).join('');
 
 const DRAW = {
-  solar(e, W, H, id, away) {
-    const R = H * .27, x = W * .5, y = H * .47, z = away ? { sun: 1, moon: e.kind === 'annular' ? .94 : 1.03, d: 0, turn: 0 } : e.sizes, k = z.moon / z.sun, total = z.d < z.moon - z.sun, a = z.turn * RAD, q = z.d / z.sun * R;
+  solar(e, W, H, id) {
+    const R = H * .27, x = W * .5, y = H * .47, z = e.sizes, k = z.moon / z.sun, total = z.d < z.moon - z.sun, a = z.turn * RAD, q = z.d / z.sun * R;
     const rays = total ? Array.from({ length: 14 }, (_, i) => { const t = i / 14 * 6.283 + .2 * Math.sin(i * 5), l = R * (1.25 + .75 * Math.cos(t) ** 2 * (.7 + .3 * Math.sin(i * 2.7))), c = Math.cos(t), s = Math.sin(t), w = R * .28; return `M${f(x + c * R * .9 + s * w)} ${f(y + s * R * .9 - c * w)}Q${f(x + c * R * 1.2)} ${f(y + s * R * 1.2)} ${f(x + c * l)} ${f(y + s * l)}Q${f(x + c * R * 1.2)} ${f(y + s * R * 1.2)} ${f(x + c * R * .9 - s * w)} ${f(y + s * R * .9 + c * w)}z`; }).join('') : '';
     return `<filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${f(R * .05)}"/></filter><radialGradient id="${id}c"><stop offset=".45" stop-color="#eef3ff" stop-opacity=".85"/><stop offset="1" stop-color="#9fb4e6" stop-opacity="0"/></radialGradient><clipPath id="${id}s"><circle cx="${x}" cy="${y}" r="${f(R)}"/></clipPath>
 ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><path d="${rays}" fill="#e7eeff" opacity=".55" filter="url(#${id}b)"/><circle cx="${x}" cy="${y}" r="${f(R * k)}" fill="#05070d"/>` : `${glow(x, y, R * 1.7, "#ffb54a", .55 * (1 - .7 * (e.cover ?? 1)))}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#ffc35c"/><circle cx="${f(x + Math.sin(a) * q)}" cy="${f(y - Math.cos(a) * q)}" r="${f(R * k)}" fill="#0a0d16" ${k < 1 ? '' : `clip-path="url(#${id}s)"`}/>`}`;
   },
-  lunar(e, W, H, id, away) {
-    const R = H * .29, x = W / 2, y = H * .46, d = away ? 1 : e.deep, c = e.kind === 'total' && d > .95 ? '#b8543a' : '#eee7d2', bite = e.kind === 'penumbral' ? 0 : d;
+  lunar(e, W, H, id) {
+    const R = H * .29, x = W / 2, y = H * .46, d = e.deep, c = e.kind === 'total' && d > .95 ? '#b8543a' : '#eee7d2', bite = e.kind === 'penumbral' ? 0 : d;
     return `<clipPath id="${id}m"><circle cx="${x}" cy="${y}" r="${f(R)}"/></clipPath>${glow(x, y, R * 2.1, c, .5)}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="${c}"/>${maria(x, y, R)}${bite && bite < .95 ? `<circle cx="${f(x - R * (3.6 - 2 * bite))}" cy="${f(y - R * .3)}" r="${f(R * 2.6)}" fill="#2a1512" opacity=".88" clip-path="url(#${id}m)"/>` : ''}`;
   },
   moon(e, W, H) { const R = H * .24, x = W * .56, y = H * .5; return `${glow(x, y, R * 2.4, "#ffdca0", .5)}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#f6dca6"/>${maria(x, y, R)}`; },
@@ -39,7 +39,7 @@ ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><p
     else g = lit(x, y, r, t.lit, e.side === 'morning' ? 100 : 260, c, '#1a2238');
     return `${dot(X, Y, H * (.012 - .0022 * clamp(e.mag, -4.6, 1)), c)}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#04060d" stroke="#7e8db3" stroke-width="1.5"/>${g}`;
   },
-  meteor(e, W, H, id, away, rnd) {
+  meteor(e, W, H, id, rnd) {
     const n = Math.round(clamp(e.rate, 1, 150)), x = W * .5, y = H * (1 - clamp(e.alt, 8, 80) / 105); let out = '';
     for (let i = 0; i < n; i++) {
       const l = H * (.05 + .15 * rnd()), w = .7 + 1.6 * rnd() ** 3; let p, q, c, s;                       // each one lies wholly inside the picture, above the land, pointing away from the radiant
@@ -48,21 +48,21 @@ ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><p
     }
     return `<g fill="#fff3cf">${out}</g>`;
   },
-  aurora(e, W, H, id, away, rnd) {
+  aurora(e, W, H, id, rnd) {
     let out = `<linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6df0b0" stop-opacity=".75"/><stop offset=".45" stop-color="#4fd6a8" stop-opacity=".28"/><stop offset="1" stop-color="#a678e8" stop-opacity="0"/></linearGradient>`;
     for (let i = 0; i < 46; i++) { const x = i / 45 * W, b = H * (.76 + .06 * Math.sin(i * .32)), h = H * (.25 + .4 * rnd()); out += `<rect x="${f(x - W / 60)}" y="${f(b - h)}" width="${f(W / 28)}" height="${f(h)}" fill="url(#${id}a)" opacity="${f(.4 + .6 * rnd())}"/>`; }
     return out;
   },
 };
 const SAYS = {
-  solar: (e, away) => away ? (e.kind === 'total' ? 'The Sun as it looks inside the path' : e.kind === 'annular' ? 'The ring of Sun, inside the path' : 'A partly covered Sun') : 'The Sun from here at the deepest point',
-  lunar: () => 'The Moon at the deepest point', moon: () => 'The full moon soon after it rises', pair: e => e.x === 'Moon' ? 'The Moon and planet from here, with their distance to scale' : 'The two planets from here, with their distance to scale',
-  planet: e => `${e.body} by eye from here, and in a small telescope`, meteor: () => 'One streak for each meteor expected in an hour', aurora: () => 'Illustration',
+  solar: e => e.kind === 'total' ? 'The Sun as it looks inside the path' : e.kind === 'annular' ? 'The ring of Sun, inside the path' : 'The Sun where the most of it is covered',
+  lunar: () => 'The Moon at the deepest point', moon: () => 'The full moon soon after it rises', pair: e => e.x === 'Moon' ? 'The Moon and planet, with their distance to scale' : 'The two planets, with their distance to scale',
+  planet: e => `${e.body} by eye, and in a small telescope`, meteor: () => 'One streak for each meteor expected in an hour, at the best place', aurora: () => 'Illustration',
 };
-export const caption = (e, away) => e.type === 'pair' && e.apart < .45 ? 'The two from here at their closest' : SAYS[e.type](e, away);
+export const caption = e => e.type === 'pair' && e.apart < .45 ? 'The two at their closest' : SAYS[e.type](e);
 
-export function art(e, W, H, away = false) {
-  const id = `a${++uid}`, rnd = seeded(seedOf(e.id)), sun = e.type === 'solar' ? (away || e.seen === 'total' ? -9 : 10) : e.type === 'aurora' ? -18 : e.sun, [top, low] = sky(sun);
+export function art(e, W, H) {
+  const id = `a${++uid}`, rnd = seeded(seedOf(e.id)), sun = e.type === 'solar' ? (e.seen === 'total' || e.seen === 'annular' ? -9 : 10) : e.type === 'aurora' ? -18 : e.sun, [top, low] = sky(sun);
   let stars = ''; if (sun < -5) for (let i = 0; i < W * H / 3800; i++) stars += `<circle cx="${f(rnd() * W)}" cy="${f(rnd() * H)}" r="${f(.5 + rnd() ** 4)}" opacity="${f(.25 + .5 * rnd())}"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${caption(e, away)}"><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${rgb(top)}"/><stop offset="1" stop-color="${rgb(low)}"/></linearGradient><rect width="${W}" height="${H}" fill="${e.type === 'solar' && sun > 0 ? '#131a2c' : `url(#${id})`}"/><g fill="#fff">${stars}</g>${DRAW[e.type](e, W, H, id, away, rnd)}${e.type === 'solar' ? '' : land(W, H, seedOf(e.id) % 7, H * .15)}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${caption(e)}"><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${rgb(top)}"/><stop offset="1" stop-color="${rgb(low)}"/></linearGradient><rect width="${W}" height="${H}" fill="${e.type === 'solar' && sun > 0 ? '#131a2c' : `url(#${id})`}"/><g fill="#fff">${stars}</g>${DRAW[e.type](e, W, H, id, rnd)}${e.type === 'solar' ? '' : land(W, H, seedOf(e.id) % 7, H * .15)}</svg>`;
 }

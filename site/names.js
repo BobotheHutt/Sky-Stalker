@@ -1,9 +1,12 @@
 // What an event is called and what it is, from the world's record alone. The page, the search, the page addresses and the
 // place calculations all take their words from here.
+import { count } from './rank.js';
+
 export const KINDS = { solar: 'Solar eclipses', lunar: 'Lunar eclipses', meteor: 'Meteor showers', planet: 'Planets at their best', pair: 'Close pairs', moon: 'Full moons', aurora: 'Aurora' };
 const the = b => b === 'Moon' ? 'the Moon' : b, cap = s => s[0].toUpperCase() + s.slice(1), side = e => e.side === 'evening' ? 'after sunset' : 'before sunrise';
 const NAMES = ['Wolf', 'Snow', 'Worm', 'Pink', 'Flower', 'Strawberry', 'Buck', 'Sturgeon', 'Corn', 'Hunter\u2019s', 'Beaver', 'Cold'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-// an event's id, and so its page's address, follows from what it is and the day of its peak
+// the id a new event gets, from what it is and the day of its peak. It is its page's address, so it stays as it is in the record for good, also
+// when the date is corrected later (tools/build-events.mjs)
 export const idOf = e => `${{ solar: 'solar-eclipse', lunar: 'lunar-eclipse', moon: 'full-moon', planet: e.body, pair: `${e.x}-${e.y}`, meteor: `${e.name}s` }[e.type]}-${new Date(e.peak).toISOString().slice(0, 10)}`.toLowerCase().replace(/ /g, '-');
 export const yearOf = id => +id.match(/-(\d{4})-\d\d-\d\d$/)?.[1];
 export const nearness = e => 384400 / e.km - 1;               // how much wider than average a full moon looks
@@ -21,8 +24,21 @@ export const what = (e, month = new Date(e.peak).getUTCMonth()) => ({
   moon: () => e.blue ? 'The third full moon of a season that has four. It is a matter of the calendar, not of color.' : isBig(e) ? 'A full moon that falls while the Moon is near its closest to Earth.' : `The full moon of ${MONTHS[month]}, called the ${NAMES[month]} Moon in North American tradition.`,
   aurora: () => 'Storms from the Sun make the aurora reach farther from the poles.',
 })[e.type]();
-// the words a search looks through: name, kind, date and, for eclipses, where the middle of the path is
-export const words = (e, country) => { const d = new Date(e.peak); return [title(e), KINDS[e.type], MONTHS[d.getUTCMonth()], d.getUTCFullYear(), e.kind === 'annular' ? 'ring of fire' : '', e.type === 'meteor' ? 'shooting stars' : '', e.type === 'pair' ? 'conjunction' : '', e.type === 'planet' && !e.side ? 'opposition' : '', e.near ? `${e.near[0]} ${country(e.near[1])}` : ''].join(' ').toLowerCase(); };
+// the one line that lists and cards give an event, the same for everyone. What is true at one place is never in here
+const and = l => l.length < 2 ? l.join('') : l.length === 2 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`, moons = d => { const n = Math.round(d / .52); return n < 1 ? 'less than one full moon' : n === 1 ? 'about one full moon' : `about ${n} full moons`; };
+export const across = e => { const l = e.w?.lands ?? []; return !l.length ? 'over the ocean' : l.length < 6 ? `across parts of ${and(l)}` : `across parts of ${l.length} countries, from ${l[0]} to ${l.at(-1)}`; };
+export const say = e => ({
+  solar: () => e.kind === 'total' ? `The Moon completely covers the Sun along a narrow path ${across(e)}.` : e.kind === 'annular' ? `A ring of Sun shows around the Moon along a narrow path ${across(e)}.` : 'The Moon covers part of the Sun.',
+  lunar: () => what(e), meteor: () => `Up to ${count(e.w.rate)} an hour from a dark place.`,
+  planet: () => ({ Mercury: 'It stays close to the horizon, so a clear view is needed.', Venus: 'It outshines every star and planet. The weeks on either side are nearly as good.', Mars: 'A steady orange light. Mars comes around like this only about every 26 months.', Jupiter: 'It is brighter than any star. The weeks on either side are nearly as good.', Saturn: 'A steady yellow light. The weeks on either side are nearly as good.' })[e.body],
+  pair: () => e.x === 'Moon' ? what(e) : `They pass ${moons(e.sep)} apart.`, moon: () => what(e), aurora: () => e.why,
+})[e.type]();
+export const gear = e => ({ solar: 'Certified eclipse glasses', meteor: 'Your eyes, and 20 minutes to get used to the dark', aurora: 'Your eyes and a dark sky' })[e.type] ?? ({ Jupiter: 'Your eyes. Binoculars show up to four of its moons', Saturn: 'Your eyes. A small telescope shows the rings' })[e.type === 'planet' ? e.body : ''] ?? 'Just your eyes';
+export const warn = e => e.type === 'solar' ? 'Never look at the Sun without certified eclipse glasses. The only exception is totality itself, inside the path.' : '';
+// all an event page says to everyone, longer than the one line
+export const story = e => [...new Set([what(e), e.type === 'lunar' || e.type === 'moon' ? '' : say(e), e.type === 'solar' && e.secs ? `At the middle of the path it lasts ${e.secs >= 60 ? `about ${Math.round(e.secs / 60)} ${Math.round(e.secs / 60) === 1 ? 'minute' : 'minutes'}` : `${e.secs} seconds`}.` : ''])].filter(Boolean).slice(e.type === 'solar' && e.path ? 1 : 0).join(' ');
+// the words a search looks through: name, kind, date and, for eclipses, where the path is
+export const words = (e, country) => { const d = new Date(e.peak); return [title(e), KINDS[e.type], MONTHS[d.getUTCMonth()], d.getUTCFullYear(), e.kind === 'annular' ? 'ring of fire' : '', e.type === 'meteor' ? 'shooting stars' : '', e.type === 'pair' ? 'conjunction' : '', e.type === 'planet' && !e.side ? 'opposition' : '', e.near ? `${e.near[0]} ${country(e.near[1])}` : '', ...(e.w?.lands ?? [])].join(' ').toLowerCase(); };
 // letters as they are typed without a special keyboard: accents dropped, and the letters that are not an accent on another one spelled out
 const SPELL = { '\u00f8': 'o', '\u0142': 'l', '\u00df': 'ss', '\u00e6': 'ae', '\u0153': 'oe', '\u0111': 'd', '\u00f0': 'd', '\u00fe': 'th', '\u0131': 'i', '\u0127': 'h', '\u0259': 'a' };
 export const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u00f8\u0142\u00df\u00e6\u0153\u0111\u00f0\u00fe\u0131\u0127\u0259]/g, c => SPELL[c]);

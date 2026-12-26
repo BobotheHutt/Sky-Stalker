@@ -10,52 +10,55 @@ export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, es
 
 /* ---- everything a visitor has chosen, in one record: kept in this browser ---- */
 const KEY = 'skystalker', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-export const settings = { place: null, off: [], reach: 'country', follow: [], fav: [], recent: [], ...read() };
+export const settings = { place: null, off: [], follow: [], fav: [], recent: [], ...read() };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage off */ } };
 export function change(o) { Object.assign(settings, o); store(); view?.draw(); }
 export const follows = id => settings.follow.includes(id);
-const TRAVEL = { home: 'Stay near home', near: 'A few hours\u2019 drive', country: 'Across the country', world: 'Anywhere in the world' };
 
 export let place = null, night = null, clouds = null, storm = null; let usual = null, view = null, run = 0;
 
-/* ---- words for times, in the place's own time zone and the visitor's own 12 or 24 hour clock ---- */
+/* ---- words for times: in the place's own time zone, or by the visitor's clock when no place is set, and the visitor's own 12 or 24 hours ---- */
+export const zone = () => place?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 const h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
-export const fmt = (m, o) => new Intl.DateTimeFormat('en-US', { timeZone: place.tz, ...(o.hour && (h12 ? { hour12: true } : { hourCycle: 'h23' })), ...o }).format(m);
+export const fmt = (m, o) => new Intl.DateTimeFormat('en-US', { timeZone: zone(), ...(o.hour && (h12 ? { hour12: true } : { hourCycle: 'h23' })), ...o }).format(m);
 export const clock = m => fmt(m, { hour: 'numeric', minute: '2-digit' });
-const dayNo = m => { const [y, mo, d] = new Intl.DateTimeFormat('en-CA', { timeZone: place.tz }).format(m).split('-').map(Number); return Date.UTC(y, mo - 1, d) / DAY; };
-export const inDays = m => { const n = dayNo(m) - dayNo(Date.now()); if (n < 0) return n === -1 ? 'Yesterday' : n > -60 ? `${-n} days ago` : `${Math.round(-n / 30.44)} months ago`; return n < 1 ? 'Today' : n === 1 ? 'Tomorrow' : n < 60 ? `In ${n} days` : n < 730 ? `In ${Math.round(n / 30.44)} months` : `In ${Math.round(n / 365.25)} years`; };
+const dayNo = m => { const [y, mo, d] = new Intl.DateTimeFormat('en-CA', { timeZone: zone() }).format(m).split('-').map(Number); return Date.UTC(y, mo - 1, d) / DAY; };
+const ahead = n => { if (n < 0) return n === -1 ? 'Yesterday' : n > -60 ? `${-n} days ago` : `${Math.round(-n / 30.44)} months ago`; return n < 1 ? 'Today' : n === 1 ? 'Tomorrow' : n < 60 ? `In ${n} days` : n < 730 ? `In ${Math.round(n / 30.44)} months` : `In ${Math.round(n / 365.25)} years`; };
+export const inDays = m => ahead(dayNo(m) - dayNo(Date.now()));
 export const date = (m, long) => fmt(m, { weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', ...(Math.abs(m - Date.now()) > 300 * DAY && { year: 'numeric' }) });
 export const country = c => { try { return new Intl.DisplayNames('en', { type: 'region' }).of(c); } catch { return c; } };
 export const when = (e, long) => `${date(e.time, long)}, ${clock(e.time)}`;
+// the date of an event, one everywhere on the site: that of the best night at the place, or the calendar date of its peak for everyone (UTC). The aurora
+// is news of the next days, so it goes by the visitor's own day
+const own = e => e.here || e.type === 'aurora' ? {} : { timeZone: 'UTC' }, moment = e => e.here ? e.time : e.peak;
+export const dayOf = (e, long, year) => fmt(moment(e), { weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', ...((year || Math.abs(e.peak - Date.now()) > 300 * DAY) && { year: 'numeric' }), ...own(e) });
+export const inDaysOf = e => ahead((e.here || e.type === 'aurora' ? dayNo(moment(e)) : Math.floor(e.peak / DAY)) - dayNo(Date.now()));
+export const monthOf = (e, o) => fmt(moment(e), { ...o, ...own(e) }), peakOf = e => fmt(e.peak, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', ...own(e) });
 export const cloudAt = m => clouds?.at?.(m) ?? null, cloudText = sayClouds;      // clouds: null while loading, false when there are none
 // the chance of seeing an event through the clouds at its best time, and the words for it, or for why there is none yet
 // from the forecast while it reaches that far, and from then on what is usual here in that month
 export const usualOf = (e, m = e.time) => m < Date.now() - HOUR ? null : usual?.chance(m, through(e)) ?? null;
 export const chanceOf = (e, m = e.time) => clouds?.chance?.(m, through(e)) ?? usualOf(e, m);
-export const chanceText = e => { const p = chanceOf(e); return p === null ? '' : cloudAt(e.time) ? `${percent(p)} chance of seeing it through the clouds` : `Usual chance through the clouds in ${fmt(e.time, { month: 'long' })}: ${percent(p)}`; };
+const chanceText = e => { const p = chanceOf(e); return p === null ? '' : cloudAt(e.time) ? `${percent(p)} chance through the clouds` : `Usual chance through the clouds in ${fmt(e.time, { month: 'long' })}: ${percent(p)}`; };
 export const noClouds = m => clouds === null ? 'Loading' : clouds && m > clouds.hours.at(-1) ? 'The forecast reaches 7 days ahead' : 'The forecast could not be loaded';
-export const years = e => { if (!(e.gap >= 1.5) || e.wow < .1) return ''; const n = Math.round(e.gap); return e.more ? `Nothing as good of this kind comes here for at least ${n} years.` : `The next one as good from here is in ${n} years.`; };
-const region = e => e.near ? `near ${esc(e.near[0])}, ${country(e.near[1])}` : 'far from any large city';
-export const path = e => e.type !== 'solar' || e.kind === 'partial' ? '' : `The path\u2019s midpoint is ${region(e)}${e.kind === 'total' && e.secs > 60 ? `, where the Sun stays covered for about ${Math.floor(e.secs / 60)} minutes` : ''}.`;
-
-// distances in miles where people use them, rounded to what the reckoning is good for
-export const far = km => { const mi = ['US', 'GB', 'LR'].includes(place.country), x = mi ? km / 1.609 : km, n = 10 ** Math.max(1, Math.floor(Math.log10(x)) - 1); return `${(Math.max(1, Math.round(x / n)) * n).toLocaleString('en-US')} ${mi ? 'miles' : 'km'}`; };
-export const trip = e => !e.there ? '' : e.type === 'aurora' ? `The forecast makes it likely about ${far(e.there.km)} ${e.dir} of here.` : `The path comes within about ${far(e.there.km)} of ${esc(place.name)}, to the ${e.there.dir}.`;
 export const link = (e, text = e.title) => `<a href="/event/${e.id}">${text}</a>`;
 export const lower = s => s.replace(/^(In|Today|Tomorrow|Yesterday)/, w => w.toLowerCase());
-export function row(x) {
-  const { e, away } = x, c = chanceText(e), y = m => fmt(m, { year: 'numeric' });
-  return `<li><p class="date"><b>${fmt(e.time, { day: 'numeric' })}</b>${fmt(e.time, { month: 'short' })}${y(e.time) === y(Date.now()) || (e.time > Date.now() && e.time - Date.now() < 300 * DAY) ? '' : ` ${y(e.time)}`}</p><div><h3>${link(e)}</h3><p>${away ? trip(e) : e.why}</p><p class="meta">${follows(e.id) ? 'Following. ' : ''}${away ? '' : `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`}${!c || away ? '' : `. ${c}`}</p></div></li>`;
+// one event in a list: the date and words everyone gets, and under them, in gray, what is particular to the visitor's place
+export function row(e, { local: show = true, say = false } = {}) {
+  const local = !show ? '' : e.here ? `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}. Look ${e.dir}, ${rules.height(e.alt)}.${e.note ? ` ${e.note}.` : ''}${chanceText(e) ? ` ${chanceText(e)}.` : ''}` : say && e.here === false ? `Not visible from ${esc(place.name)}.` : '';
+  return `<li><p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${follows(e.id) || local ? `<p class="meta">${follows(e.id) ? 'Following. ' : ''}${local}</p>` : ''}</div></li>`;
 }
+export const rows = l => `<ul class="rows">${l.join('')}</ul>`;
 
-function drawTonight() {
-  if (!night) return; const { set, rise, black, up, lit, mid, light } = night, c = cloudAt(Math.max(Date.now(), mid - 2 * HOUR)), parts = [];
+// what the coming or present night is like at the place
+export function tonight() {
+  if (!night) return ''; const { set, rise, black, up, lit, mid, light } = night, c = cloudAt(Math.max(Date.now(), mid - 2 * HOUR)), parts = [];
   const span = u => { const first = u.from - Math.max(set ?? 0, Date.now()) < 1.3 * HOUR, last = rise && rise - u.to < 1.5 * HOUR; return first && last ? 'until dawn' : first ? `until ${clock(u.to)}` : last ? `from ${clock(u.from)}` : `${clock(u.from)} to ${clock(u.to)}`; };
   parts.push(['Night', set && rise ? `${clock(set)} to ${clock(rise)}${black && black > set ? `, fully dark by ${clock(black)}` : ''}` : light ? 'The Sun does not set' : 'The Sun does not rise']);
   if (up.length) parts.push(['In the sky', up.map(u => `${u.body}${u.body === 'Moon' ? ` (${Math.round(lit * 100)}% lit)` : ''} ${span(u)}`).join(', ')]);
   parts.push(['Clouds', c !== null ? cloudText(c) : noClouds(mid)]);
   if (storm) parts.push(['Aurora', storm.text]);
-  $('tonight').innerHTML = `<h2>${set && Date.now() < set - 6 * HOUR ? 'Coming night' : 'Tonight'}</h2><dl>${parts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+  return `<h2>${set && Date.now() < set - 6 * HOUR ? 'Coming night' : 'Tonight'}</h2><dl>${parts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
 }
 
 
@@ -70,27 +73,29 @@ const here = async (q, args) => { page ??= (await import('./world.js')).everythi
 function begin() {
   page = null; for (const w of waiting.values()) w.done(new Promise(() => {})); waiting.clear();
   if (worker === undefined) try { worker = new Worker(document.body.dataset.worker, { type: 'module' }); worker.onmessage = ({ data }) => { const w = waiting.get(data.id); waiting.delete(data.id); data.bad ? w?.fail(new Error(data.bad)) : w?.done(data.out); }; worker.onerror = () => { worker = null; for (const w of waiting.values()) w.done(here(w.q, w.args)); waiting.clear(); }; } catch { worker = null; }
-  worker?.postMessage({ set: { place: { lat: place.lat, lon: place.lon }, files: { events: new URL(FILES.events, location.origin).href } } });
+  worker?.postMessage({ set: { place: place && { lat: place.lat, lon: place.lon }, files: { events: new URL(FILES.events, location.origin).href, years: FILES.years } } });
 }
 export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const id = ++calls; waiting.set(id, { done, fail, q, args }); worker.postMessage({ id, ask: q, args }); }) : here(q, args);
 
 async function load() {
-  const me = ++run; night = clouds = usual = storm = null; $('tonight').innerHTML = ''; view.wait(); around();
+  const me = ++run; night = clouds = usual = storm = null; around(); if (!place && view.NEEDS) return askPlace(); view.wait();
   try {
     begin();
-    const [t] = await Promise.all([ask('tonight', Date.now()), view.load(() => me === run)]); if (me !== run) return; night = t; view.draw(); drawTonight(); weather(me); aurora(me);
+    const [t] = await Promise.all([place && ask('tonight', Date.now()), view.load(() => me === run)]); if (me !== run) return; night = t; view.draw(); if (place) weather(me); aurora(me);
   } catch { if (me === run) $('view').innerHTML = '<p class="empty">The events could not be loaded. Reload the page to try again.</p>'; }
 }
 function around() {
-  $('placeName').textContent = place.name; const away = !!settings.place && !same(place, settings.place); $('homeBtn').hidden = !away; if (away) { $('homeBtn').lastElementChild.textContent = `Back to ${settings.place.name}`; $('homeBtn').title = `Back to ${settings.place.name}`; }
-  $('tzNote').textContent = `Everything here is worked out for ${place.name}${place.guess ? ', chosen from your time zone' : ''}. Times are ${fmt(Date.now(), { timeZoneName: 'long' }).split(', ').pop().replace(/^GMT.*/, 'local')}.`;
+  $('placeName').textContent = place?.name ?? 'Set location'; const away = !!settings.place && !same(place, settings.place); $('homeBtn').hidden = !away; if (away) { $('homeBtn').lastElementChild.textContent = `Back to ${settings.place.name}`; $('homeBtn').title = `Back to ${settings.place.name}`; }
+  $('tzNote').textContent = place ? `Times are for ${place.name}: ${fmt(Date.now(), { timeZoneName: 'long' }).split(', ').pop().replace(/^GMT.*/, 'local time')}.` : ''; $('tzNote').hidden = !place;
 }
+// a view that is about one place, when none is set
+function askPlace() { $('view').innerHTML = `<div class="needs"><h1>${view.NEEDS.title}</h1><p>${view.NEEDS.why}</p><button class="main">Set location</button></div>`; $('view').querySelector('button').onclick = () => $('placeBtn').click(); }
 
 /* ---- clouds: our own file, from NOAA; in the United States the National Weather Service when that fails ---- */
 async function weather(me) {
   loadUsual(place, DATA, load1).then(u => { if (me === run) { usual = u; view.draw(); } }).catch(() => {});      // the page works without them
   let got = false; try { got = await loadClouds(place, DATA, load1); } catch { if (place.country === 'US') got = await fromNWS().catch(() => false); }
-  if (me !== run) return; clouds = got; view.draw(); drawTonight();
+  if (me !== run) return; clouds = got; view.draw();
 }
 async function fromNWS() {
   const g = (await load1((await load1(`https://api.weather.gov/points/${+place.lat.toFixed(4)},${+place.lon.toFixed(4)}`, 10000)).properties.forecastGridData, 10000)).properties, hours = [], cover = [];
@@ -104,29 +109,25 @@ async function kpForecast() {
   try { return { made: Date.now(), list: (await load1('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', 10000)).map(x => ({ t: Date.parse(x.time_tag + 'Z'), kp: +x.kp })) }; } catch (e) { if (kept) return { ...kept, old: true }; throw e; }
 }
 async function aurora(me) {
-  const need = rules.auroraKp(place.lat, place.lon), pole = place.lat < 0 ? 'south' : 'north';
   try {
-    const got = await kpForecast(); const dark = new Set(night.dark), next = got.list.filter(x => x.t > Date.now() - 3 * HOUR); if (me !== run) return; if (!next.length) throw new Error('empty');
-    const hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t))), top = hrs.reduce((p, c) => c.kp > p.kp ? c : p, { kp: -1 });
-    if (top.kp < 0) storm = { text: 'No dark sky in the forecast period' };
-    else {
-      const p = rules.auroraChance(top.kp, need), word = `${rules.chanceWord(p)} here`, seen = rules.auroraView(top.kp, need);
-      storm = { text: `${word} in the next three days` };
-      storm.news = p >= .03 || seen.there?.wow > .02;
-      storm.event = { id: 'aurora', type: 'aurora', time: top.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, top.kp - need) * 32), dir: pole, sun: -18, ...seen, gear: `Your eyes and a clear view to the ${pole}`, title: `Aurora: ${word.replace(' here', p < .2 ? ' here' : '').toLowerCase()}`, what: 'Storms from the Sun make the aurora reach farther from the poles.', why: `The storm forecast peaks at Kp ${Math.round(top.kp * 10) / 10} on a scale of 0 to 9${need < 9.5 ? `, and about ${Math.max(0, Math.round(need))} brings it to the ${pole}ern horizon here` : ''}.` };
+    const got = await kpForecast(), next = got.list.filter(x => x.t > Date.now() - 3 * HOUR); if (me !== run) return; if (!next.length) throw new Error('empty'); const best = (l, f) => l.reduce((p, c) => f(c) > f(p) ? c : p), top = best(next, x => x.kp), kp = Math.round(top.kp * 10) / 10;
+    const event = { id: 'aurora', type: 'aurora', title: 'Aurora', what: 'Storms from the Sun make the aurora reach farther from the poles.', why: `The storm forecast peaks at Kp ${kp} on a scale of 0 to 9.`, gear: 'Your eyes and a dark sky', peak: top.t, time: top.t, here: null, w: { wow: rules.stormView(top.kp), gap: 0 }, wow: rules.stormView(top.kp) };
+    storm = { text: `The storm forecast peaks at Kp ${kp}`, event, series: next };
+    if (place) {
+      const need = rules.auroraKp(place.lat, place.lon), dark = new Set(night.dark), hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t)));
+      if (!hrs.length) { storm.text = 'No dark sky in the forecast period'; event.here = false; }
+      else { const k = best(hrs, x => x.kp), p = rules.auroraChance(k.kp, need), word = rules.chanceWord(p); storm.text = `${word} here in the next three days`; Object.assign(event, { time: k.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, k.kp - need) * 32), dir: place.lat < 0 ? 'south' : 'north', sun: -18, wow: rules.auroraView(k.kp, need), note: word }); }
     }
-    storm.series = next; if (got.old) storm.text += `. The forecast is from ${lower(inDays(got.made)) === 'today' ? clock(got.made) : lower(inDays(got.made))}`;
+    if (got.old) storm.text += `. The forecast is from ${lower(inDays(got.made)) === 'today' ? clock(got.made) : lower(inDays(got.made))}`;
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
-  if (me === run) { view.draw(); drawTonight(); }
+  if (me === run) view.draw();
 }
 
 /* ---- the settings box ---- */
 export function openSettings() {
-  $('reach').innerHTML = Object.entries(TRAVEL).map(([k, t]) => `<label><input type="radio" name="reach" value="${k}" ${k === settings.reach ? 'checked' : ''}>${t}</label>`).join('');
   $('kinds').innerHTML = Object.entries(KINDS).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${settings.off.includes(k) ? '' : 'checked'}>${t}</label>`).join(''); $('kindDlg').showModal();
 }
 $('kinds').onchange = () => change({ off: [...$('kinds').querySelectorAll('input:not(:checked)')].map(i => i.value) });
-$('reach').onchange = ev => change({ reach: ev.target.value });
 
 /* ---- the place. Home is kept in the settings; a place being visited lasts as long as this browser tab, and every view follows it ---- */
 const MOST = 5;
@@ -147,20 +148,20 @@ const once = l => l.filter((x, i) => l.findIndex(y => same(x, y)) === i);
 // to a place: the first one chosen becomes home; after that others are visited, and home stays where it is
 export function goTo(p) {
   p = keep(p); const left = place; if (!settings.place) settings.place = p; else session(same(p, settings.place) ? null : p);
-  settings.recent = [p, ...(left && !left.guess ? [keep(left)] : []), ...settings.recent]; settings.recent = once(settings.recent).slice(0, MOST + 2); store(); place = same(p, settings.place) ? settings.place : p; $('placeDlg').close(); load();
+  settings.recent = [p, ...(left ? [keep(left)] : []), ...settings.recent]; settings.recent = once(settings.recent).slice(0, MOST + 2); store(); place = same(p, settings.place) ? settings.place : p; $('placeDlg').close(); load();
 }
 let hits = [], typed = 0;
 const say = t => { $('placeMsg').textContent = t; }, starIcon = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 3 1.1-6.1L3.2 9.6l6.1-.8z" ${on ? 'class="on"' : ''}/></svg>`;
-function rows() {                                              // the present place, favorites and recent places
+function mine() {                                              // the present place, favorites and recent places
   const list = [], isFav = p => settings.fav.some(f => same(f, p)), row = (p, kind) => { const i = list.push(p) - 1, now = same(p, place), at = same(p, settings.place); return `<li><button type="button" class="go" data-go="${i}" ${now ? 'aria-current="true"' : ''}>${esc(label(p))}${at ? ' <small>Home</small>' : ''}</button>${kind === 'now' && !at ? `<button type="button" class="small" data-home="${i}">Make home</button>` : ''}<button type="button" class="ic" data-star="${i}" aria-pressed="${isFav(p)}" aria-label="Favorite: ${esc(label(p))}">${starIcon(isFav(p))}</button>${kind === 'recent' ? `<button type="button" class="ic" data-drop="${i}" aria-label="Remove ${esc(label(p))}">\u00d7</button>` : ''}</li>`; };
   const others = [...(settings.place && !same(settings.place, place) ? [settings.place] : [])], fav = settings.fav.filter(p => !same(p, place) && !others.some(o => same(o, p))), recent = settings.recent.filter(p => !same(p, place) && !isFav(p) && !same(p, settings.place)).slice(0, MOST), part = (t, l, k) => l.length ? `<h3>${t}</h3><ul>${l.map(p => row(p, k)).join('')}</ul>` : '';
-  $('mine').innerHTML = `<ul>${place.guess ? '' : row(keep(place), 'now')}${others.map(p => row(p, 'home')).join('')}</ul>${part('Favorites', fav, 'fav')}${part('Recent', recent, 'recent')}`;
+  $('mine').innerHTML = `<ul>${place ? row(keep(place), 'now') : ''}${others.map(p => row(p, 'home')).join('')}</ul>${part('Favorites', fav, 'fav')}${part('Recent', recent, 'recent')}`;
   $('mine').onclick = ev => {
     const b = ev.target.closest('button'), d = b?.dataset; if (!b) return; const p = list[+(d.go ?? d.star ?? d.home ?? d.drop)];
     if (d.go) return same(p, place) ? $('placeDlg').close() : goTo(p);
     if (d.star) { if (isFav(p)) settings.fav = settings.fav.filter(f => !same(f, p)); else if (settings.fav.length >= MOST) return say(`There is room for ${MOST} favorites. Remove one first.`); else settings.fav = [...settings.fav, p]; }
     if (d.home) { settings.recent = once([settings.place, ...settings.recent]).filter(x => !same(x, p)); settings.place = p; session(null); place = p; around(); }
-    if (d.drop) settings.recent = settings.recent.filter(x => !same(x, p)); say(''); store(); rows();
+    if (d.drop) settings.recent = settings.recent.filter(x => !same(x, p)); say(''); store(); mine();
   };
 }
 function offer(list, q) { hits = list; $('found').innerHTML = hits.map((h, i) => `<button type="button" data-hit="${i}">${esc(h.label)}</button>`).join('') + (q ? `<button type="button" class="wide" data-osm>Search everywhere for \u201c${esc(q)}\u201d</button>` : ''); $('mine').hidden = !!$('find').value.trim(); }
@@ -199,25 +200,19 @@ export async function placeAt(lat, lon) {
 export const saved = p => settings.fav.some(f => same(f, p));
 export function save(p) { if (saved(p)) return true; if (settings.fav.length >= MOST) return false; settings.fav = [...settings.fav, keep(p)]; store(); return true; }
 // to another view as a visit to this place
-export function visit(p, href) { if (!settings.place) { settings.place = keep(p); store(); } else session(same(p, settings.place) ? null : keep(p)); location.href = href; }
+export function visit(p, href) { session(same(p, settings.place) ? null : keep(p)); location.href = href; }
 
 let looking = null; $('find').oninput = () => { looking = search(); }; $('placeForm').onsubmit = async ev => { ev.preventDefault(); await looking; hits.length ? goTo(hits[0]) : everywhere(); };
 $('found').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; 'osm' in b.dataset ? everywhere() : goTo(hits[+b.dataset.hit]); };
-$('placeBtn').onclick = () => { $('find').value = ''; say(''); offer([]); rows(); $('placeDlg').showModal(); };
+$('placeBtn').onclick = () => { $('find').value = ''; say(''); offer([]); mine(); $('noPlace').hidden = !place; $('placeDlg').showModal(); };
+$('noPlace').onclick = () => { settings.place = null; store(); session(null); location.reload(); };
 $('homeBtn').onclick = () => goTo(settings.place);
 $('geo').onclick = () => {
   if (!navigator.geolocation) return say('Your location is not available in this browser.'); say('Finding you\u2026');
   navigator.geolocation.getCurrentPosition(async p => { const lat = +p.coords.latitude.toFixed(2), lon = +p.coords.longitude.toFixed(2); try { const c = await near(lat, lon); goTo({ lat, lon, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, country: c.country, name: `Near ${c.name}`, label: `Near ${full(c)}` }); } catch { say('The list of places could not be loaded. Try again.'); } }, () => say('Your location is not available. Search for a place instead.'), { timeout: 15000 });
 };
-// before a visitor says where they are: the largest city of their time zone
-async function guess() {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; let z = {}; try { z = await zones(); } catch { /* fall through to London */ }
-  const real = t => new Intl.DateTimeFormat('en-US', { timeZone: t }).resolvedOptions().timeZone, k = z[tz] ? tz : Object.keys(z).find(t => { try { return real(t) === real(tz); } catch { return false; } }), [name, c, lat, lon] = z[k] ?? ['London', 'GB', 51.51, -.13];
-  return { name, country: c, lat, lon, tz: z[k] ? tz : 'Europe/London', guess: true };
-}
-
 document.addEventListener('click', ev => {
   const d = ev.target.closest?.('dialog'); if (ev.target.closest?.('[data-close]') || (ev.target === d && d.open)) d.close();
   const f = ev.target.closest?.('[data-follow]')?.dataset.follow; if (f) change({ follow: follows(f) ? settings.follow.filter(x => x !== f) : [...settings.follow, f] });
 });
-export async function start(v) { view = v; place = settings.place?.tz ? session() ?? settings.place : await guess(); load(); }
+export async function start(v) { view = v; place = settings.place?.tz ? session() ?? settings.place : session(); load(); }

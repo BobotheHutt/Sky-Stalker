@@ -9,29 +9,17 @@ export const UP = { alt: 8, sun: -6, step: 3e5, first: m => Math.ceil(m / 3e5) *
 export const count = n => n < 1.5 ? 'one meteor' : `${n < 20 ? Math.round(n) : Math.round(n / 5) * 5} meteors`;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-/* ---- the order of the front page ----
-   Every event gets a score from the same five questions, each a degree from 0 to 1 (or a little over, for rarity):
-     view      how striking it is, from here or from the best place within reach
-     travel    how much of that is left after the trip there: the farther, the less, by how far the visitor is willing to go
-     time      how much it matters today. A great, rare or distant event is news long before it happens; a small one only that week
-     rarity    the wait until one as good returns to this place
-     clouds    the chance of seeing it through them, from the forecast or what is usual here in that month (there: the usual of here)
-   score = view x travel x time x rarity x clouds. Staying home and going there are scored apart, and the better one counts.
-   What the visitor switched off scores nothing. Of several alike, the later ones count for less, so one kind cannot fill the page. */
-export const REACH = { home: 60, near: 300, country: 1500, world: 8000 };                               // km at which about half the interest is left
-export function rank(e, now, { seen = null, usual = null, reach = 'country' } = {}) {
-  const days = Math.max(0, e.time - now) / DAY, gap = e.gap ?? (e.there ? 5 : 0);
-  const part = (view, km, clouds) => {
-    const travel = km ? .06 + .94 / (1 + (km / REACH[reach]) ** 2) : 1, lead = 5 + 55 * view ** 1.5 * Math.sqrt(1 + gap) + (km ? 60 * km / (km + 2000) : 0);
-    const f = { view, travel, time: lead / (lead + days), rarity: 1 + .2 * Math.log2(1 + gap), clouds }; return { score: f.view * f.travel * f.time * f.rarity * f.clouds, f };
-  };
-  const sky = p => p === null ? 1 : .2 + .8 * p, home = part(e.wow, 0, sky(seen)), there = e.there ? part(e.there.wow, e.there.km, sky(usual)) : { score: 0 }, away = there.score > home.score;
-  return { ...(away ? there : home), away };
-}
-export function order(events, now, { off = new Set(), chanceOf = () => null, usualOf = () => null, reach } = {}) {
-  const seen = {}, like = e => e.type === 'pair' && e.x === 'Moon' ? 'moonpair' : e.type;
-  return events.map(e => ({ e, ...rank(e, now, { seen: chanceOf(e), usual: usualOf(e), reach }), off: off.has(e.type) })).sort((a, b) => b.score - a.score)
-    .map(x => { if (x.off) return x; const k = like(x.e), n = seen[k] = (seen[k] ?? 0) + 1; return { ...x, score: x.score / (1 + .35 * (n - 1)) }; }).sort((a, b) => b.score - a.score);
+/* ---- the front page ----
+   big     the greatest events ahead, for the whole world: how striking where it is best, and less the longer it is off (half after a year)
+   mine    what can be seen from the place in the next two months: how striking from here, how soon, and the chance through the clouds
+   rest    the others, for the whole world: how striking, how soon, how rare
+   Each kind of event is on the page once with its next date; the later ones are in the list of all events. Without a place there is no mine. */
+export const greatness = (e, now) => e.w.wow * 365 / (365 + Math.max(0, e.peak - now) / DAY);
+export function pull(wow, days, gap, seen = null) { const lead = 5 + 55 * wow ** 1.5 * Math.sqrt(1 + gap); return wow * lead / (lead + Math.max(0, days)) * (1 + .2 * Math.log2(1 + gap)) * (seen === null ? 1 : .2 + .8 * seen); }
+export function sections(events, now, { off = new Set(), chanceOf = () => null } = {}) {
+  const on = events.filter(e => !off.has(e.type)), once = l => { const had = new Set(); return l.filter(e => !had.has(e.title) && had.add(e.title)); }, best = (l, n, f) => l.map(e => [f(e), e]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]), days = e => (e.time - now) / DAY, byTime = (a, b) => a.time - b.time;
+  const big = once(best(on, 99, e => greatness(e, now))).slice(0, 4), mine = best(once(on.filter(e => e.here && e.wow > .03 && days(e) < 60).sort(byTime)), 8, e => pull(e.wow, days(e), e.w.gap, chanceOf(e))).sort(byTime), had = new Set([...big, ...mine].map(e => e.title));
+  return { big, mine, rest: best(once(on.filter(e => !had.has(e.title)).sort(byTime)), 12, e => pull(e.w.wow, days(e), e.w.gap)).sort(byTime) };
 }
 
 // Lowest Kp that brings the aurora low on the horizon toward the nearer pole: the magnetic latitude reached by each Kp, and about 5 degrees of reach
@@ -42,8 +30,6 @@ export function auroraKp(lat, lon) {
 // how likely the aurora is at a place, as a degree: half where the forecast Kp just meets the Kp needed
 export const auroraChance = (kp, need) => 1 / (1 + Math.exp((need - kp) / .6));
 export const chanceWord = p => p < .03 ? 'Very unlikely' : p < .2 ? 'Unlikely' : p < .5 ? 'Possible' : 'Likely';
-// the aurora as an event: how striking it would be here (low on the horizon, then overhead in a storm that reaches farther), and how far toward the pole it is likely
-export function auroraView(kp, need) {
-  const view = n => .25 * auroraChance(kp, n) + .65 * auroraChance(kp, n + 2.4), km = (need - kp + .6) * 2.05 * 111;
-  return { wow: view(need), ...(km > 100 && { there: { wow: view(kp - .6) * ease(kp, 3, 7), km } }) };      // a quiet night's aurora near the poles is not news elsewhere
-}
+// how striking the aurora is at a place, low on the horizon and then overhead in a storm that reaches farther; and for the world, by the strength of the storm
+export const auroraView = (kp, need) => .25 * auroraChance(kp, need) + .65 * auroraChance(kp, need + 2.4);
+export const stormView = kp => .65 * ease(kp, 4, 9);
