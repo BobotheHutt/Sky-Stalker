@@ -25,7 +25,7 @@ export async function aurora(env, now = Date.now()) {
 }
 
 /* ---- names of places ---- */
-const cell = v => (Math.round(v * 20) / 20 + 0).toFixed(2);      // squares of 0.05 degrees, about 5 km
+const cell = v => (Math.round(v * 50) / 50 + 0).toFixed(2);      // squares of 0.02 degrees, about 2 km: larger ones put towns on the coast into the sea
 export const nameKey = (lat, lon) => `names/${cell(lat)}_${cell(((lon + 540) % 360) - 180)}.json`;
 export function readName(a) { if (!a) return { name: null }; const name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? a.state ?? a.country ?? null; return { name, state: a.state ?? null, cc: a.country_code?.toUpperCase() ?? null }; }
 

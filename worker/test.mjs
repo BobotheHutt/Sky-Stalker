@@ -19,9 +19,10 @@ await test('When NOAA fails or sends nonsense, the last good forecast stays', as
 });
 await test('A place is asked for once, and kept for its neighbors', async () => {
   const r = await get('/place?lat=25.70&lon=32.64'); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { name: 'Luxor', state: 'Luxor Governorate', cc: 'EG' }); assert.equal(r.headers.get('access-control-allow-origin'), 'https://skystalker.net'); assert.match(r.headers.get('cache-control'), /max-age=2592000/);
-  await (await get('/place?lat=25.70&lon=32.64')).json(); await (await get('/place?lat=25.71&lon=32.66')).json(); assert.equal(asked.length, 1); assert.equal(agent, 'test'); assert.ok(await (await mf.getR2Bucket('DATA')).get('names/25.70_32.65.json'));
+  await (await get('/place?lat=25.70&lon=32.64')).json(); await (await get('/place?lat=25.705&lon=32.645')).json(); assert.equal(asked.length, 1); assert.equal(agent, 'test'); assert.ok(await (await mf.getR2Bucket('DATA')).get('names/25.70_32.64.json'));
 });
-await test('Open sea has no name, and that is remembered too', async () => { osm = () => Response.json({ error: 'Unable to geocode' }); asked = []; assert.equal((await (await get('/place?lat=0.02&lon=-30')).json()).name, null); await (await get('/place?lat=-0.01&lon=-30')).json(); assert.equal(asked.length, 1); });
+await test('A point is asked about within 1.6 km of where it is', async () => { asked = []; await (await get('/place?lat=36.013&lon=-5.603')).json(); const u = new URL(asked[0][1]); assert.ok(Math.hypot(+u.searchParams.get('lat') - 36.013, (+u.searchParams.get('lon') + 5.603) * .81) * 111 < 1.6); });
+await test('Open sea has no name, and that is remembered too', async () => { osm = () => Response.json({ error: 'Unable to geocode' }); asked = []; assert.equal((await (await get('/place?lat=0.004&lon=-30')).json()).name, null); await (await get('/place?lat=-0.004&lon=-30')).json(); assert.equal(asked.length, 1); });
 await test('Many at once are asked no faster than one a second, and the same place only once', async () => {
   osm = () => Response.json({ address: { town: 'Somewhere', country_code: 'us' } }); asked = []; const r = await Promise.all(['40', '41', '42', '40'].map((l, i) => get(`/place?lat=${l}&lon=-100`, `2.2.2.${i}`))); assert.ok(r.every(x => x.status === 200)); assert.equal(asked.length, 3); for (let i = 1; i < 3; i++) assert.ok(asked[i][0] - asked[i - 1][0] >= 1050, asked[i][0] - asked[i - 1][0]);
 });
