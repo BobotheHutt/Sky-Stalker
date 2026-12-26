@@ -1,5 +1,7 @@
 // Checks the calculations against well-known past events: node tools/test-events.mjs
 import assert from 'node:assert/strict';
+import * as A from '../site/vendor/astronomy.js';
+import { vec, hor, turn } from '../site/sky.js';
 import { eventsFor, auroraKp, makeSky, faintest } from '../site/events.js';
 const get = (lat, lon, a, b, re) => eventsFor(lat, lon, new Date(a), new Date(b)).filter(e => re.test(e.title));
 const near = (e, iso, min) => assert.ok(Math.abs(e.time - Date.parse(iso)) < min * 6e4, `${e.title}: ${new Date(e.time).toISOString()} is not ${iso}`);
@@ -24,4 +26,9 @@ test('Aurora: Fairbanks needs little, Chicago a strong storm, Miami out of reach
 test('Alaska midsummer, the equator and the far south all give a list, with every event on or above the horizon', () => { for (const [la, lo] of [[71.3, -156.8], [0, 0], [-54, -68]]) for (const e of eventsFor(la, lo, new Date('2027-01-01'), new Date('2028-01-01'))) { assert.ok(Number.isFinite(e.time) && Number.isFinite(e.alt)); if (e.verdict === 'go') assert.ok(e.alt > 0, `${la} ${e.title} ${e.alt}`); } });
 test('Ids are unique', () => { const ids = eventsFor(39, -98, new Date('2027-01-01'), new Date('2029-01-01')).map(e => e.id); assert.equal(new Set(ids).size, ids.length); });
 test('A full moon is shown on the evening nearest to it (January 22 2027)', () => { const [e] = get(39, -98, '2027-01-10', '2027-01-30', /Wolf/); near(e, '2027-01-23T00:30:00Z', 60); });
+test('The sky view and the list agree on where a star is, and north and east are the right way round', () => {
+  const s = makeSky(39, -98), m = Date.parse('2027-01-10T04:00Z'), rot = A.Rotation_EQJ_HOR(A.MakeTime(new Date(m)), s.obs).rot;
+  for (const [ra, dec] of [[101.29, -16.72], [279.23, 38.78], [37.95, 89.26], [88.79, 7.41]]) { const [x, y, z] = turn(rot, vec(ra, dec)), h = s.fixed(ra, dec, m), w = hor(h.az, h.alt); assert.ok(x * w[0] + y * w[1] + z * w[2] > Math.cos(.7 * Math.PI / 180), `${ra}`); }
+  assert.ok(hor(0, 0)[0] > .99 && hor(90, 0)[1] < -.99);
+});
 console.log(n, 'passed');

@@ -8,6 +8,8 @@ A static site with no build step.
 |---|---|
 | `site/events.js` | Works out every event for a latitude and longitude. No network, no page code |
 | `site/app.js` | The page: location, list, night chart, calendar files, clouds, aurora |
+| `site/look.js`, `site/sky.js` | The full-screen sky ("Look up"). Loaded with the stars on the first tap, never with the page: the main page stays light |
+| `site/data/stars.json` | Stars to magnitude 6 and constellation lines, made by `tools/build-stars.mjs` from d3-celestial (BSD-3-Clause, `site/data/stars-LICENSE.txt`) |
 | `site/worker.js` | Runs `events.js` off the main thread |
 | `site/vendor/astronomy.js` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), minified |
 | `site/data/us-zip.txt` | ZIP code to latitude and longitude (GeoNames, CC BY 4.0) |

@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark;
-  --night: #0f1828; --panel: #17233a; --raise: #21304b; --line: #2b3b58; --text: #eef1f7; --muted: #a9b4c9;
+  --ink: #0f1828; --panel: #17233a; --raise: #21304b; --line: #2b3b58; --text: #eef1f7; --muted: #a9b4c9;
   --moon: #f3d88f; --go: #8adcae; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--night); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; background: var(--ink); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .wrap { width: 100%; max-width: 860px; margin: 0 auto; padding: 0 18px; }
 a { color: var(--moon); }
 button, input { font: inherit; color: inherit; }
@@ -25,7 +25,7 @@ header { border-bottom: 1px solid var(--line); }
 #placeBtn svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--moon); stroke-width: 2; }
 #placeName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-#hero { background: linear-gradient(#1a2745, #26345a 62%, #54486d); border-radius: 14px; padding: 24px; min-height: 330px; }
+#hero { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 60' preserveAspectRatio='none'%3E%3Cpath fill='%23090f1b' d='M0 60V44L4 37L9 44L17 25L24 45L29 37L33 46L40 29L46 46L52 32L57 47L63 31L69 48L76 27L82 48L88 36L93 49L99 26L106 49L112 30L118 49L126 19L134 49L139 37L144 49L151 24L159 48L166 22L174 48L179 36L185 47L191 32L197 46L204 26L212 46L218 34L224 45L230 32L237 44L242 36L248 43L255 33L262 42L268 32L275 41L281 29L288 40L295 27L301 40L309 21L316 39L323 22L329 39L336 23L342 39L350 13L357 39L365 15L372 39L379 19L385 40L393 11L401 40L408 17L415 41L420 27L426 42L431 26L437 43L442 31L447 44L454 25L460 45L468 20L476 45L483 24L491 46L497 33L504 47L509 39L514 48L520 38L526 48L530 43L535 49L541 40L547 49L555 40L562 49L567 42L573 49L580 36L587 49L593 39L598 48L604 35L610 48V60z'/%3E%3C/svg%3E") bottom/100% 60px no-repeat, linear-gradient(#141f3b, #26345a 62%, #6a5276); border-radius: 14px; padding: 24px 24px 76px; min-height: 330px; }
 #hero .lead { color: var(--moon); }
 #hero h2 { font-size: clamp(28px, 6vw, 42px); margin: 4px 0 6px; }
 #hero .when { font-size: 19px; margin-bottom: 14px; }
@@ -62,6 +62,22 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 
 dialog { width: min(420px, calc(100vw - 32px)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 22px; } dialog::backdrop { background: rgba(5, 9, 18, .72); }
 dialog label { display: block; margin: 14px 0 4px; } dialog button { background: var(--raise); }
-.row { display: flex; gap: 8px; } #zip { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid #7484a3; background: var(--night); }
-.main { background: var(--moon) !important; color: #241d08; border-color: var(--moon); font-weight: 600; } #geo { width: 100%; margin-top: 10px; } #dlgMsg { min-height: 24px; margin: 8px 0; color: #ffc9a3; }
-@media (max-width: 560px) { #hero { padding: 18px; } .body { padding-left: 6px; } summary { grid-template-columns: 48px 1fr; } summary .pill { grid-column: 2; justify-self: start; } .day { grid-row: span 3; } summary .sub { grid-column: 2; } }
+.row { display: flex; gap: 8px; } #zip { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid #7484a3; background: var(--ink); }
+.main, dialog .main { background: var(--moon); color: #241d08; border-color: var(--moon); font-weight: 600; } #geo { width: 100%; margin-top: 10px; } #dlgMsg { min-height: 24px; margin: 8px 0; color: #ffc9a3; }
+@media (max-width: 560px) { #hero { padding: 18px 18px 72px; } .top { align-items: flex-start; } .body { padding-left: 6px; } summary { grid-template-columns: 48px 1fr; } summary .pill { grid-column: 2; justify-self: start; } .day { grid-row: span 3; } summary .sub { grid-column: 2; } }
+.main:hover { background: #ffe9ae; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 26px 0 18px; } .top h1 { margin: 0; } #lookUp { flex: none; min-height: 46px; padding: 0 22px; font-size: 17px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* the full-screen sky (look.js) */
+.skyopen { overflow: hidden; }
+#sky { position: fixed; inset: 0; z-index: 20; background: #0b1224; }
+#sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } #sky canvas:active { cursor: grabbing; } #sky canvas:focus-visible { outline-offset: -3px; }
+#sky button { background: rgba(18, 28, 48, .84); } #sky button:hover { background: var(--raise); }
+.skytop { position: absolute; inset: 0 0 auto; display: flex; gap: 12px; align-items: flex-start; padding: 12px; padding-top: max(12px, env(safe-area-inset-top)); pointer-events: none; } .skytop button { pointer-events: auto; }
+.skysay { flex: 1; min-width: 0; text-align: center; text-shadow: 0 1px 6px #050914, 0 0 2px #050914; } .skysay b { display: block; font: 600 20px/1.25 var(--serif); } .skysay span { color: #dfe5f1; }
+.skyzoom { display: grid; gap: 6px; } .skyzoom button { width: 44px; height: 44px; padding: 0; font-size: 21px; }
+.skybar { position: absolute; inset: auto 0 0; max-width: 760px; margin: 0 auto; padding: 0 14px max(14px, env(safe-area-inset-bottom)); }
+.skyrow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px; } .skyrow b { min-width: 178px; text-align: center; font-variant-numeric: tabular-nums; }
+#sky input { display: block; width: 100%; height: 30px; margin: 0; appearance: none; background: var(--night) center/100% 14px no-repeat; border-radius: 7px; cursor: pointer; }
+#sky input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; border-radius: 50%; background: var(--moon); border: 3px solid #0f1828; } #sky input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--moon); border: 3px solid #0f1828; }

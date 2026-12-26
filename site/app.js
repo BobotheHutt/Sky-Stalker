@@ -43,7 +43,7 @@ ${e.alt > 0 ? `<path d="M${x} 8V${G}" stroke="#fff" opacity=".55"/><circle cx="$
 }
 
 const facts = (e, v) => `<dl class="facts">${e.verdict === 'no' ? '' : `<div><dt>Best time</dt><dd>${clock(e.time)}</dd></div><div><dt>Where to look</dt><dd>${cap(e.dir)}, ${height(e.alt)}</dd></div>`}<div><dt>What you need</dt><dd>${e.gear}</dd></div>${v.c === null || e.verdict === 'no' ? '' : `<div><dt>Cloud forecast</dt><dd>${cloudText(v.c)}</dd></div>`}</dl>`;
-const extra = e => `${e.warn ? `<p class="warn">${e.warn}</p>` : ''}${e.verdict === 'no' ? '' : strip(e)}${e.verdict === 'no' ? '' : `<button data-cal="${e.id}">Add to calendar</button>`}`;
+const extra = e => `${e.warn ? `<p class="warn">${e.warn}</p>` : ''}${e.verdict === 'no' ? '' : strip(e)}<div class="acts">${e.verdict === 'no' ? '' : `<button class="main" data-look="${e.id}">See it in the sky</button> <button data-cal="${e.id}">Add to calendar</button>`}</div>`;
 
 function hero() {
   const soon = events.filter(e => e.time > Date.now() && ['go'].includes(verdict(e).k)), e = soon[0] ?? events.find(e => e.time > Date.now() && verdict(e).k === 'maybe');
@@ -117,7 +117,11 @@ $('zipForm').onsubmit = async ev => {
 $('geo').onclick = () => { $('dlgMsg').textContent = 'Finding you\u2026'; navigator.geolocation.getCurrentPosition(p => setPlace({ lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), name: 'Your location' }), () => { $('dlgMsg').textContent = 'Your location is not available. Use a ZIP code instead.'; }, { timeout: 15000 }); };
 for (const b of document.querySelectorAll('[data-type]')) b.onclick = () => { type = b.dataset.type; for (const x of document.querySelectorAll('[data-type]')) x.setAttribute('aria-pressed', x === b); list(); };
 $('good').onchange = list; $('more').onclick = () => { years = 2; load(); };
+// the sky view, its code and the stars are fetched on the first tap, never with the page
+async function look(b, e) { const was = b.innerHTML; b.disabled = true; b.textContent = 'Opening\u2026'; try { const m = await import('./look.js'); b.disabled = false; b.innerHTML = was; b.focus(); await m.open({ sky, fmt, clock }, e); } catch { b.disabled = false; b.textContent = 'Could not open. Try again'; } }
+$('lookUp').onclick = () => look($('lookUp'));
 document.addEventListener('click', ev => {
+  const go = ev.target.closest?.('[data-look]'); if (go) return look(go, events.find(e => e.id === go.dataset.look));
   const id = ev.target.closest?.('[data-cal]')?.dataset.cal; if (!id) return; const e = events.find(e => e.id === id), z = m => new Date(m).toISOString().replace(/[-:]|\.\d+/g, ''), t = s => s.replace(/[,;\\]/g, '\\$&');
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.time + 36e5)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why} Look ${e.dir}, ${height(e.alt)}. ${e.warn ?? ''}`)}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `${e.id}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
