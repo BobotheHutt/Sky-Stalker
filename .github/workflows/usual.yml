@@ -1,0 +1,42 @@
+name: Usual odds
+
+# How often clouds let a thing be seen, by place, month and time of day (pipeline/usual.py), into the R2 bucket. It is made again only when that
+# file changes. The index is replaced last. pipeline/clouds.py reads it too, so after a change run Clouds once more.
+on:
+  push:
+    branches: [main]
+    paths: ['pipeline/usual.py', '.github/workflows/usual.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: usual
+  cancel-in-progress: false
+
+jobs:
+  usual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: pip install -q -r pipeline/requirements.txt
+      - run: python3 pipeline/usual.py out
+      - run: npm ci
+        working-directory: worker
+      - name: Publish
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          for f in $(cd ../out && ls *.bin *.npz); do npx wrangler r2 object put "skystalker-data/live/usual/$f" --remote -y --file "../out/$f" --content-type application/octet-stream --cache-control 'public, max-age=31536000, immutable'; done
+          npx wrangler r2 object put skystalker-data/live/usual.json --remote -y --file ../out/usual.json --content-type application/json --cache-control 'public, max-age=3600'

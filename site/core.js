@@ -2,7 +2,7 @@
 // aurora, and the parts of the page around the view. app.js picks the view.
 import { KINDS, plain, bare } from './names.js';
 import * as rules from './rank.js';
-import { Clouds, load as loadClouds, sayClouds, percent, through } from './clouds.js';
+import { Clouds, load as loadClouds, loadUsual, sayClouds, percent, through } from './clouds.js';
 
 // FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
 
@@ -16,7 +16,7 @@ export function change(o) { Object.assign(settings, o); store(); view?.draw(); }
 export const follows = id => settings.follow.includes(id);
 const TRAVEL = { home: 'Stay near home', near: 'A few hours\u2019 drive', country: 'Across the country', world: 'Anywhere in the world' };
 
-export let place = null, night = null, clouds = null, storm = null; let view = null, run = 0;
+export let place = null, night = null, clouds = null, storm = null; let usual = null, view = null, run = 0;
 
 /* ---- words for times, in the place's own time zone and the visitor's own 12 or 24 hour clock ---- */
 const h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
@@ -29,8 +29,10 @@ export const country = c => { try { return new Intl.DisplayNames('en', { type: '
 export const when = (e, long) => `${date(e.time, long)}, ${clock(e.time)}`;
 export const cloudAt = m => clouds?.at?.(m) ?? null, cloudText = sayClouds;      // clouds: null while loading, false when there are none
 // the chance of seeing an event through the clouds at its best time, and the words for it, or for why there is none yet
-export const chanceOf = (e, m = e.time) => clouds?.chance?.(m, through(e)) ?? null;
-export const chanceText = e => { const p = chanceOf(e); return p === null ? '' : `${percent(p)} chance of seeing it through the clouds`; };
+// from the forecast while it reaches that far, and from then on what is usual here in that month
+export const usualOf = (e, m = e.time) => m < Date.now() - HOUR ? null : usual?.chance(m, through(e)) ?? null;
+export const chanceOf = (e, m = e.time) => clouds?.chance?.(m, through(e)) ?? usualOf(e, m);
+export const chanceText = e => { const p = chanceOf(e); return p === null ? '' : cloudAt(e.time) ? `${percent(p)} chance of seeing it through the clouds` : `Usual chance through the clouds in ${fmt(e.time, { month: 'long' })}: ${percent(p)}`; };
 export const noClouds = m => clouds === null ? 'Loading' : clouds && m > clouds.hours.at(-1) ? 'The forecast reaches 7 days ahead' : 'The forecast could not be loaded';
 export const years = e => { if (!(e.gap >= 1.5) || e.wow < .1) return ''; const n = Math.round(e.gap); return e.more ? `Nothing as good of this kind comes here for at least ${n} years.` : `The next one as good from here is in ${n} years.`; };
 const region = e => e.near ? `near ${esc(e.near[0])}, ${country(e.near[1])}` : 'far from any large city';
@@ -73,7 +75,7 @@ function begin() {
 export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const id = ++calls; waiting.set(id, { done, fail, q, args }); worker.postMessage({ id, ask: q, args }); }) : here(q, args);
 
 async function load() {
-  const me = ++run; night = clouds = storm = null; $('tonight').innerHTML = ''; view.wait(); around();
+  const me = ++run; night = clouds = usual = storm = null; $('tonight').innerHTML = ''; view.wait(); around();
   try {
     begin();
     const [t] = await Promise.all([ask('tonight', Date.now()), view.load(() => me === run)]); if (me !== run) return; night = t; view.draw(); drawTonight(); weather(me); aurora(me);
@@ -86,6 +88,7 @@ function around() {
 
 /* ---- clouds: our own file, from NOAA; in the United States the National Weather Service when that fails ---- */
 async function weather(me) {
+  loadUsual(place, DATA, load1).then(u => { if (me === run) { usual = u; view.draw(); } }).catch(() => {});      // the page works without them
   let got = false; try { got = await loadClouds(place, DATA, load1); } catch { if (place.country === 'US') got = await fromNWS().catch(() => false); }
   if (me !== run) return; clouds = got; view.draw(); drawTonight();
 }

@@ -1,5 +1,5 @@
 // The front page: what matters most from the visitor's place, in the order rank.js gives.
-import { $, DAY, HOUR, settings, change, follows, storm, ask, fmt, date, when, inDays, lower, chanceOf, chanceText, years, trip, far, link, row, openSettings } from './core.js';
+import { $, DAY, HOUR, settings, change, follows, storm, ask, fmt, date, when, inDays, lower, chanceOf, usualOf, chanceText, years, trip, far, link, row, openSettings } from './core.js';
 import { order } from './rank.js';
 import { art, caption } from './art.js';
 import { KINDS } from './names.js';
@@ -13,7 +13,7 @@ const kicker = ({ e, away }) => `<p class="kick">${away ? `${far(e.there.km)} aw
 const line = ({ e, away }) => away ? `${date(e.time)}` : when(e);
 export function draw() {
   if (!events.length) return;
-  const list = order([...events, ...(storm?.news ? [storm.event] : [])].filter(e => e.time > Date.now() - 2 * HOUR), Date.now(), { off: new Set(settings.off), chanceOf, reach: settings.reach }), shown = list.filter(x => !x.off), [lead, ...rest] = shown, side = rest.slice(0, 3), used = new Set([lead, ...side]), now = Date.now(), byDate = (a, b) => a.e.time - b.e.time;
+  const list = order([...events, ...(storm?.news ? [storm.event] : [])].filter(e => e.time > Date.now() - 2 * HOUR), Date.now(), { off: new Set(settings.off), chanceOf, usualOf, reach: settings.reach }), shown = list.filter(x => !x.off), [lead, ...rest] = shown, side = rest.slice(0, 3), used = new Set([lead, ...side]), now = Date.now(), byDate = (a, b) => a.e.time - b.e.time;
   const mine = settings.follow.map(id => list.find(x => x.e.id === id) ?? (e => e && { e, away: !e.here })(followed.find(e => e.id === id && e.time > now - DAY))).filter(x => x && !used.has(x)).sort(byDate), left = shown.filter(x => !used.has(x) && !follows(x.e.id)), soon = left.filter(x => !x.away && x.e.here !== false && x.e.time < now + 35 * DAY).sort(byDate), later = left.filter((x, i) => !x.away && x.e.here && x.e.time >= now + 35 * DAY && left.findIndex(y => y.e.title === x.e.title && y.e.time >= now + 35 * DAY) === i).slice(0, 10).sort(byDate), trips = left.filter(x => x.away).sort(byDate);
   const missed = list.find(x => x.off && lead && x.score > lead.score);
   const story = (x, big) => `<article class="${big ? 'lead' : 'side'}"><a class="pic" href="/event/${x.e.id}" tabindex="-1" aria-hidden="true">${big ? art(x.e, 1200, 560, x.away) : art(x.e, 480, 270, x.away)}</a>${big ? `<p class="cap">${caption(x.e, x.away)}</p>` : ''}<div class="say">${kicker(x)}<h2>${link(x.e)}</h2><p class="when">${line(x)}</p><p>${big ? `${x.e.what} ${x.e.why}${x.e.there ? ` ${trip(x.e)}` : ''}` : x.away ? trip(x.e) : x.e.why}</p>${big && !x.away && years(x.e) ? `<p>${years(x.e)}</p>` : ''}${!x.away && chanceText(x.e) ? `<p class="meta">${chanceText(x.e)}</p>` : ''}</div></article>`;

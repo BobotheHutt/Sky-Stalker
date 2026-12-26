@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeSky, faintest, localEvent, localizer, tonight, nightNow, ceiling } from '../site/events.js';
 import { record } from '../site/record.js';
 import { idOf, yearOf, bare } from '../site/names.js';
-import { Clouds, find, read } from '../site/clouds.js';
+import { Clouds, Usual, find, low, read } from '../site/clouds.js';
 import { viewOf, span } from '../site/world.js';
 import { rank, order, auroraKp, auroraView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, e)).filter(e => re.test(e.title)); };
@@ -75,7 +75,12 @@ test('Clouds: a place finds its square, blends its four points, and thin cloud h
   assert.equal(find({ ...g, north: 53, west: -130, step: .1, side: 10, across: 70, down: 31 }, 60, -100), null); assert.equal(find({ ...g, north: 53, west: -130, step: .1, side: 10, across: 70, down: 31 }, 40, 10), null);
   const value = (q, t, y, x) => q ? 10 * (t + 1) + x : 20 * t + 4 * y, b = new Uint8Array(2 * 3 * 36); for (let q = 0; q < 2; q++) for (let t = 0; t < 3; t++) for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) b[((q * 3 + t) * 6 + y) * 6 + x] = value(q, t, y, x) - (t ? value(q, t - 1, y, x) : 0);
   const [c, k] = read(g, { y: 1.8, x: .8 }, b.buffer); assert.ok(Math.abs(c[2] - 47.2) < 1e-4 && Math.abs(k[1] - 2.08) < 1e-4); b[0] = 255; assert.equal(read(g, { y: .5, x: .5 }, b.buffer), null);
-  const s = new Clouds([0, 36e5], [40, 80], [1.8, 1.8]); assert.equal(s.at(18e5).cover, 60); assert.equal(s.at(-72e5), null); assert.ok(s.chance(36e5, 8) > .95 && s.chance(36e5, 1.5) < .55); assert.ok(new Clouds([0, 36e5], [80, 80], [10, 10]).chance(0, 6.5) < .25);
+  const s = new Clouds([0, 36e5], [40, 80], [1.8, 1.8]); assert.equal(s.at(18e5).cover, 60); assert.equal(s.at(-72e5), null); assert.ok(Math.abs(s.chance(36e5, 0) - .2) < 1e-9 && s.chance(36e5, 1) > .45); assert.ok(new Clouds([0, 36e5], [80, 80], [12, 12]).chance(0, 1) < .3); assert.ok(low(0) === .36 && low(20) === .9 && Math.abs(low(3.5) - .655) < 1e-9);
+});
+test('The usual odds: a value between months, times of day, depths and points', () => {
+  const g = { side: 5 }, b = new Uint8Array(2 * 48 * 36); for (let k = 0; k < 2; k++) for (let m = 0; m < 12; m++) for (let t = 0; t < 4; t++) for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) b[(((k * 12 + m) * 4 + t) * 6 + y) * 6 + x] = 10 * k + 2 * (m % 11) + 4 * (t % 3) + y + 2 * x;
+  const u = new Usual(g, { y: 1.5, x: 2 }, b.buffer), near = (d, h, z, v) => { const a = u.chance(Date.UTC(2027, 6, d, h), z) * 100; assert.ok(Math.abs(a - v) < 1e-9, `${a} for ${v}`); }; near(15, 0, 0, 17.5); near(15, 3, 0, 19.5); near(30, 0, 0, 18.5); near(15, 0, .5, 22.5); near(15, 0, 1, 27.5); near(15, 21, 0, 17.5);
+  const far = { time: 1e12 + 200 * 864e5, wow: .5, there: { wow: .5, km: 1 } }; assert.ok(rank(far, 1e12, { seen: .3, usual: .3 }).score < rank(far, 1e12, {}).score);
 });
 test('Places are found as typed on a plain keyboard', () => { for (const [a, b] of [['Troms\u00f8', 'tromso'], ['\u0141\u00f3d\u017a', 'lodz'], ['S\u00e3o Paulo', 'sao paulo'], ['Gie\u00dfen', 'giessen'], ['\u0130zmir', 'izmir'], ['St. Louis', 'st louis']]) assert.equal(bare(a), bare(b)); });
 test('Earth view: the shading and the path agree with the exact calculation', () => {

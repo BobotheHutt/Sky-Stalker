@@ -15,22 +15,22 @@ export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x, a, b) 
      travel    how much of that is left after the trip there: the farther, the less, by how far the visitor is willing to go
      time      how much it matters today. A great, rare or distant event is news long before it happens; a small one only that week
      rarity    the wait until one as good returns to this place
-     clouds    the chance of seeing it through them, once there is a forecast
+     clouds    the chance of seeing it through them, from the forecast or what is usual here in that month (there: the usual of here)
    score = view x travel x time x rarity x clouds. Staying home and going there are scored apart, and the better one counts.
    What the visitor switched off scores nothing. Of several alike, the later ones count for less, so one kind cannot fill the page. */
 export const REACH = { home: 60, near: 300, country: 1500, world: 8000 };                               // km at which about half the interest is left
-export function rank(e, now, { seen = null, reach = 'country' } = {}) {
+export function rank(e, now, { seen = null, usual = null, reach = 'country' } = {}) {
   const days = Math.max(0, e.time - now) / DAY, gap = e.gap ?? (e.there ? 5 : 0);
   const part = (view, km, clouds) => {
     const travel = km ? .06 + .94 / (1 + (km / REACH[reach]) ** 2) : 1, lead = 5 + 55 * view ** 1.5 * Math.sqrt(1 + gap) + (km ? 60 * km / (km + 2000) : 0);
     const f = { view, travel, time: lead / (lead + days), rarity: 1 + .2 * Math.log2(1 + gap), clouds }; return { score: f.view * f.travel * f.time * f.rarity * f.clouds, f };
   };
-  const home = part(e.wow, 0, seen === null ? 1 : .2 + .8 * seen), there = e.there ? part(e.there.wow, e.there.km, 1) : { score: 0 }, away = there.score > home.score;
+  const sky = p => p === null ? 1 : .2 + .8 * p, home = part(e.wow, 0, sky(seen)), there = e.there ? part(e.there.wow, e.there.km, sky(usual)) : { score: 0 }, away = there.score > home.score;
   return { ...(away ? there : home), away };
 }
-export function order(events, now, { off = new Set(), chanceOf = () => null, reach } = {}) {
+export function order(events, now, { off = new Set(), chanceOf = () => null, usualOf = () => null, reach } = {}) {
   const seen = {}, like = e => e.type === 'pair' && e.x === 'Moon' ? 'moonpair' : e.type;
-  return events.map(e => ({ e, ...rank(e, now, { seen: chanceOf(e), reach }), off: off.has(e.type) })).sort((a, b) => b.score - a.score)
+  return events.map(e => ({ e, ...rank(e, now, { seen: chanceOf(e), usual: usualOf(e), reach }), off: off.has(e.type) })).sort((a, b) => b.score - a.score)
     .map(x => { if (x.off) return x; const k = like(x.e), n = seen[k] = (seen[k] ?? 0) + 1; return { ...x, score: x.score / (1 + .35 * (n - 1)) }; }).sort((a, b) => b.score - a.score);
 }
 

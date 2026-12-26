@@ -3,9 +3,10 @@
 
 Two numbers for each place and hour: how much of the sky is covered, and how thick the cloud is (how many magnitudes it dims a star).
     world   the global model (GFS), hourly to day 5, then every 3 hours to day 7, every half degree. The amount is the mean over about 110 km,
-            then corrected with what weather stations saw at night (AMOUNT): by itself GFS is far too sure outside the United States
+            then corrected with what weather stations saw at night (AMOUNT), leaning toward what is usual for the place and month
+            (usual.py) the further ahead it is
     us      the National Blend of Models over the contiguous United States and its borders, every tenth of a degree, the mean over about 12 km,
-            as it is: it proved honest. The thickness there is the world's, which the blend does not have
+            with a small correction of its own (AMOUNT_US). The thickness there is the world's, which the blend does not have
 The tests are in docs/BRAINSTORM.md. The thickness follows from the water in the cloud and its low, middle and high parts (THICK), fitted to the
 sunlight that the same model lets through where it is overcast; it was never held against a real sky.
 
@@ -18,8 +19,11 @@ import concurrent.futures as cf, datetime as dt, gzip, hashlib, json, os, sys, t
 import numpy as np, pygrib
 
 GFS, NBM = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com', 'https://noaa-nbm-grib2-pds.s3.amazonaws.com'
-# share of the sky covered as seen by stations, from the forecast share x and the days ahead (in weeks, d): 1, x, d, xd, x2, x2d
-AMOUNT = (.128, .392, .191, -.187, .220, -.197)
+# share of the sky covered as seen by stations, from the forecast share x and the days ahead (in weeks, d): 1, x, d, xd, x2, x2d, and for the world
+# the usual share u and ud. Fitted only on airports whose reports mention high cloud; most of the world's do not
+AMOUNT = (.092, .497, .010, -.312, .146, -.096, .116, .384)
+AMOUNT_US = (.047, 1.115, .067, -.263, -.147, .186)
+DATA = 'https://data.skystalker.net/live'
 # ln(1 + optical depth): 1, low, middle, high cloud in percent, ln of the water (kg/m2) in the cloudy part, its square
 THICK = (4.0348, .0063, -.0006, -.0004, 1.0517, .0754)
 NAMES = {'t': ':TCDC:entire atmosphere:', 'l': ':LCDC:low cloud layer:', 'm': ':MCDC:middle cloud layer:', 'h': ':HCDC:high cloud layer:', 'w': ':CWAT:entire atmosphere'}
@@ -61,8 +65,16 @@ def wide(a, n=5):
     h = n // 2; p = np.concatenate([a[:, -h:], a, a[:, :h]], 1); p = np.pad(p, ((h, h), (0, 0)), mode='edge'); c = np.pad(p, ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); return ((c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]) / (n * n)).astype(np.float32)
 
 
-def amount(t, days):
-    x, d = t / 100, days / 7; a, b, c, e, f, g = AMOUNT; return np.clip(100 * (a + b * x + c * d + e * x * d + f * x * x + g * x * x * d), 0, 100)
+def amount(t, days, k, usual=None):
+    x, d = t / 100, days / 7; y = k[0] + k[1] * x + k[2] * d + k[3] * x * d + k[4] * x * x + k[5] * x * x * d; return np.clip(100 * (y if usual is None else y + k[6] * usual + k[7] * usual * d), 0, 100)
+
+
+def usual():
+    """the usual amount for a time, every half degree: between the months' middles, and between the four times of the day"""
+    import io; U = np.load(io.BytesIO(get(f"{DATA}/usual/{json.loads(get(f'{DATA}/usual.json'))['name']}.npz")))['amount'].astype(np.float32) / 200
+
+    def at(t): m, h = t.month - 1 + (t.day - 15) / 30, t.hour / 6; i, j = int(np.floor(m)), int(h); a, b = m - i, h - j; return sum(U[(i + p) % 12, (j + q) % 4] * w for p, q, w in ((0, 0, (1 - a) * (1 - b)), (1, 0, a * (1 - b)), (0, 1, (1 - a) * b), (1, 1, a * b)))
+    return at
 
 
 def thickness(f):
@@ -72,12 +84,12 @@ def thickness(f):
 
 
 def world(now):
-    url = lambda r, h: f'{GFS}/gfs.{r:%Y%m%d}/{r:%H}/atmos/gfs.t{r:%H}z.pgrb2.0p25.f{h:03d}'; leads = [*range(0, 121), *range(123, 169, 3)]; run = newest(url, leads, now)
+    url = lambda r, h: f'{GFS}/gfs.{r:%Y%m%d}/{r:%H}/atmos/gfs.t{r:%H}z.pgrb2.0p25.f{h:03d}'; leads = [*range(0, 121), *range(123, 169, 3)]; run = newest(url, leads, now); u = usual()
     with cf.ThreadPoolExecutor(16) as ex: raw = list(ex.map(lambda h: fields(url(run, h), NAMES), leads))
     A, T = [], []
     for h, r in zip(leads, raw):
         f = {k: np.ma.filled(pygrib.fromstring(b).values, 0).astype(np.float32) for k, b in r.items()}; assert all(v.shape == (721, 1440) for v in f.values()) and 20 < f['t'].mean() < 95, f't at {h} h: {f["t"].mean()}'
-        A.append(amount(wide(f['t']), h / 24)[::2, ::2]); T.append(wide(np.clip(thickness(f), 0, 12))[::2, ::2])
+        A.append(amount(wide(f['t'])[::2, ::2], h / 24, AMOUNT, u(run + dt.timedelta(hours=h)))); T.append(wide(np.clip(thickness(f), 0, 12))[::2, ::2])
     return run, leads, np.stack(A), np.stack(T)
 
 
@@ -90,7 +102,7 @@ def us(now):
         if at is None:
             import pyproj; la, lo = m.latlons(); p = pyproj.Proj(m.projparams); x0, y0 = p(lo[0, 0], la[0, 0]); dx, dy = p(lo[0, 1], la[0, 1])[0] - x0, p(lo[1, 0], la[1, 0])[1] - y0; X, Y = p(*np.meshgrid(lons, lats)); at = np.rint((Y - y0) / dy).astype(int), np.rint((X - x0) / dx).astype(int); ok = (at[0] >= 2) & (at[0] < v.shape[0] - 2) & (at[1] >= 2) & (at[1] < v.shape[1] - 2)
         c = np.pad(np.nan_to_num(v, nan=0), ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); n = np.pad(np.isfinite(v).astype(np.float32), ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); y, x = at[0][ok], at[1][ok]; box = lambda q: q[y + 3, x + 3] - q[y - 2, x + 3] - q[y + 3, x - 2] + q[y - 2, x - 2]; s, k = box(c), box(n); out[i][ok] = np.where(k > 12, s / np.maximum(k, 1), np.nan)
-    out[:, ~np.isfinite(out).all(0)] = np.nan; mean = np.nanmean(out); assert 15 < mean < 95, mean; return run, leads, lats, lons, out
+    out[:, ~np.isfinite(out).all(0)] = np.nan; out = amount(out, np.array(leads)[:, None, None] / 24, AMOUNT_US); mean = np.nanmean(out); assert 15 < mean < 95, mean; return run, leads, lats, lons, out
 
 
 def slots(A, T, side, wrap):

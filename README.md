@@ -25,6 +25,7 @@ A static site, built by one script (`npm ci && npm run build`) into `_site/`.
 | `site/vendor/` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), Bricolage Grotesque (OFL), [MapLibre GL](https://maplibre.org/) 6.23.1 (BSD-3-Clause), loaded by Earth view only. Towns, roads and borders come from [OpenFreeMap](https://openfreemap.org/), place names from OpenStreetMap |
 | `site/clouds.js` | Reads a place's slice of the cloud forecast; the chance of seeing a thing through the clouds, and the words for it |
 | `pipeline/clouds.py` | Makes the cloud forecast for every place from NOAA's files, four times a day (`.github/workflows/clouds.yml`), into R2 |
+| `pipeline/usual.py` | The usual odds for every place, month and time of day, from NOAA's archive, made once (`.github/workflows/usual.yml`), into R2 |
 | `worker/` | The Cloudflare Worker (api.skystalker.net): the aurora forecast into R2 on a schedule, and names of places. `cd worker && npm ci && npm test`; published by `.github/workflows/worker.yml` |
 | `tools/test-events.mjs` | Checks: `node tools/test-events.mjs` |
 | `tools/dump.mjs` | Prints the front page's order for a place: `node tools/dump.mjs 39 -98` |

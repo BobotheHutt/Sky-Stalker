@@ -15,7 +15,7 @@ export function draw() {
   if (!got) { if (night) $('view').innerHTML = '<p class="empty">This event is not in the record.</p>'; return; }
   const { e, stages, next } = got, c = cloudAt(e.time), out = !e.here && !!e.there, name = esc(place.name), facts = [];
   if (e.here) facts.push(['Best time', when(e, true)], ['Where to look', `${cap(e.dir)}, ${height(e.alt)}`]); else facts.push(['Greatest moment', `${when(e, true)}, in ${name} time`]);
-  facts.push(['What you need', e.gear]); if (e.here && e.time > Date.now() - HOUR) { facts.push(['Clouds', c === null ? noClouds(e.time) : cloudText(c)]); if (c) facts.push(['Chance of seeing it', percent(chanceOf(e))]); }
+  facts.push(['What you need', e.gear]); if (e.here && e.time > Date.now() - HOUR) { facts.push(['Clouds', c === null ? noClouds(e.time) : cloudText(c)]); const p = chanceOf(e); if (p !== null) facts.push([c ? 'Chance of seeing it' : `Usual chance in ${fmt(e.time, { month: 'long' })}`, percent(p)]); }
   const share = e.type === 'solar' && e.here ? `${Math.max(1, Math.round(e.cover * 100))}% of the Sun covered` : '';
   // home beside the best place within reach: the picture says more than the number
   // home beside the best place within reach: the picture says more than the number
