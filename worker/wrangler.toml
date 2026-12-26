@@ -1,0 +1,33 @@
+name = "skystalker-api"
+main = "index.js"
+compatibility_date = "2026-11-01"
+routes = [{ pattern = "api.skystalker.net", custom_domain = true }]
+workers_dev = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true
+
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "skystalker-data"
+
+[[durable_objects.bindings]]
+name = "NAMER"
+class_name = "Namer"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Namer"]
+
+# new names one address may ask for in a minute
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "7301"
+simple = { limit = 30, period = 60 }
+
+[vars]
+AGENT = "SkyStalker (https://skystalker.net)"
+NAMES_A_DAY = "5000"
+LINE = "8"

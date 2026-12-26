@@ -1,0 +1,37 @@
+name: Deploy Worker
+
+# Tests worker/ in Cloudflare's own runtime, then publishes it (api.skystalker.net) with Wrangler. Needs the secret CLOUDFLARE_API_TOKEN,
+# made from Cloudflare's "Edit Cloudflare Workers" template; without it the tests still run and nothing is published.
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/worker.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN is not set, so the Worker was tested but not published"; exit 0; fi
+          npx wrangler deploy

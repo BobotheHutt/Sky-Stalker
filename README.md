@@ -23,6 +23,7 @@ A static site, built by one script (`npm ci && npm run build`) into `_site/`.
 | `site/data/us-zip.txt` | US ZIP codes (GeoNames, CC BY 4.0) |
 | `site/data/stars.json` | Stars and constellation lines, made by `tools/build-stars.mjs` from d3-celestial (BSD-3-Clause) |
 | `site/vendor/` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), Bricolage Grotesque (OFL), [MapLibre GL](https://maplibre.org/) 6.23.1 (BSD-3-Clause), loaded by Earth view only. Towns, roads and borders come from [OpenFreeMap](https://openfreemap.org/), place names from OpenStreetMap |
+| `worker/` | The Cloudflare Worker (api.skystalker.net): the aurora forecast into R2 on a schedule, and names of places. `cd worker && npm ci && npm test`; published by `.github/workflows/worker.yml` |
 | `tools/test-events.mjs` | Checks: `node tools/test-events.mjs` |
 | `tools/dump.mjs` | Prints the front page's order for a place: `node tools/dump.mjs 39 -98` |
 

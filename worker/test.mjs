@@ -1,0 +1,33 @@
+// Runs the Worker in Cloudflare's own runtime on this machine (Miniflare), with stand-ins for NOAA and OpenStreetMap: npm test
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
+const H = 36e5, forecast = (kp = 3) => Array.from({ length: 40 }, (_, i) => ({ time_tag: new Date(Math.floor(Date.now() / (3 * H)) * 3 * H + (i - 20) * 3 * H).toISOString().slice(0, 19), kp: i === 25 ? kp : 2.33, observed: i > 20 ? 'predicted' : 'observed', noaa_scale: null }));
+let noaa = () => Response.json(forecast()), osm = () => Response.json({ address: { city: 'Luxor', state: 'Luxor Governorate', country: 'Egypt', country_code: 'eg' } }), asked = [], agent;
+const start = (vars = {}) => new Miniflare(convertV4MiniflareOptions({ modules: true, script: readFileSync(new URL('index.js', import.meta.url), 'utf8'), compatibilityDate: '2026-11-01', r2Buckets: ['DATA'], durableObjects: { NAMER: { className: 'Namer', useSQLite: true } }, ratelimits: { LIMIT: { namespace_id: '1', simple: { limit: 6, period: 60 } } }, bindings: { AGENT: 'test', NAMES_A_DAY: '5000', LINE: '8', ...vars },
+  outboundService: r => { if (r.url.includes('swpc.noaa.gov')) return noaa(); asked.push([Date.now(), r.url]); agent = r.headers.get('user-agent'); return osm(); } }));
+let n = 0; const test = async (name, f) => { await f(); n++; console.log('ok', name); };
+let mf = start(), get = (p, ip = '1.1.1.1') => mf.dispatchFetch(`https://api.skystalker.net${p}`, { headers: { 'cf-connecting-ip': ip } }), tick = async () => (await mf.getWorker()).scheduled({ cron: '*/5 * * * *' }), file = async () => { const o = await (await mf.getR2Bucket('DATA')).get('live/aurora.json'); return o && { ...await o.json(), etag: o.uploaded.getTime(), cache: o.httpMetadata.cacheControl }; };
+
+await test('Before the first run nothing is claimed', async () => { assert.equal((await (await get('/health')).json()).ok, false); });
+await test('The forecast is saved small, and only again when it changes', async () => {
+  await tick(); const a = await file(); assert.equal(a.kp.length, 27); assert.deepEqual(a.kp.map(x => x.length), a.kp.map(() => 3)); assert.ok(a.kp.at(-1)[0] * H > Date.now()); assert.equal(a.cache, 'public, max-age=120'); assert.equal((await (await get('/health')).json()).ok, true);
+  await tick(); assert.equal((await file()).checked, a.checked); noaa = () => Response.json(forecast(7)); await tick(); const b = await file(); assert.notEqual(b.checked, a.checked); assert.ok(b.kp.some(x => x[1] === 7));
+});
+await test('When NOAA fails or sends nonsense, the last good forecast stays', async () => {
+  const a = await file(); for (const bad of [() => new Response('down', { status: 503 }), () => new Response('<html>'), () => Response.json({}), () => Response.json([]), () => Response.json([{ time_tag: 'x', kp: 1 }]), () => Response.json(forecast().map(x => ({ ...x, kp: null }))), () => Response.json(forecast(42)), () => Response.json(forecast().slice(0, 10))]) { noaa = bad; await tick().catch(() => {}); assert.deepEqual(await file(), a); }
+});
+await test('A place is asked for once, and kept for its neighbors', async () => {
+  const r = await get('/place?lat=25.70&lon=32.64'); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { name: 'Luxor', state: 'Luxor Governorate', cc: 'EG' }); assert.equal(r.headers.get('access-control-allow-origin'), 'https://skystalker.net'); assert.match(r.headers.get('cache-control'), /max-age=2592000/);
+  await (await get('/place?lat=25.70&lon=32.64')).json(); await (await get('/place?lat=25.71&lon=32.66')).json(); assert.equal(asked.length, 1); assert.equal(agent, 'test'); assert.ok(await (await mf.getR2Bucket('DATA')).get('names/25.70_32.65.json'));
+});
+await test('Open sea has no name, and that is remembered too', async () => { osm = () => Response.json({ error: 'Unable to geocode' }); asked = []; assert.equal((await (await get('/place?lat=0.02&lon=-30')).json()).name, null); await (await get('/place?lat=-0.01&lon=-30')).json(); assert.equal(asked.length, 1); });
+await test('Many at once are asked no faster than one a second, and the same place only once', async () => {
+  osm = () => Response.json({ address: { town: 'Somewhere', country_code: 'us' } }); asked = []; const r = await Promise.all(['40', '41', '42', '40'].map((l, i) => get(`/place?lat=${l}&lon=-100`, `2.2.2.${i}`))); assert.ok(r.every(x => x.status === 200)); assert.equal(asked.length, 3); for (let i = 1; i < 3; i++) assert.ok(asked[i][0] - asked[i - 1][0] >= 1050, asked[i][0] - asked[i - 1][0]);
+});
+await test('A failure is not remembered', async () => { osm = () => new Response('busy', { status: 429 }); assert.equal((await get('/place?lat=50&lon=10', '3.3.3.3')).status, 503); osm = () => Response.json({ address: { village: 'Back', country_code: 'de' } }); assert.equal((await (await get('/place?lat=50&lon=10', '3.3.3.3')).json()).name, 'Back'); });
+await test('Bad requests are refused', async () => { for (const p of ['/place', '/place?lat=95&lon=0', '/place?lat=a&lon=b']) assert.equal((await get(p)).status, 400); assert.equal((await get('/')).status, 404); assert.equal((await mf.dispatchFetch('https://api.skystalker.net/place', { method: 'POST' })).status, 405); });
+await test('One address cannot ask for new names without end', async () => { osm = () => new Response('busy', { status: 500 }); const s = []; for (let i = 0; i < 8; i++) s.push((await get(`/place?lat=${-10 - i}&lon=20`, '4.4.4.4')).status); assert.deepEqual([...new Set(s)], [503, 429]); });
+await mf.dispose(); mf = start({ NAMES_A_DAY: '1', LINE: '2' }); osm = () => Response.json({ address: { city: 'One', country_code: 'us' } }); asked = [];
+await test('It stops for the day at its limit, and a long line is turned away', async () => { assert.equal((await get('/place?lat=1&lon=1')).status, 200); assert.equal((await get('/place?lat=2&lon=1')).status, 503); assert.equal((await get('/place?lat=1&lon=1')).status, 200); assert.equal(asked.length, 1); });
+await mf.dispose(); console.log(n, 'passed');

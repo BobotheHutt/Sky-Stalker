@@ -37,7 +37,9 @@ Last updated 2026-12-26.
 
 **Cloudflare's proxy is on (2026-12-26, checked on the live site):** encryption mode Full, and one cache rule: addresses that start with `/f/` are kept for a year by Cloudflare and browsers, errors are not kept. Pages keep GitHub's 10 minutes. Nothing without a fingerprint in its name may go in `/f/`, apart from the licenses and the versioned map library. Cloudflare's visitor statistics stay on (owner); the About page must say so when it is written.
 
-**Next steps:** (3) with the owner: R2 and a Worker, first for aurora and place names. (4) measure the size of a worldwide cloud file, then build clouds, then comets.
+**The Worker is written and tested (`worker/`, 2026-12-26), waiting for the owner's part:** the R2 bucket `skystalker-data` with the address data.skystalker.net, and the GitHub secret `CLOUDFLARE_API_TOKEN`. It saves NOAA's Kp forecast as one small file every 5 minutes when it changed, and names places once for everyone. The site does not use it yet: switch it after the Worker is live and checked, keeping the direct sources as the fallback.
+
+**Next steps:** (3) with the owner: the setup above. (4) measure the size of a worldwide cloud file, then build clouds, then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 
