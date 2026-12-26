@@ -4,11 +4,13 @@ import { height } from './rank.js';
 import { percent } from './clouds.js';
 import { art, caption } from './art.js';
 import { sheet, list } from './sheet.js';
+import { nameOf } from './pages.js';
 
-const id = document.body.dataset.id, aurora = id === 'aurora'; let got = null, curve = null, done = false;
-export const wait = () => { got = curve = null; done = false; };
+let id, aurora, got = null, curve = null, done = false;
+export function enter(url, which) { id = which; aurora = id === 'aurora'; }
+export const wait = () => { got = curve = null; done = false; if (!$('view').firstElementChild) $('view').innerHTML = '<p class="empty">Loading\u2026</p>'; };
 export async function load(current) {
-  if (aurora) return; const g = await ask('page', id); if (!current()) return; got = g; done = true;
+  if (aurora) { document.title = nameOf({ type: 'aurora' }); return; } const g = await ask('page', id); if (!current()) return; got = g; done = true; if (g) document.title = nameOf(g.e);
   if (g?.e.here) { const e = g.e, c = await ask('curve', { day: e.day, time: e.time, night: e.night, radiant: e.radiant, body: e.body }); if (current()) curve = c; }
 }
 export function draw() {

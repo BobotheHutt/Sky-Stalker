@@ -3,10 +3,11 @@
 import { $, DAY, HOUR, settings, place, follows, ask, monthOf, row, esc } from './core.js';
 import { KINDS, plain } from './names.js';
 
-const now = Date.now(), url = new URLSearchParams(location.search);
+let now, f;
 const PERIODS = { year: ['Next 12 months', 366], five: ['Next 5 years', 1827], all: ['All to come', 1e5], past: ['Past', 0] }, ORDERS = { soon: 'Soonest first', best: 'Most striking first', rare: 'Rarest first' };
-const f = { q: url.get('q') ?? '', kinds: new Set(url.has('kinds') ? url.get('kinds').split(',') : Object.keys(KINDS).filter(k => !settings.off.includes(k))), period: PERIODS[url.get('period')] ? url.get('period') : '', by: ORDERS[url.get('by')] ? url.get('by') : 'soon', min: url.has('min') ? Math.min(100, Math.max(0, +url.get('min') || 0)) : 30, here: url.get('here') === '1', mine: url.get('mine') === '1' };
+const asked = url => ({ q: url.get('q') ?? '', kinds: new Set(url.has('kinds') ? url.get('kinds').split(',') : Object.keys(KINDS).filter(k => !settings.off.includes(k))), period: PERIODS[url.get('period')] ? url.get('period') : '', by: ORDERS[url.get('by')] ? url.get('by') : 'soon', min: url.has('min') ? Math.min(100, Math.max(0, +url.get('min') || 0)) : 30, here: url.get('here') === '1', mine: url.get('mine') === '1' });
 let found = [], done = false, turn = 0, limit = 60, ready = false, alive = () => true;
+export function enter(url) { now = Date.now(); f = asked(url); found = []; done = ready = false; limit = 60; turn++; }
 const floor = () => (f.min / 100) ** 2 * .6, period = () => f.period || (f.q || f.mine ? 'all' : 'year');      // a search looks through all the years unless told otherwise
 
 export function wait() { found = []; done = false; if ($('results')) $('results').innerHTML = '<p class="empty">Loading\u2026</p>'; else build(); if ($('hereRow')) { $('hereRow').hidden = !place; if (place) $('hereText').textContent = `Can be seen from ${place.name}`; } }
@@ -35,5 +36,5 @@ export function draw() {
   const hidden = found.length - list.length; $('count').textContent = `${list.length} ${list.length === 1 ? 'event' : 'events'}${done ? '' : ', still working'}${hidden ? `. ${hidden} left out by the filters` : ''}`;
   let html = '', month = ''; for (const e of list.slice(0, limit)) { const m = f.by === 'soon' ? monthOf(e, p === 'year' || p === 'past' ? { month: 'long', year: 'numeric' } : { year: 'numeric' }) : ''; if (m !== month || !html) { html += `${html ? '</ul>' : ''}${m ? `<h2>${m}</h2>` : ''}<ul class="rows">`; month = m; } html += row(e, { say: true }); }
   $('results').innerHTML = html ? `<div class="wide">${html}</ul></div>${list.length > limit ? '<button id="more">Show more</button>' : ''}` : done ? '<p class="empty">Nothing matches.</p>' : '<p class="empty">Loading\u2026</p>'; if ($('more')) $('more').onclick = () => { limit += 60; draw(); };
-  const s = new URLSearchParams(); if (f.q) s.set('q', f.q); if (f.period) s.set('period', f.period); if (f.by !== 'soon') s.set('by', f.by); if (f.min !== 30) s.set('min', f.min); if (f.here) s.set('here', 1); if (f.mine) s.set('mine', 1); if (Object.keys(KINDS).some(k => f.kinds.has(k) === settings.off.includes(k))) s.set('kinds', [...f.kinds]); history.replaceState(null, '', `${location.pathname}${s.size ? `?${s}` : ''}`);
+  const s = new URLSearchParams(); if (f.q) s.set('q', f.q); if (f.period) s.set('period', f.period); if (f.by !== 'soon') s.set('by', f.by); if (f.min !== 30) s.set('min', f.min); if (f.here) s.set('here', 1); if (f.mine) s.set('mine', 1); if (Object.keys(KINDS).some(k => f.kinds.has(k) === settings.off.includes(k))) s.set('kinds', [...f.kinds]); history.replaceState(history.state, '', `${location.pathname}${s.size ? `?${s}` : ''}`);
 }

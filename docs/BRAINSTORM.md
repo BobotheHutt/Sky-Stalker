@@ -88,7 +88,9 @@ Measured on real GFS runs:
 - **By daylight both forecasts said too little cloud** (51% for 59%), since they were fitted at night: one line (`DAY` in `pipeline/clouds.py`) now corrects both and the usual odds. It matters for solar eclipses.
 - **GitHub's own schedule is not to be trusted on this account** (one run in the first day, 5.5 hours late; WeatherWatcher found the same). The Worker starts the jobs: the satellite at minute 45, clouds at 05:25, 11:25, 17:25 and 23:25 UTC. It needs the Worker secret `GH_TOKEN`: a fine-grained GitHub token for this repository only, Actions read and write. **It expires on November 1, 2027** (the owner made it on 2026-12-26); from then on clouds are refreshed late or not at all until there is a new one.
 
-**Next steps:** moving between pages without loading each one anew (the owner agreed to it as its own step); whether the odds are rising, and a second night when an event has one; then comets.
+**Moving between pages without loading anew, built (2026-12-26).** `go` in `site/core.js`: the view is swapped (each has `enter` and, where it holds something, `leave`), while the worker, the night, clouds and aurora of the place stay; they are renewed after half an hour. Every address still works by itself. When a view cannot be fetched, as after an update, the browser loads the page the ordinary way.
+
+**Next steps:** site settings at the upper right, beside the location, with the views' gear becoming a switch for what they show (owner, 2026-12-26; its contents and look are being settled); whether the odds are rising, and a second night when an event has one; then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 

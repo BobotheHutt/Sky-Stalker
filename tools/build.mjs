@@ -6,8 +6,9 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync, ex
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build, transform } from 'esbuild';
-import { title, story, bare, yearOf } from '../site/names.js';
+import { story, bare, yearOf } from '../site/names.js';
 import { sheet } from '../site/sheet.js';
+import { PAGES, nameOf } from '../site/pages.js';
 
 const root = new URL('../', import.meta.url), src = new URL('site/', root), out = new URL('_site/', root), MIN = 6e4, read = f => readFileSync(new URL(f, src)), mark = b => createHash('sha256').update(b).digest('hex').slice(0, 10);
 rmSync(out, { recursive: true, force: true }); mkdirSync(new URL('f/', out), { recursive: true }); const kept = [];
@@ -49,19 +50,19 @@ const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), swap = (s, 
 const VIEW = { front: 'front.js', list: 'list.js', event: 'event.js', sky: 'skyview.js', earth: 'earth.js' }, shell = view => { let s = swap(read('index.html').toString(), /"\/app\.css"/, `"${css}"`); s = swap(s, /"\/vendor\/bricolage-latin\.woff2"/, `"${fonts['bricolage-latin.woff2']}"`); s = swap(s, /"\/app\.js"/, `"${web(main)}"`); s = swap(s, / data-view="front"/, ` data-worker="${worker}" data-view="front"`); return swap(s, /<\/head>/, `${needs(VIEW[view]).map(p => `<link rel="modulepreload" href="${p}">`).join('\n')}\n</head>`); }, shells = {};
 function page({ path, name, text, view, id, body }) {
   let s = shells[view] ??= shell(view); if (name) { s = swap(s, /<title>.*?<\/title>/, `<title>${esc(name)}</title>`); s = swap(s, /(?<=<meta name="description" content=").*?(?=")/, esc(text)); s = swap(s, /(?<=property="og:title" content=").*?(?=")/, esc(name)); s = swap(s, /(?<=property="og:description" content=").*?(?=")/, esc(text));
-    s = swap(s, /(?<=rel="canonical" href="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, /(?<=property="og:url" content="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, / data-view="front"/, ` data-view="${view}"${id ? ` data-id="${id}"` : ''}`); s = swap(s, /  <h1 class="hide">.*?<\/h1>\n/, ''); s = swap(s, / aria-current="page"/, ''); }
-  if (body) s = swap(s, /<div id="view"><\/div>/, `<div id="view">${body}</div>`);
+    s = swap(s, /(?<=rel="canonical" href="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, /(?<=property="og:url" content="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, / data-view="front"/, ` data-view="${view}"${id ? ` data-id="${id}"` : ''}`); s = swap(s, / aria-current="page"/, ''); }
+  if (body) s = swap(s, /(?<=<div id="view" tabindex="-1">)(?=<\/div>)/, body);
   if (['events', 'sky', 'earth'].includes(path)) s = swap(s, new RegExp(`<a href="/${path}">`), `<a href="/${path}" aria-current="page">`); writeFileSync(new URL(`${path}.html`, out), s);
 }
 for (const f of ['vendor/bricolage-LICENSE.txt', 'data/stars-LICENSE.txt']) cpSync(new URL(f, src), new URL(`f/${f.split('/')[1]}`, out));
 cpSync(new URL('favicon.svg', src), new URL('favicon.svg', out)); mkdirSync(new URL('event/', out)); page({ path: 'index', view: 'front' });
-page({ path: 'events', view: 'list', name: 'All events: SkyStalker', text: 'Search every eclipse, meteor shower, planet, close pair and full moon to 2041.' });
-page({ path: 'sky', view: 'sky', name: 'The sky tonight: SkyStalker', text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
-page({ path: 'earth', view: 'earth', name: 'Earth view: SkyStalker', text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
-page({ path: 'event/aurora', view: 'event', id: 'aurora', name: 'Aurora forecast: SkyStalker', text: 'How likely the aurora is from where you are in the next three days.' });
+page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every eclipse, meteor shower, planet, close pair and full moon to 2041.' });
+page({ path: 'sky', view: 'sky', name: PAGES.sky[1], text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
+page({ path: 'earth', view: 'earth', name: PAGES.earth[1], text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
+page({ path: 'event/aurora', view: 'event', id: 'aurora', name: nameOf({ type: 'aurora' }), text: 'How likely the aurora is from where you are in the next three days.' });
 for (const e of events) {
   const say = o => new Date(e.peak).toLocaleString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', ...o }), d = say();
-  page({ path: `event/${e.id}`, view: 'event', id: e.id, name: `${title(e)}, ${d}: SkyStalker`, text: `${d}. ${story(e)}`, body: sheet(e, { on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
+  page({ path: `event/${e.id}`, view: 'event', id: e.id, name: nameOf(e), text: `${d}. ${story(e)}`, body: sheet(e, { on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
 }
 // for search engines: every page there is
 const all = ['', 'events', 'earth', 'sky', 'event/aurora', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);

@@ -1,6 +1,6 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText, noClouds, chanceOf } from './core.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText, noClouds, chanceOf, footer } from './core.js';
 import { percent } from './clouds.js';
 import { GEAR, FULL, EXIT, CLOUD, NOCLOUD } from './icons.js';
 import { height, direction, clamp, count, UP } from './rank.js';
@@ -9,20 +9,27 @@ import { SHOWERS } from './record.js';
 import { SkyView, horizonColor, vec, turn } from './sky.js';
 import * as A from './vendor/astronomy.js';
 
-const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180, wanted = new URLSearchParams(location.search).get('event');
+const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
 const START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, red: false, site: 'dark' }, SWITCHES = { feed: 'List of the night', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names', red: 'Red light for night eyes' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
 const show = () => ({ ...START, ...settings.sky });
-let sky, view, stars, night, list = [], came = null, card = null, playing = 0, around = [], turnNo = 0;
+let sky, view, stars, night, list = [], came = null, card = null, playing = 0, around = [], turnNo = 0, wanted = null;
 
 export const NEEDS = { title: 'Sky view', why: 'The sky is different from every place on Earth, so Sky view needs a location.' };
+export function enter(url) { wanted = url.get('event'); }
+export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); document.documentElement.classList.remove('red'); footer(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
   sky = makeSky(place.lat, place.lon); view.sky = sky; came = wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.time, came); else await tonight();
-  if (!stars) try { stars = await starsFrom(FILES.stars); view.setStars(stars); if (came?.here) pick(list.find(x => x.mark?.id === came.id)); } catch { $('note').textContent = 'The stars could not be loaded.'; }
+  try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); if (came?.here) pick(list.find(x => x.mark?.id === came.id)); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
 // after a switch, the clouds or the aurora change
 export function draw() { if (!night) return; const s = show(); view.show = s; view.cover = cloudAt(view.t); document.documentElement.classList.toggle('red', s.red); marks(); words(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
+
+// the browser's own full screen where it has one, and the whole window where it does not (iPhones)
+const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
+document.addEventListener('fullscreenchange', () => { if ($('skyBox') && !document.fullscreenElement) full(false); });
+addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key !== 'Escape') return; if (!$('card').hidden) close(); else if (!$('switches').hidden) $('layers').click(); else if (document.documentElement.classList.contains('skyfull')) $('fill').click(); });
 
 function build() {
   $('view').innerHTML = `<div class="skymap" id="skyBox"><canvas id="canvas" tabindex="0" role="img"></canvas><div class="skysay"><h1 id="skyH">Tonight</h1><p id="say" role="status"></p><p id="note"></p></div>
@@ -30,17 +37,13 @@ function build() {
 <div class="skybar"><ol id="up" aria-label="In the sky this night"></ol><div class="skyrow"><button id="prev" aria-label="Night before">\u2039</button><b id="when"></b><button id="next" aria-label="Night after">\u203a</button><button id="play">Play</button><button id="now">Tonight</button></div><input type="range" id="time" step="${STEP}" aria-label="Time of night"><div id="cloudbar" hidden></div></div></div>`;
   view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show();
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
-  $('switches').append(document.querySelector('body > footer'));      // the sky fills the page, so the credits live under the gear
+  footer($('switches'));      // the sky fills the page, so the credits live under the gear
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
   $('cloudy').onclick = () => change({ sky: { ...settings.sky, clouds: !show().clouds } });
   $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) close(); };
-  // the browser's own full screen where it has one, and the whole window where it does not (iPhones)
-  const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
   $('fill').onclick = async () => { const on = !document.documentElement.classList.contains('skyfull'); full(on); try { if (on) await $('skyBox').requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* the whole window is what there is */ } };
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) full(false); });
   $('zin').onclick = () => view.zoom(.75); $('zout').onclick = () => view.zoom(1.33); $('up').onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) go(list[+b.dataset.i]); }; $('time').oninput = () => { stop(); at(+$('time').value); };
   $('play').onclick = () => playing ? stop() : play(); $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); $('now').onclick = tonight;
-  addEventListener('keydown', ev => { if (ev.key !== 'Escape') return; if (!$('card').hidden) close(); else if (!$('switches').hidden) $('layers').click(); else if (document.documentElement.classList.contains('skyfull')) $('fill').click(); });
 }
 
 /* ---- which night, and what is in it ---- */

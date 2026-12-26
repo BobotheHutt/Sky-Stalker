@@ -12,7 +12,8 @@ A static site, built by one script (`npm ci && npm run build`) into `_site/`.
 | `site/rank.js` | The sections of the front page, the aurora's reach, words for directions |
 | `site/art.js` | The pictures, drawn from each event's own numbers |
 | `site/names.js` | What each event is called and what it is, and the words a search looks through |
-| `site/app.js`, `site/core.js` | Starts the page; the settings, place, times, clouds and aurora every view shares |
+| `site/app.js`, `site/core.js` | Starts the page; the settings, place, times, clouds and aurora every view shares, and moving from page to page |
+| `site/pages.js` | The addresses and names of the pages |
 | `site/sheet.js` | The page of one event, written at build time with the words everyone gets, and again on the page with the picture and the local facts |
 | `site/front.js`, `site/list.js`, `site/event.js` | The front page, all events, one event |
 | `site/worker.js` | Runs `events.js` away from the page |

@@ -1,7 +1,8 @@
 // What every view shares: the settings, the place, words for times and distances, the worker that knows the place, clouds, the
-// aurora, and the parts of the page around the view. app.js picks the view.
+// aurora, the parts of the page around the view, and moving from one view to another.
 import { KINDS, plain, bare } from './names.js';
 import * as rules from './rank.js';
+import { PAGES, routeOf } from './pages.js';
 import { Clouds, load as loadClouds, loadUsual, sayClouds, percent, through } from './clouds.js';
 
 // FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
@@ -12,7 +13,7 @@ export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, es
 const KEY = 'skystalker', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 export const settings = { place: null, off: [], follow: [], fav: [], recent: [], ...read() };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage off */ } };
-export function change(o) { Object.assign(settings, o); store(); view?.draw(); }
+export function change(o) { Object.assign(settings, o); store(); redraw(); }
 export const follows = id => settings.follow.includes(id);
 
 export let place = null, night = null, clouds = null, storm = null; let usual = null, view = null, run = 0;
@@ -77,13 +78,45 @@ function begin() {
 }
 export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const id = ++calls; waiting.set(id, { done, fail, q, args }); worker.postMessage({ id, ask: q, args }); }) : here(q, args);
 
-async function load() {
-  const me = ++run; night = clouds = usual = storm = null; around(); if (!place && view.NEEDS) return askPlace(); view.wait();
-  try {
-    begin();
-    const [t] = await Promise.all([place && ask('tonight', Date.now()), view.load(() => me === run)]); if (me !== run) return; night = t; view.draw(); if (place) weather(me); aurora(me);
-  } catch { if (me === run) $('view').innerHTML = '<p class="empty">The events could not be loaded. Reload the page to try again.</p>'; }
+/* ---- the place and the view. What belongs to the place (the worker, the night, clouds, aurora) stays when the view changes ---- */
+let turn = 0, shown = -1, ready = null, since = 0; const redraw = () => { if (shown === turn) view.draw(); };
+function settle() {
+  const me = ++run; night = clouds = usual = storm = null; since = Date.now(); around(); begin();
+  ready = (async () => { const t = place && await ask('tonight', Date.now()); if (me === run) night = t; })();
+  ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {});
 }
+async function open(y = null) {
+  const me = ++turn, current = () => me === turn; shown = -1; if (!place && view.NEEDS) { view.leave?.(); return askPlace(); }
+  try { view.wait(); await Promise.all([ready, view.load(current)]); if (!current()) return; shown = me; view.draw(); if (y !== null) scrollBack(y, current); }
+  catch (e) { console.error(e); if (current()) { view.leave?.(); $('view').innerHTML = '<p class="empty">The events could not be loaded. Reload the page to try again.</p>'; } }
+}
+const load = () => { settle(); return open(); };
+
+/* ---- from page to page without loading anew. Any failure, such as a file of an older version that is gone, falls back to an ordinary load ---- */
+let views = {}, going = 0;
+function enter(module, { view: name, id }, query) {
+  view = module; Object.assign(document.body.dataset, { view: name, id: id ?? '' }); if (PAGES[name]) document.title = PAGES[name][1];
+  for (const a of document.querySelectorAll('nav a')) if (a.pathname === PAGES[name]?.[0]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); view.enter?.(query, id);
+}
+async function go(address, push = true, y = 0) {
+  const u = new URL(address, location.href), to = routeOf(u.pathname), me = ++going; let next; try { next = await views[to.view](); } catch { location.href = u.href; return; } if (me !== going) return;
+  if (push) { history.replaceState({ y: scrollY }, ''); history.pushState({ y: 0 }, '', u); }
+  turn++; view.leave?.(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); $('view').innerHTML = ''; scrollTo(0, 0); enter(next, to, u.searchParams); if (Date.now() - since > HOUR / 2) settle(); $('view').focus({ preventScroll: true }); await open(y);
+}
+// back where the page was, once it is long enough again, unless the visitor has moved on
+function scrollBack(y, current) { if (!y) return; const until = performance.now() + 2500; let moved = false; for (const n of ['wheel', 'touchstart', 'keydown']) addEventListener(n, () => { moved = true; }, { once: true, passive: true }); const step = () => { if (moved || !current()) return; scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && performance.now() < until) requestAnimationFrame(step); }; step(); }
+const ours = ev => { const a = ev.target.closest?.('a[href]'); return a && !a.target && !a.hasAttribute('download') && a.origin === location.origin && routeOf(a.pathname) ? a : null; };
+document.addEventListener('click', ev => { const a = !ev.defaultPrevented && !ev.button && !(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) && ours(ev); if (a) { ev.preventDefault(); go(a.href); } });
+for (const n of ['pointerover', 'focusin']) document.addEventListener(n, ev => { const a = ours(ev); if (a) views[routeOf(a.pathname).view]?.().catch(() => {}); });      // the view of a link comes while the pointer is on it
+addEventListener('popstate', ev => go(location.href, false, ev.state?.y ?? 0));
+let scrolled; addEventListener('scroll', () => { clearTimeout(scrolled); scrolled = setTimeout(() => history.replaceState({ y: scrollY }, ''), 150); }, { passive: true });
+export async function start(all) {
+  views = all; history.scrollRestoration = 'manual'; const to = routeOf(location.pathname) ?? { view: 'front' }, y = history.state?.y ?? 0; place = settings.place?.tz ? session() ?? settings.place : session();
+  const first = await views[to.view](), title = document.title; enter(first, to, new URLSearchParams(location.search)); if (to.id) document.title = title; settle(); await open(y);
+}
+// the footer moves into the switches of the views that fill the window, and back when they go
+export const footer = home => { const f = document.querySelector('footer'); home ? home.append(f) : document.querySelector('main').after(f); };
+
 function around() {
   $('placeName').textContent = place?.name ?? 'Set location'; const away = !!settings.place && !same(place, settings.place); $('homeBtn').hidden = !away; if (away) { $('homeBtn').lastElementChild.textContent = `Back to ${settings.place.name}`; $('homeBtn').title = `Back to ${settings.place.name}`; }
   $('tzNote').textContent = place ? `Times are for ${place.name}: ${fmt(Date.now(), { timeZoneName: 'long' }).split(', ').pop().replace(/^GMT.*/, 'local time')}.` : ''; $('tzNote').hidden = !place;
@@ -93,9 +126,9 @@ function askPlace() { $('view').innerHTML = `<div class="needs"><h1>${view.NEEDS
 
 /* ---- clouds: our own file, from NOAA; in the United States the National Weather Service when that fails ---- */
 async function weather(me) {
-  loadUsual(place, DATA, load1).then(u => { if (me === run) { usual = u; view.draw(); } }).catch(() => {});      // the page works without them
+  loadUsual(place, DATA, load1).then(u => { if (me === run) { usual = u; redraw(); } }).catch(() => {});      // the page works without them
   let got = false; try { got = await loadClouds(place, DATA, load1); } catch { if (place.country === 'US') got = await fromNWS().catch(() => false); }
-  if (me !== run) return; clouds = got; view.draw();
+  if (me !== run) return; clouds = got; redraw();
 }
 async function fromNWS() {
   const g = (await load1((await load1(`https://api.weather.gov/points/${+place.lat.toFixed(4)},${+place.lon.toFixed(4)}`, 10000)).properties.forecastGridData, 10000)).properties, hours = [], cover = [];
@@ -120,7 +153,7 @@ async function aurora(me) {
     }
     if (got.old) storm.text += `. The forecast is from ${lower(inDays(got.made)) === 'today' ? clock(got.made) : lower(inDays(got.made))}`;
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
-  if (me === run) view.draw();
+  if (me === run) redraw();
 }
 
 /* ---- the settings box ---- */
@@ -200,12 +233,12 @@ export async function placeAt(lat, lon) {
 export const saved = p => settings.fav.some(f => same(f, p));
 export function save(p) { if (saved(p)) return true; if (settings.fav.length >= MOST) return false; settings.fav = [...settings.fav, keep(p)]; store(); return true; }
 // to another view as a visit to this place
-export function visit(p, href) { session(same(p, settings.place) ? null : keep(p)); location.href = href; }
+export function visit(p, href) { const home = same(p, settings.place); session(home ? null : keep(p)); place = home ? settings.place : keep(p); settle(); go(href); }
 
 let looking = null; $('find').oninput = () => { looking = search(); }; $('placeForm').onsubmit = async ev => { ev.preventDefault(); await looking; hits.length ? goTo(hits[0]) : everywhere(); };
 $('found').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; 'osm' in b.dataset ? everywhere() : goTo(hits[+b.dataset.hit]); };
 $('placeBtn').onclick = () => { $('find').value = ''; say(''); offer([]); mine(); $('noPlace').hidden = !place; $('placeDlg').showModal(); };
-$('noPlace').onclick = () => { settings.place = null; store(); session(null); location.reload(); };
+$('noPlace').onclick = () => { settings.place = null; store(); session(null); place = null; $('placeDlg').close(); load(); };
 $('homeBtn').onclick = () => goTo(settings.place);
 $('geo').onclick = () => {
   if (!navigator.geolocation) return say('Your location is not available in this browser.'); say('Finding you\u2026');
@@ -215,4 +248,3 @@ document.addEventListener('click', ev => {
   const d = ev.target.closest?.('dialog'); if (ev.target.closest?.('[data-close]') || (ev.target === d && d.open)) d.close();
   const f = ev.target.closest?.('[data-follow]')?.dataset.follow; if (f) change({ follow: follows(f) ? settings.follow.filter(x => x !== f) : [...settings.follow, f] });
 });
-export async function start(v) { view = v; place = settings.place?.tz ? session() ?? settings.place : session(); load(); }

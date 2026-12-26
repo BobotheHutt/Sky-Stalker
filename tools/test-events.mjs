@@ -7,6 +7,7 @@ import { makeSky, faintest, localEvent, localizer, tonight, nightNow } from '../
 import { record } from '../site/record.js';
 import { idOf, yearOf, bare, say, story } from '../site/names.js';
 import { Clouds, Usual, find, low, read } from '../site/clouds.js';
+import { PAGES, routeOf } from '../site/pages.js';
 import { viewOf, span, everything } from '../site/world.js';
 import { pull, sections, auroraKp, auroraView, stormView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, { ...e, w: { rate: 0 } })).filter(e => re.test(e.title)); };
@@ -68,6 +69,9 @@ await test('An event keeps its address: every id is a year file\u2019s, and one 
   const moved = { ...world.events.find(e => e.id.startsWith('quadrantids-2028')), id: 'quadrantids-2027-12-31', peak: Date.parse('2028-01-02T03:00Z') }, real = globalThis.fetch, files = { 2027: [moved], 2028: [] };
   globalThis.fetch = async u => ({ ok: true, json: async () => (files[u.match(/(\d{4})\.json/)[1]] ?? []).map(e => ({ ...e, peak: e.peak / 6e4 })) });
   try { const all = everything(null, { events: 'x', years: [2026, 2041] }); assert.deepEqual((await all.range(Date.parse('2028-01-01T12:00Z'), Date.parse('2028-02-01'))).map(e => e.id), [moved.id]); assert.equal((await all.page(moved.id)).e.peak, moved.peak); } finally { globalThis.fetch = real; }
+});
+await test('Every address leads to its view, and what is not ours is left to the browser', () => {
+  for (const [k, [p]] of Object.entries(PAGES)) assert.deepEqual(routeOf(p), { view: k }); for (const e of world.events) assert.deepEqual(routeOf(`/event/${e.id}`), { view: 'event', id: e.id }); assert.equal(routeOf('/events/').view, 'list'); for (const p of ['/f/app.js', '/sitemap.xml', '/event/', '/nothing']) assert.equal(routeOf(p), null);
 });
 await test('Tonight is the night under way or the coming one, at every hour, also where the Sun does not rise or set', () => {
   for (const [la, lo, day, polar] of [[69.65, 18.96, '2026-12-26', 'dark'], [69.65, 18.96, '2027-06-20', 'light'], [59.9, 10.7, '2026-12-26'], [59.9, 10.7, '2027-06-20'], [41.9, -87.6, '2026-12-26'], [-33.9, 151.2, '2027-01-05'], [-.2, -78.5, '2027-03-20']]) for (let h = 0; h < 48; h += 1.5) {

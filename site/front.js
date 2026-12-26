@@ -15,7 +15,7 @@ export function draw() {
   const card = (e, lead) => `<article class="${lead ? 'lead' : 'side'}"><a class="pic" href="/event/${e.id}" tabindex="-1" aria-hidden="true">${lead ? pic(e, 1200, 560) : pic(e, 480, 270)}</a><div class="say"><p class="kick">${inDaysOf(e)}</p><h2>${link(e)}</h2><p class="when">${dayOf(e, true)}</p><p>${e.why}</p></div></article>`;
   const part = (name, body) => body ? `<section class="wide"><h2>${name}</h2>${body}</section>` : '', off = settings.off.length, kinds = Object.keys(KINDS).length;
   const mineToo = followed.filter(e => Math.max(e.time, e.peak) > now - DAY).sort((a, b) => a.time - b.time);
-  $('view').innerHTML = `<div class="big">${big.length ? card(big[0], true) : '<p class="empty">No kinds of event are switched on.</p>'}<div class="three">${big.slice(1).map(e => card(e)).join('')}</div></div>
+  $('view').innerHTML = `<h1 class="hide">Events in the sky</h1><div class="big">${big.length ? card(big[0], true) : '<p class="empty">No kinds of event are switched on.</p>'}<div class="three">${big.slice(1).map(e => card(e)).join('')}</div></div>
 ${part('Following', mineToo.length && rows(mineToo.map(e => row(e))))}${place ? part(`From ${place.name}`, `<div id="tonight">${tonight()}</div>${rows(mine.map(e => row(e)))}`) : ''}${part('More events', rest.length && rows(rest.map(e => row(e, { local: false }))))}
 <div class="bar"><a class="btn" href="/events">All events</a><button id="kindBtn" aria-haspopup="dialog">${off ? `Kinds of event: ${kinds - off} of ${kinds}` : 'Kinds of event'}</button></div>`;
   $('kindBtn').onclick = openSettings;
