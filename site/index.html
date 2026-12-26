@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SkyStalker: what's coming to your night sky</title>
+<meta name="description" content="Meteor showers, eclipses, planets and special moons coming to your sky, with the best time to look and whether each one is worth it from where you are.">
+<link rel="canonical" href="https://skystalker.net/">
+<meta property="og:title" content="SkyStalker: what's coming to your night sky">
+<meta property="og:description" content="Meteor showers, eclipses, planets and special moons, with the best time to look from where you are.">
+<meta property="og:url" content="https://skystalker.net/">
+<meta name="theme-color" content="#0f1828">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20.5 5a11 11 0 1 0 6 15A9.4 9.4 0 0 1 20.5 5z"/><circle cx="26" cy="8.5" r="1.7"/></svg>SkyStalker</a>
+    <button id="placeBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="placeName"></span></button>
+  </div>
+</header>
+<main class="wrap">
+  <h1>What's coming to your night sky</h1>
+  <section id="hero" aria-label="The next one worth going out for"></section>
+  <section id="watch" aria-labelledby="watchH"><h2 id="watchH">Watch list</h2><div id="aurora" class="aurora"></div></section>
+  <section aria-labelledby="listH">
+    <div class="listhead"><h2 id="listH">Coming up</h2>
+      <div class="filters" role="group" aria-label="Filter the list">
+        <button data-type="" aria-pressed="true">All</button><button data-type="meteor" aria-pressed="false">Meteors</button><button data-type="eclipse" aria-pressed="false">Eclipses</button><button data-type="planet" aria-pressed="false">Planets</button><button data-type="moon" aria-pressed="false">Moons</button>
+        <label><input type="checkbox" id="good"> Hide the ones to skip</label>
+      </div></div>
+    <div id="list" aria-live="polite"></div>
+    <button id="more" hidden>Show the year after</button>
+  </section>
+</main>
+<footer class="wrap">
+  <p id="tzNote"></p>
+  <p>Meteor counts are estimates for a dark spot away from city lights. Sky positions: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>. Meteor showers: <a href="https://www.imo.net/">International Meteor Organization</a>. Clouds: <a href="https://www.weather.gov/">National Weather Service</a>. Aurora: <a href="https://www.swpc.noaa.gov/">NOAA Space Weather Prediction Center</a>. ZIP codes: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0.</p>
+</footer>
+<dialog id="placeDlg" aria-labelledby="dlgH">
+  <form id="zipForm"><h2 id="dlgH">Where will you be looking from?</h2>
+    <label for="zip">US ZIP code</label>
+    <div class="row"><input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" required><button class="main">Use this ZIP</button></div>
+    <button type="button" id="geo">Use my current location</button>
+    <p id="dlgMsg" role="status"></p>
+    <button type="button" id="dlgClose">Cancel</button>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
