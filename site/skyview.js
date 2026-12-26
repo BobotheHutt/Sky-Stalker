@@ -119,8 +119,8 @@ function feed() {
   }
 }
 const isUp = x => x.from <= view.t + STEP / 2 && view.t - STEP / 2 <= x.to;
-// to where it is at the time shown, or, when it is not up, to the time and place it is first seen
-function go(x) { stop(); if (!isUp(x)) at(x.from); aim(x); pick(x); }
+// to where it is at the time shown, or, when it is not up, to the time and place it is first seen. It is lit up there; its card opens when it is tapped
+function go(x) { stop(); close(); if (!isUp(x)) at(x.from); aim(x); light(x); }
 
 /* ---- where a thing stands among the stars ---- */
 const eqj = x => { if (x.star) { const v = x.star.v; return { ra: (Math.atan2(v[1], v[0]) / RAD + 360) % 360, dec: Math.asin(v[2]) / RAD }; } if (x.radiant) return { ra: x.radiant[0], dec: x.radiant[1] }; const q = A.Equator(x.body, A.MakeTime(new Date(view.t)), sky.obs, false, true); return { ra: q.ra * 15, dec: q.dec }; };
@@ -148,8 +148,9 @@ function pick(x, spot) {
   if (e) facts.push(['You need', e.gear]); if (c && !x.con && p?.alt > 0) facts.push(['Clouds', skies(chanceOf(e ?? { body: x.body }, view.t))]);
   const about = x.con ? 'A constellation.' : x.star ? `A star${a.name ? ` in the constellation ${a.name}` : ''}.` : e ? e.type === 'meteor' ? `${few(x.rate)}, away from city lights.` : e.why : a.name ? `In the constellation ${a.name}.` : '';
   $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${about ? `<p>${about}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
-  card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw();
+  card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); light(x, a);
 }
+function light(x, a = among(x)) { view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw(); }
 
 /* ---- time and direction ---- */
 function aim(x) { const p = spotOf(x.e ? x : { ...x, body: x.body, radiant: x.radiant }, view.t); if (!p) return; const fov = x.radiant || x.pole ? 105 : night.day ? 45 : (x.e ?? x).type === 'pair' ? 50 : 80; const alt = Math.max(view.level(fov), Math.min(85, (x.pole ? 25 : p.alt) - 6)); aimed = { id: x.id, at: view.where(p, { az: p.az, alt, fov }) }; view.look(p.az, alt, fov); }
