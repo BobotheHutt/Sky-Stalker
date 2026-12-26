@@ -91,11 +91,16 @@ async function weather(me) {
   if (me !== run) return; clouds = got; view.draw(); drawTonight();
 }
 /* ---- aurora: NOAA's Kp forecast against the Kp this place needs, as a degree and not a cutoff ---- */
+// our own copy, one small file kept by the Worker for everyone; NOAA itself when that copy is missing or was not checked lately; an old copy, with its age, when both fail
+const DATA = 'https://data.skystalker.net', API = 'https://api.skystalker.net', load1 = async (url, wait = 6000) => { const r = await fetch(url, { signal: AbortSignal.timeout(wait) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+async function kpForecast() {
+  let kept = null; try { const a = await load1(`${DATA}/live/aurora.json`); kept = { made: a.made, list: a.kp.map(([h, kp]) => ({ t: h * HOUR, kp })) }; if (Date.now() - a.checked < 3 * HOUR) return kept; } catch { /* on to the source */ }
+  try { return { made: Date.now(), list: (await load1('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', 10000)).map(x => ({ t: Date.parse(x.time_tag + 'Z'), kp: +x.kp })) }; } catch (e) { if (kept) return { ...kept, old: true }; throw e; }
+}
 async function aurora(me) {
   const need = rules.auroraKp(place.lat, place.lon), pole = place.lat < 0 ? 'south' : 'north';
   try {
-    const r = await fetch('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json'); if (!r.ok) throw new Error(r.status);
-    const dark = new Set(night.dark), next = (await r.json()).map(x => ({ t: Date.parse(x.time_tag + 'Z'), kp: +x.kp })).filter(x => x.t > Date.now() - 3 * HOUR); if (me !== run) return; if (!next.length) throw new Error('empty');
+    const got = await kpForecast(); const dark = new Set(night.dark), next = got.list.filter(x => x.t > Date.now() - 3 * HOUR); if (me !== run) return; if (!next.length) throw new Error('empty');
     const hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t))), top = hrs.reduce((p, c) => c.kp > p.kp ? c : p, { kp: -1 });
     if (top.kp < 0) storm = { text: 'No dark sky in the forecast period' };
     else {
@@ -104,7 +109,7 @@ async function aurora(me) {
       storm.news = p >= .03 || seen.there?.wow > .02;
       storm.event = { id: 'aurora', type: 'aurora', time: top.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, top.kp - need) * 32), dir: pole, sun: -18, ...seen, gear: `Your eyes and a clear view to the ${pole}`, title: `Aurora: ${word.replace(' here', p < .2 ? ' here' : '').toLowerCase()}`, what: 'Storms from the Sun make the aurora reach farther from the poles.', why: `The storm forecast peaks at Kp ${Math.round(top.kp * 10) / 10} on a scale of 0 to 9${need < 9.5 ? `, and about ${Math.max(0, Math.round(need))} brings it to the ${pole}ern horizon here` : ''}.` };
     }
-    storm.series = next;
+    storm.series = next; if (got.old) storm.text += `. The forecast is from ${lower(inDays(got.made)) === 'today' ? clock(got.made) : lower(inDays(got.made))}`;
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
   if (me === run) { view.draw(); drawTonight(); }
 }
@@ -170,14 +175,19 @@ async function everywhere() {
     if (me !== typed) return; offer(l.filter((x, i) => l.findIndex(y => y.label === x.label) === i)); say(l.length ? 'Results from OpenStreetMap' : 'Nothing was found with that name.');
   } catch { if (me === typed) say('The search could not be reached. Try again.'); }
 }
-// a point on the map as a place: named by OpenStreetMap (one question a second at most, its limit), with the time zone of the nearest city
+// the name of a point: from our Worker, which remembers every name for everyone; from OpenStreetMap itself, one question a second at most, when the Worker cannot
 let asked = 0;
+async function named(lat, lon) {
+  const at = `lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`; try { return await load1(`${API}/place?${at}`, 8000); } catch { /* on to the source */ }
+  const wait = asked + 1100 - Date.now(); asked = Math.max(Date.now(), asked + 1100); if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
+  const a = (await load1(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&accept-language=en&${at}`, 10000)).address; return a ? { name: a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? a.state ?? a.country, state: a.state, cc: a.country_code?.toUpperCase() } : { name: null };
+}
+// a point on the map as a place, with the time zone of the nearest city
 export async function placeAt(lat, lon) {
   const c = await nearest(lat, lon).catch(() => null), km = c ? 111 * Math.hypot(c.lat - lat, ((c.lon - lon + 540) % 360 - 180) * Math.cos(lat * Math.PI / 180)) : 1e9, off = Math.round(lon / 15), at = `${Math.abs(lat).toFixed(1)}\u00b0 ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(1)}\u00b0 ${lon < 0 ? 'W' : 'E'}`;
   const p = { lat: +lat.toFixed(3), lon: +lon.toFixed(3), name: at, label: at, country: km < 300 ? c.country : '', tz: km < 300 ? c.tz : off ? `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` : 'Etc/GMT' };
   return { ...p, naming: (async () => {
-    const wait = asked + 1100 - Date.now(); asked = Math.max(Date.now(), asked + 1100); if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
-    try { const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&accept-language=en&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`), a = (await r.json()).address; if (!a) return p; const cc = (a.country_code ?? '').toUpperCase(), name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? a.state ?? a.country; return { ...p, name, country: cc || p.country, tz: (cc && cc !== p.country && await zoneIn(lat, lon, cc)) || p.tz, label: [...new Set([name, a.state, cc ? country(cc) : ''].filter(Boolean))].join(', ') }; } catch { return p; }
+    try { const a = await named(lat, lon); if (!a.name) return p; const { name, state } = a, cc = a.cc ?? ''; return { ...p, name, country: cc || p.country, tz: (cc && cc !== p.country && await zoneIn(lat, lon, cc)) || p.tz, label: [...new Set([name, state, cc ? country(cc) : ''].filter(Boolean))].join(', ') }; } catch { return p; }
   })() };
 }
 export const saved = p => settings.fav.some(f => same(f, p));
