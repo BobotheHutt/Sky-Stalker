@@ -2,7 +2,7 @@
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
 import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText, noClouds } from './core.js';
 import { percent, through } from './clouds.js';
-import { GEAR, FULL, EXIT } from './icons.js';
+import { GEAR, FULL, EXIT, CLOUD, NOCLOUD } from './icons.js';
 import { height, direction, clamp, count, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow } from './events.js';
 import { SHOWERS } from './record.js';
@@ -10,7 +10,7 @@ import { SkyView, horizonColor, vec, turn } from './sky.js';
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180, wanted = new URLSearchParams(location.search).get('event');
-const START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, red: false, site: 'dark' }, SWITCHES = { feed: 'List of the night', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names', clouds: 'Clouds (their places are not known)', red: 'Red light for night eyes' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
+const START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, red: false, site: 'dark' }, SWITCHES = { feed: 'List of the night', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names', red: 'Red light for night eyes' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
 const show = () => ({ ...START, ...settings.sky });
 let sky, view, stars, night, list = [], came = null, card = null, playing = 0, around = [], turnNo = 0;
 
@@ -25,12 +25,13 @@ export function draw() { if (!night) return; const s = show(); view.show = s; vi
 
 function build() {
   $('view').innerHTML = `<div class="skymap" id="skyBox"><canvas id="canvas" tabindex="0" role="img"></canvas><div class="skysay"><h1 id="skyH">Tonight</h1><p id="say" role="status"></p><p id="note"></p></div>
-<div class="skytools"><button id="layers" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="switches">${GEAR}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="Selected" hidden></div>
+<div class="skytools"><button id="cloudy" hidden></button><button id="layers" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="switches">${GEAR}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="Selected" hidden></div>
 <div class="skybar"><ol id="up" aria-label="In the sky this night"></ol><div class="skyrow"><button id="prev" aria-label="Night before">\u2039</button><b id="when"></b><button id="next" aria-label="Night after">\u203a</button><button id="play">Play the night</button><button id="now">Tonight</button></div><input type="range" id="time" step="${STEP}" aria-label="Time of night"><div id="cloudbar" hidden></div></div></div>`;
   view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show();
-  $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label data-k="${k}"><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
+  $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
   $('switches').append(document.querySelector('body > footer'));      // the sky fills the page, so the credits live under the gear
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
+  $('cloudy').onclick = () => change({ sky: { ...settings.sky, clouds: !show().clouds } });
   $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) close(); };
   // the browser's own full screen where it has one, and the whole window where it does not (iPhones)
   const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
@@ -102,7 +103,7 @@ function words() {
   if (moon && lit > 25) parts.push(`The Moon is ${lit}% lit and up ${times(moon).replace(/^\w+/, w => w.toLowerCase())}, which hides faint stars.`);
   $('say').textContent = parts.join(' ');
   $('up').hidden = !show().feed; $('up').innerHTML = list.map((x, i) => `<li><button data-i="${i}" class="${x.mark ? 'ev' : ''}"><b>${esc(x.title)}</b> <span></span></button></li>`).join(''); feed();
-  const has = [...Array(25)].map((_, i) => cloudAt(night.from + i / 24 * (night.to - night.from))?.cover ?? null); $('cloudbar').hidden = has.every(v => v === null); $('switches').querySelector('[data-k=clouds]').hidden = $('cloudbar').hidden;
+  const has = [...Array(25)].map((_, i) => cloudAt(night.from + i / 24 * (night.to - night.from))?.cover ?? null); $('cloudbar').hidden = has.every(v => v === null); const b = $('cloudy'), on = show().clouds; b.hidden = $('cloudbar').hidden; b.innerHTML = on ? CLOUD : NOCLOUD; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', 'Clouds'); b.title = on ? 'Hide clouds' : 'Show clouds (their places are not known)';
   $('cloudbar').style.background = `linear-gradient(90deg,${has.map(v => `rgba(214,222,236,${(v ?? 0) / 100})`)})`; $('cloudbar').title = 'Cloud cover through the night';
 }
 

@@ -2,3 +2,4 @@
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const PIN = icon('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'), FULL = icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'), EXIT = icon('<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>');
 export const GEAR = icon(`<path d="${Array.from({ length: 32 }, (_, i) => { const a = (i - .5) / 32 * 2 * Math.PI, r = i % 4 < 2 ? 9.6 : 7; return `${i ? 'L' : 'M'}${(12 + r * Math.sin(a)).toFixed(2)} ${(12 - r * Math.cos(a)).toFixed(2)}`; }).join('')}z"/><circle cx="12" cy="12" r="3"/>`);
+export const CLOUD = icon('<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.8 5.8 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5z"/>'), NOCLOUD = icon('<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.8 5.8 0 0 0 6.5 9.6 4.5 4.5 0 0 0 7 18.5zM4 3l16 18"/>');
