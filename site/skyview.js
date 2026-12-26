@@ -21,7 +21,7 @@ export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(
 export async function load(current) {
   sky = makeSky(place.lat, place.lon); view.sky = sky; came = wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.time, came); else await tonight();
-  try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); if (came?.here) pick(list.find(x => x.mark?.id === came.id)); } catch { $('note').textContent = 'The stars could not be loaded.'; }
+  try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
 // after a switch, the clouds or the aurora change
 export function draw() { if (!night) return; const s = show(); view.show = s; const b = $('bright'); b.innerHTML = s.real ? DIM : BRIGHT; b.setAttribute('aria-pressed', !s.real); b.setAttribute('aria-label', 'Enhanced brightness'); b.title = s.real ? 'Realistic brightness. Switch to enhanced' : 'Enhanced brightness. Switch to realistic'; view.cover = cloudAt(view.t); marks(); words(); say(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
@@ -61,7 +61,7 @@ async function step(n) { came = null; const keep = view.t - night.mid; await ope
 async function open(mid, t, e, keep) {
   stop(); close(); const me = ++turnNo; night = span(mid, e?.day); $('time').min = Math.ceil(night.from / STEP) * STEP; $('time').max = Math.floor(night.to / STEP) * STEP; const stops = []; for (let i = 0; i <= 24; i++) stops.push(horizonColor(sky.at('Sun', night.from + i / 24 * (night.to - night.from)).alt)); $('time').style.setProperty('--night', `linear-gradient(90deg,${stops})`);
   around = e ? [e] : []; at(clamp(t ?? mid + keep, night.from, night.to)); draw(); if (e) aim(e); else home();
-  const got = await ask('range', mid - 24 * DAY, mid + 24 * DAY); if (me !== turnNo) return; around = got.filter(x => x.here); if (e && !around.some(x => x.id === e.id)) around.push(e); draw(); if (e) pick(list.find(x => x.mark?.id === e.id));
+  const got = await ask('range', mid - 24 * DAY, mid + 24 * DAY); if (me !== turnNo) return; around = got.filter(x => x.here); if (e && !around.some(x => x.id === e.id)) around.push(e); draw(); const it = e && list.find(x => x.mark?.id === e.id); if (it && $('card').hidden) light(it);
 }
 function home() { const p = list.filter(x => x.from <= view.t && view.t <= x.to).map(x => spotOf(x, view.t)).find(p => p && p.alt > 8); view.look(p ? p.az : place.lat < 0 ? 0 : 180, view.level(100), 100, false); }
 
