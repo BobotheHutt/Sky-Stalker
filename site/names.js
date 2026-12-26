@@ -23,3 +23,7 @@ export const what = (e, month = new Date(e.peak).getUTCMonth()) => ({
 })[e.type]();
 // the words a search looks through: name, kind, date and, for eclipses, where the middle of the path is
 export const words = (e, country) => { const d = new Date(e.peak); return [title(e), KINDS[e.type], MONTHS[d.getUTCMonth()], d.getUTCFullYear(), e.kind === 'annular' ? 'ring of fire' : '', e.type === 'meteor' ? 'shooting stars' : '', e.type === 'pair' ? 'conjunction' : '', e.type === 'planet' && !e.side ? 'opposition' : '', e.near ? `${e.near[0]} ${country(e.near[1])}` : ''].join(' ').toLowerCase(); };
+// letters as they are typed without a special keyboard: accents dropped, and the letters that are not an accent on another one spelled out
+const SPELL = { '\u00f8': 'o', '\u0142': 'l', '\u00df': 'ss', '\u00e6': 'ae', '\u0153': 'oe', '\u0111': 'd', '\u00f0': 'd', '\u00fe': 'th', '\u0131': 'i', '\u0127': 'h', '\u0259': 'a' };
+export const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u00f8\u0142\u00df\u00e6\u0153\u0111\u00f0\u00fe\u0131\u0127\u0259]/g, c => SPELL[c]);
+export const bare = s => plain(s).replace(/[^a-z0-9]/g, '');

@@ -4,7 +4,7 @@ import * as A from './vendor/astronomy.js';
 import { localizer, localEvent, makeSky, covered, LOCAL, WOW } from './events.js';
 import { shadow } from './record.js';
 import { clamp } from './rank.js';
-import { idOf, yearOf, words } from './names.js';
+import { idOf, yearOf, words, plain } from './names.js';
 
 const { Body } = A, DAY = 864e5, HOUR = 36e5, MIN = 6e4, RAD = Math.PI / 180, RE = 6378.137, FLAT = .99664719, RSUN = 695700, RMOON = 1737.4;
 const T = m => A.MakeTime(new Date(m)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(a[0], a[1], a[2]);
@@ -84,7 +84,7 @@ export function everything(place, files) {
     spot: async (lat, lon, ids) => { await named(ids); return spotOf(lat, lon, ids.map(local.get).filter(Boolean)); },
   };
 }
-const regions = new Intl.DisplayNames('en', { type: 'region' }), country = c => { try { return regions.of(c); } catch { return c; } }, plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const regions = new Intl.DisplayNames('en', { type: 'region' }), country = c => { try { return regions.of(c); } catch { return c; } };
 
 // the view of one event from everywhere, 0 to 1 (for a solar eclipse, the part of the Sun covered), rows from the north, and the best point
 export function viewOf(e) {

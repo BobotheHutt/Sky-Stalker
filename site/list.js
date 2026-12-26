@@ -1,9 +1,9 @@
 // Everything in the record: search, filters and order. The worker finds the words in the record first, so only what matches has to
 // be worked out for the place, a part at a time.
 import { $, DAY, HOUR, settings, follows, ask, fmt, row, esc } from './core.js';
-import { KINDS } from './names.js';
+import { KINDS, plain } from './names.js';
 
-const now = Date.now(), plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), url = new URLSearchParams(location.search);
+const now = Date.now(), url = new URLSearchParams(location.search);
 const PERIODS = { year: ['Next 12 months', 366], five: ['Next 5 years', 1827], all: ['All to come', 1e5], past: ['Past', 0] }, ORDERS = { soon: 'Soonest first', best: 'Most striking from here', rare: 'Rarest from here' };
 const f = { q: url.get('q') ?? '', kinds: new Set(url.has('kinds') ? url.get('kinds').split(',') : Object.keys(KINDS).filter(k => !settings.off.includes(k))), period: PERIODS[url.get('period')] ? url.get('period') : '', by: ORDERS[url.get('by')] ? url.get('by') : 'soon', min: url.has('min') ? Math.min(100, Math.max(0, +url.get('min') || 0)) : 30, here: url.get('here') === '1', mine: url.get('mine') === '1' };
 let found = [], done = false, turn = 0, limit = 60, ready = false, alive = () => true;

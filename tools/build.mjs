@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync, ex
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build, transform } from 'esbuild';
-import { title, what } from '../site/names.js';
+import { title, what, bare } from '../site/names.js';
 import { ceiling } from '../site/events.js';
 
 const root = new URL('../', import.meta.url), src = new URL('site/', root), out = new URL('_site/', root), MIN = 6e4, read = f => readFileSync(new URL(f, src)), mark = b => createHash('sha256').update(b).digest('hex').slice(0, 10);
@@ -18,7 +18,7 @@ const folder = (name, files) => { const h = createHash('sha256'); for (const [f,
 const { from, to, events } = JSON.parse(read('data/events.json')), slim = ({ id, ...e }) => ({ ...e, peak: e.peak / MIN }), years = {}; for (const e of events) (years[new Date(e.peak).getUTCFullYear()] ??= []).push(slim(e));
 for (let y = new Date(from).getUTCFullYear(); y < new Date(to).getUTCFullYear(); y++) years[y] ??= [];
 const later = events.filter(e => ceiling(e) >= .095).map(({ path, near, ...e }) => slim(e));             // what can tell when something as good returns
-const [zoneLine, ...cities] = read('data/places.txt').toString().split('\n'), zones = zoneLine.split('|'), letters = {}, squares = {}, bare = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const [zoneLine, ...cities] = read('data/places.txt').toString().split('\n'), zones = zoneLine.split('|'), letters = {}, squares = {};
 for (const line of cities) {
   const c = line.split('|'), [lat, lon] = [+c[3], +c[4]], row = [...c.slice(0, 5), zones[c[5]]].join('|'), k = bare(c[0]); (letters[/^[a-z]{2}/.test(k) ? k.slice(0, 2) : '_'] ??= []).push(row);
   const seen = new Set(), wide = Math.min(20, 2.7 / Math.max(.1, Math.cos(lat * Math.PI / 180)));      // in its own square, and in the ones it is within 300 km of

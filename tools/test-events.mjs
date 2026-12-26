@@ -5,7 +5,7 @@ import { vec, hor, turn } from '../site/sky.js';
 import { readFileSync } from 'node:fs';
 import { makeSky, faintest, localEvent, localizer, tonight, ceiling } from '../site/events.js';
 import { record } from '../site/record.js';
-import { idOf, yearOf } from '../site/names.js';
+import { idOf, yearOf, bare } from '../site/names.js';
 import { viewOf, span } from '../site/world.js';
 import { rank, order, auroraKp, auroraView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, e)).filter(e => re.test(e.title)); };
@@ -63,6 +63,7 @@ test('An event cut into files comes back whole: its id follows from what it is, 
   const a = Date.parse('2027-01-01'), b = a + 420 * DAY, whole = localizer({ lat: 51.5, lon: -.1 }, world), cut = localizer({ lat: 51.5, lon: -.1 }); cut.later(world.events.filter(e => ceiling(e) >= .095).map(({ path, near, ...e }) => e), world.to); cut.add(world.events.filter(e => e.peak > a - 10 * DAY && e.peak < b));
   assert.deepEqual(cut.range(a, b).map(e => [e.id, e.gap, e.more, e.there?.km]), whole.range(a, b).map(e => [e.id, e.gap, e.more, e.there?.km]));
 });
+test('Places are found as typed on a plain keyboard', () => { for (const [a, b] of [['Troms\u00f8', 'tromso'], ['\u0141\u00f3d\u017a', 'lodz'], ['S\u00e3o Paulo', 'sao paulo'], ['Gie\u00dfen', 'giessen'], ['\u0130zmir', 'izmir'], ['St. Louis', 'st louis']]) assert.equal(bare(a), bare(b)); });
 test('Earth view: the shading and the path agree with the exact calculation', () => {
   const find = id => world.events.find(e => e.id === id);
   for (const id of ['quadrantids-2027-01-04', 'jupiter-2027-02-11', 'solar-eclipse-2027-08-02']) { const e = find(id), v = viewOf(e), sun = e.type === 'solar'; for (let k = 0; k < 24; k++) { const x = k * 7 % v.w, y = 3 + k * 11 % (v.h - 6), o = localEvent(makeSky(90 - y * 180 / (v.h - 1), -180 + x * 360 / v.w), e), want = sun ? o.cover : o.wow, got = v.grid[y * v.w + x]; assert.ok(Math.abs(want - got) < .035, `${id} ${want} ${got}`); } }

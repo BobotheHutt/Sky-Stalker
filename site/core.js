@@ -1,6 +1,6 @@
 // What every view shares: the settings, the place, words for times and distances, the worker that knows the place, clouds, the
 // aurora, and the parts of the page around the view. app.js picks the view.
-import { KINDS } from './names.js';
+import { KINDS, plain, bare } from './names.js';
 import * as rules from './rank.js';
 
 // FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
@@ -118,10 +118,10 @@ $('kinds').onchange = () => change({ off: [...$('kinds').querySelectorAll('input
 $('reach').onchange = ev => change({ reach: ev.target.value });
 
 /* ---- the place. Home is kept in the settings; a place being visited lasts as long as this browser tab, and every view follows it ---- */
-const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), MOST = 5;
+const MOST = 5;
 const session = v => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(KEY)); v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch { /* storage off */ } return null; };
 // cities come in small files: by the first two letters of the name, and by where they are (squares of 5 degrees, with what lies just outside)
-const pieces = new Map(), bare = s => plain(s).replace(/[^a-z0-9]/g, ''), piece = name => { if (!pieces.has(name)) pieces.set(name, fetch(name).then(r => { if (r.status === 404) return []; if (!r.ok) throw new Error(r.status); return r.text().then(t => t.split('\n').map(l => l.split('|'))); }).catch(e => { pieces.delete(name); throw e; })); return pieces.get(name); };
+const pieces = new Map(), piece = name => { if (!pieces.has(name)) pieces.set(name, fetch(name).then(r => { if (r.status === 404) return []; if (!r.ok) throw new Error(r.status); return r.text().then(t => t.split('\n').map(l => l.split('|'))); }).catch(e => { pieces.delete(name); throw e; })); return pieces.get(name); };
 const city = ([name, country, state, lat, lon, tz]) => ({ name, country, state, lat: +lat, lon: +lon, tz, key: plain(name), bare: bare(name) });
 const zones = async () => json(FILES.zones), json = u => { if (!pieces.has(u)) pieces.set(u, fetch(u).then(r => r.json())); return pieces.get(u); };
 const apart = (lat, lon) => { const k = Math.cos(lat * Math.PI / 180); return c => (c.lat - lat) ** 2 + (((c.lon - lon + 540) % 360 - 180) * k) ** 2; };
