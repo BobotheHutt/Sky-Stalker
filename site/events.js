@@ -8,7 +8,7 @@
 //   title, what (one line), why (what you get here), gear, and the numbers the pictures are drawn from
 import * as A from './vendor/astronomy.js';
 import { SHOWERS } from './record.js';
-import { direction, clamp, ease } from './rank.js';
+import { direction, clamp, ease, count, UP } from './rank.js';
 import { title, what, nearness, isBig } from './names.js';
 
 const { Body } = A;
@@ -36,9 +36,11 @@ export function makeSky(lat, lon) {
 }
 
 // Faintest star visible overhead at a dark site, from the Moon's height and phase (sky brightness, then the usual limiting-magnitude formula)
-export function faintest(sky, m) {
+// site: how much brighter than a natural sky the place's own lights make it
+export const SITES = { dark: 1, suburb: 8, city: 40 };
+export function faintest(sky, m, site = 1) {
   const moon = sky.at(Body.Moon, m), sun = sky.at(Body.Sun, m);
-  let glow = 1;                                              // 1 = a natural dark sky, 21.8 mag per square arcsecond
+  let glow = site;                                              // 1 = a natural dark sky, 21.8 mag per square arcsecond
   if (moon.alt > 0) { const lit = A.Illumination(Body.Moon, T(m)).mag; glow += 32 * 10 ** (-0.4 * (lit + 12.7)) * Math.sin(moon.alt * RAD) ** 0.5; }
   if (sun.alt > -18) glow += 10 ** ((sun.alt + 18) / 3.2) - 1;
   const sb = 21.8 - 2.5 * Math.log10(glow);
@@ -120,7 +122,7 @@ const LOCAL = {
   meteor(sky, e) {
     const s = SHOWERS[e.name]; let top = 0, time = sky.nightOf(e.peak); const c = time;
     for (let n = -2; n <= 2; n++) for (let k = -36; k <= 36; k++) { const m = c + n * DAY + k * 15 * MIN, r = meteorRate(sky, s, e.peak, m); if (r > top) { top = r; time = m; } }
-    const h = sky.fixed(s.ra, s.dec, time), moon = sky.at(Body.Moon, time), lit = Math.round(A.Illumination(Body.Moon, T(time)).phase_fraction * 100), n = top < 1.5 ? 'about one meteor' : `about ${top < 20 ? Math.round(top) : Math.round(top / 5) * 5} meteors`, here = top > .5;
+    const h = sky.fixed(s.ra, s.dec, time), moon = sky.at(Body.Moon, time), lit = Math.round(A.Illumination(Body.Moon, T(time)).phase_fraction * 100), n = `about ${count(top)}`, here = top > .5;
     return {
       time, here, rate: top, radiant: [s.ra, s.dec], alt: h.alt, az: h.az, wow: here ? .5 * (1 - Math.exp(-top / 55)) : 0, gear: 'Your eyes, and 20 minutes to get used to the dark',
       why: here ? `At its best, ${n} an hour from a dark place. ${moon.alt > 0 && lit > 25 ? `The Moon is up and ${lit}% lit, which hides the faint ones.` : 'The Moon does not interfere.'}` : 'The point the meteors come from does not rise in a dark sky here.',
@@ -182,7 +184,7 @@ export function tonight(sky, now) {
   const start = sky.at(Body.Sun, now).alt < -1 ? sky.nightOf(now) : [0, 1].map(n => sky.nightOf(now) + n * DAY).find(m => m > now), next = (d, alt, from) => { const q = A.SearchAltitude(Body.Sun, sky.obs, d, T(from), 1, alt); return q && ms(q); };
   const set = A.SearchRiseSet(Body.Sun, sky.obs, -1, T(start - DAY / 2), 1), rise = A.SearchRiseSet(Body.Sun, sky.obs, +1, T(start), 1), up = [];
   for (const b of [Body.Moon, Body.Venus, Body.Jupiter, Body.Mars, Body.Saturn]) {
-    let best = null; for (let m = Math.max(start - 9 * 60 * MIN, now); m <= start + 9 * 60 * MIN; m += 10 * MIN) { if (sky.at(Body.Sun, m).alt > -6) continue; const p = sky.at(b, m); if (p.alt > 10 && (!best || p.alt > best.alt + .01)) best = { body: b, time: m, alt: p.alt, dir: direction(p.az), from: best?.from ?? m }; if (p.alt > 10 && best) best.to = m; }
+    let best = null; for (let m = UP.first(Math.max(start - 9 * 60 * MIN, now)); m <= start + 9 * 60 * MIN; m += UP.step) { if (sky.at(Body.Sun, m).alt > UP.sun) continue; const p = sky.at(b, m); if (p.alt >= UP.alt && (!best || p.alt > best.alt + .01)) best = { body: b, time: m, alt: p.alt, dir: direction(p.az), from: best?.from ?? m }; if (p.alt >= UP.alt && best) best.to = m; }
     if (best) up.push(best);
   }
   const dark = []; for (let m = now - now % (60 * MIN); m < now + 3 * DAY; m += 60 * MIN) if (sky.at(Body.Sun, m).alt < -10) dark.push(m);

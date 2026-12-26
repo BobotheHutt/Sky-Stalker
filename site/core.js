@@ -56,12 +56,6 @@ export function calendar(e) {
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}, ${rules.height(e.alt)}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `${e.id}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-// the sky view, its code and the stars load when it is opened, never with the page
-export async function look(b, e) {
-  const was = b.innerHTML; b.disabled = true; b.textContent = 'Opening\u2026';
-  try { const [m, x] = await Promise.all([import('./look.js'), import('./events.js')]); await m.open({ sky: x.makeSky(place.lat, place.lon), fmt, clock }, e); b.innerHTML = was; } catch { b.textContent = 'Could not open. Try again'; } b.disabled = false;
-}
-
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */
 let worker, calls = 0, page = null; const waiting = new Map();
 const here = async (q, args) => { page ??= (await import('./events.js')).localizer(place, world); return page[q](...args); };
@@ -155,7 +149,6 @@ async function guess() {
 }
 
 
-$('skyBtn').onclick = () => look($('skyBtn'));
 document.addEventListener('click', ev => {
   const d = ev.target.closest?.('dialog'); if (ev.target.closest?.('[data-close]') || (ev.target === d && d.open)) d.close();
   const f = ev.target.closest?.('[data-follow]')?.dataset.follow; if (f) change({ follow: follows(f) ? settings.follow.filter(x => x !== f) : [...settings.follow, f] });

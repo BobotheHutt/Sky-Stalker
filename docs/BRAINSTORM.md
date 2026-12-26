@@ -17,8 +17,8 @@ Last updated 2026-12-26.
 ## Order of work
 
 1. Event record and front page: built 2026-12-26.
-2. **Event pages and the list of all events: built 2026-12-26, waiting for the owner's reaction.** The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events) is one record in the browser, ready to move into an account.
-3. Sky view: tonight first, popups, switches. The present one is the older full-screen sky.
+2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events, Sky view switches) is one record in the browser, ready to move into an account.
+3. **Sky view: built 2026-12-26 at `/sky`, waiting for the owner's reaction.** Tonight first, or the night of an event (`/sky?event=<id>`), a card for anything tapped, switches.
 4. Earth view.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
 
@@ -31,6 +31,7 @@ One record per event, read by every display. GitHub does heavy jobs, Cloudflare 
 - **The order of the front page** is an algorithm (owner, 2026-12-26: not as simple as a rank), in `site/rank.js`: score = view x travel x time x rarity x clouds, with staying home and going there scored apart, what is switched off left out, and repeats of a kind counting for less. How far the visitor would travel is a setting. The path of every eclipse is in the record, for distances now and Earth view later. The numbers inside it (how striking each kind is, how fast interest fades with distance and time) are Claude's judgments, waiting for the owner's reaction. `node tools/dump.mjs <lat> <lon>` prints every part of every score.
 - **Meteor showers** (`SHOWERS` in `site/record.js`): checked 2026-12-26 against the International Meteor Organization's 2027 calendar and corrected. How fast each fades around its peak (`B`) is not in that calendar and is still unchecked. The calendar lists more showers of 5 or more an hour, for the full list. It also names possible extra Leonid activity on November 17 to 20, 2027.
 - **Meteor counts in twilight** look too low (Oslo in August gives about 20 an hour for the Perseids). The sky brightness formula in `faintest()` is untested.
+- **Sky view's "Lights around you"** (dark, suburb, city): the visitor picks it, and how many stars each shows is an estimate. Light pollution data for each place has not been looked for. The clouds drawn in the sky show the forecast amount; their shapes mean nothing.
 - **Aurora:** the Kp needed at a place is a simple estimate from magnetic latitude, and the chance curve around it is Claude's guess. Untested.
 - **Clouds** exist only for the US (National Weather Service). Outside it the page says there is no forecast. NOAA's GFS is the candidate for elsewhere; its accuracy there is untested.
 - **Comet brightness** records come mostly from amateur observers, against EarthTracker's rule of no personal reports. Claude suggests allowing organized, credited measurements. The owner has set this aside until the design is right.

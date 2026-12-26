@@ -4,7 +4,7 @@ const dir = process.argv[2] + '/', f = n => JSON.parse(readFileSync(dir + n)), r
 const names = f('starnames.json'), stars = f('stars.6.json').features.map(s => {
   const [ra, dec] = s.geometry.coordinates, m = s.properties.mag, n = m < 2.1 && names[s.id]?.name; return [r(ra), d(dec), m, d(+s.properties.bv || 0.4), ...(n ? [n] : [])];
 }).filter(s => s[2] < 6.01).sort((a, b) => a[2] - b[2]);
-const lines = f('constellations.lines.json').features.flatMap(c => c.geometry.coordinates.map(l => l.flatMap(([a, b]) => [r(a), d(b)])));
-const cons = f('constellations.json').features.map(c => [r(c.geometry.coordinates[0]), d(c.geometry.coordinates[1]), c.properties.name, +c.properties.rank]);
+const figures = f('constellations.json').features, lines = f('constellations.lines.json').features.flatMap(c => c.geometry.coordinates.map(l => [figures.findIndex(x => x.id === c.id), ...l.flatMap(([a, b]) => [r(a), d(b)])]));      // each line starts with the number of its constellation
+const cons = figures.map(c => [r(c.geometry.coordinates[0]), d(c.geometry.coordinates[1]), c.properties.name, +c.properties.rank, c.id]);
 writeFileSync(new URL('../site/data/stars.json', import.meta.url), JSON.stringify({ stars, lines, cons }));
 console.log(stars.length, 'stars', stars.filter(s => s[4]).map(s => s[4]).join(', '), lines.length, cons.length);
