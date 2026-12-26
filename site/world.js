@@ -28,27 +28,30 @@ function quickSky(lat, lon) {
 
 /* ---- solar eclipses ---- */
 // n is straight up there; the air lifts the Sun by about half a degree, so it is in view until it is that far below the horizon
-function faces(p, S, M, n) { const u = sub(S, p), v = sub(M, p), a = len(u), b = len(v), x = [u[0] / a - v[0] / b, u[1] / a - v[1] / b, u[2] / a - v[2] / b]; return { s: Math.asin(RSUN / a), m: Math.asin(RMOON / b), d: 2 * Math.asin(len(x) / 2), up: dot(u, n) / a > -.0099 }; }
+function faces(p, S, M, n) { const u = sub(S, p), v = sub(M, p), a = len(u), b = len(v), x = [u[0] / a - v[0] / b, u[1] / a - v[1] / b, u[2] / a - v[2] / b]; return { s: Math.asin(RSUN / a), m: Math.asin(RMOON / b), d: 2 * Math.asin(len(x) / 2), high: dot(u, n) / a + .0099, up: dot(u, n) / a > -.0099 }; }
 function eclipse(e) {
   const step = 4 * MIN, t0 = Math.round(e.peak / MIN) * MIN, all = []; for (let k = -54; k <= 54; k++) all.push([fixed(Body.Sun, t0 + k * step), fixed(Body.Moon, t0 + k * step)]);
   const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-  // from one place: the most of the Sun covered while it is up, and how far inside the path the place is (above 0: total or annular there)
+  // from one place: the most of the Sun covered while it is up; how far inside the path the place is (above 0: total or annular there, also when only at
+  // sunrise or sunset); and, whether the Sun is up or not, the most of it covered (deep) and how high it is then (high, above 0: up)
   return (lat, lon) => {
-    const p = ground(lat, lon), n = upAt(lat, lon); let best = 0, low = 9, at = 0, was = null; for (let k = 0; k < all.length; k++) { const f = faces(p, ...all[k], n); if (was && was.up !== f.up && Math.min(was.d, f.d) < .012) { let a = k - 1, b = k; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (on(m).up === was.up) a = m; else b = m; } const q = on(f.up ? b : a); best = Math.max(best, covered(q.s, q.m, q.d)); } was = f; if (f.d < low) { low = f.d; at = k; } if (f.up) best = Math.max(best, covered(f.s, f.m, f.d)); }
+    const p = ground(lat, lon), n = upAt(lat, lon); let best = 0, low = 9, at = 0, was = null, inner = -1; for (let k = 0; k < all.length; k++) { const f = faces(p, ...all[k], n); if (was && was.up !== f.up && Math.min(was.d, f.d) < .012) { let a = k - 1, b = k; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (on(m).up === was.up) a = m; else b = m; } const q = on(f.up ? b : a); best = Math.max(best, covered(q.s, q.m, q.d)); inner = Math.max(inner, Math.abs(q.m - q.s) - q.d); } was = f; if (f.d < low) { low = f.d; at = k; } if (f.up) best = Math.max(best, covered(f.s, f.m, f.d)); }
+    if (low > .016) return { cover: best, inside: -1, deep: 0, high: 0 };      // the two never come near each other there
     function on(x) { const k = clamp(Math.floor(x), 0, all.length - 2), f = x - k; return faces(p, mix(all[k][0], all[k + 1][0], f), mix(all[k][1], all[k + 1][1], f), n); }
     let a = Math.max(0, at - 2), b = Math.min(all.length - 1, at + 2); for (let i = 0; i < 26; i++) { const u = a + (b - a) * .382, v = a + (b - a) * .618; if (on(u).d < on(v).d) b = v; else a = u; }
-    const f = on((a + b) / 2); if (f.up) best = Math.max(best, covered(f.s, f.m, f.d)); return { cover: best, inside: f.up ? Math.abs(f.m - f.s) - f.d : -1 };
+    const f = on((a + b) / 2); if (f.up) best = Math.max(best, covered(f.s, f.m, f.d)); return { cover: best, inside: Math.max(inner, f.up ? Math.abs(f.m - f.s) - f.d : -1), deep: covered(f.s, f.m, f.d), high: f.high };
   };
 }
-// the path as a band: from each point of its center line, out to both sides until the eclipse there is only partial
+// the path as a band: from each point of its center line, out to both sides until the eclipse there is only partial. The shadow races at the ends of its
+// path, so the points are taken by distance and not by time; and past the end of the center line the band goes on, to where the Sun rises or sets
 function band(e) {
-  if (!e.path) return null; const see = eclipse(e), line = shadow(e.peak, 2), left = [], right = [], wrap = d => ((d + 540) % 360) - 180, go = (lat, lon, az, km) => { const d = km / 6371, a = lat * RAD, s = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(az)); return [s / RAD, lon + Math.atan2(Math.sin(az) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(s)) / RAD]; };
-  let last = null; const mid = [];
-  for (let i = 0; i < line.length; i++) {
-    const [lat, lon0] = line[i], lon = last === null ? lon0 : last + wrap(lon0 - last); last = lon; mid.push([lon, lat]); const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], az = Math.atan2(wrap(b[1] - a[1]) * Math.cos(lat * RAD), b[0] - a[0]);
-    for (const [side, out] of [[-1, left], [1, right]]) { let lo = 0, hi = 600; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2, q = go(lat, lon, az + side * Math.PI / 2, m); if (see(...q).inside > 0) lo = m; else hi = m; } const q = go(lat, lon, az + side * Math.PI / 2, lo); out.push([q[1], q[0]]); }
-  }
-  const ring = [...left, ...right.reverse()]; return { line: mid, ring: [...ring, ring[0]] };
+  if (!e.path) return null; const see = eclipse(e), wrap = d => ((d + 540) % 360) - 180, go = (lat, lon, az, km) => { const d = km / 6371, a = lat * RAD, s = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(az)); return [s / RAD, lon + Math.atan2(Math.sin(az) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(s)) / RAD]; };
+  const apart = (a, b) => 111 * Math.hypot(a[0] - b[0], wrap(a[1] - b[1]) * Math.cos(a[0] * RAD)), toward = (a, b) => Math.atan2(wrap(b[1] - a[1]) * Math.cos(a[0] * RAD), b[0] - a[0]), fine = shadow(e.peak, .05), line = [fine[0]]; for (const p of fine) if (apart(p, line.at(-1)) > 70) line.push(p); if (apart(line.at(-1), fine.at(-1)) > 5) line.push(fine.at(-1));
+  for (let i = 1; i < line.length; i++) line[i] = [line[i][0], line[i - 1][1] + wrap(line[i][1] - line[i - 1][1])];
+  // how far one can go from a point in a direction and still be inside
+  const reach = ([lat, lon], az, step, most) => { let lo = 0; while (lo < most && see(...go(lat, lon, az, lo + step)).inside > 0) lo += step; let hi = lo + step; for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (see(...go(lat, lon, az, m)).inside > 0) lo = m; else hi = m; } return go(lat, lon, az, lo); };
+  const way = line.map((_, i) => toward(line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)])), sides = [-1, 1].map(k => line.map((p, i) => reach(p, way[i] + k * Math.PI / 2, 80, 600))), cap = (p, az) => Array.from({ length: 35 }, (_, k) => reach(p, az + (k - 17) * 5 * RAD, 30, 2400));
+  const flip = l => l.map(([lat, lon]) => [lon, lat]), [left, right] = sides; return { line: flip(line), left: flip(left), right: flip(right), ring: flip([...left, ...cap(line.at(-1), way.at(-1)), ...[...right].reverse(), ...cap(line[0], way[0] + Math.PI), left[0]]) };
 }
 
 /* ---- when an event is under way anywhere ---- */
@@ -90,9 +93,9 @@ const regions = new Intl.DisplayNames('en', { type: 'region' }), country = c => 
 
 // the view of one event from everywhere, 0 to 1 (for a solar eclipse, the part of the Sun covered), rows from the north, and the best point
 export function viewOf(e) {
-  const sun = e.type === 'solar', w = sun ? 180 : 36, h = sun ? 91 : 37, grid = new Float32Array(w * h), see = sun && eclipse(e); let best = [0, 0, -1];
-  if (e.type !== 'moon') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lat = clamp(90 - y * 180 / (h - 1), -89.5, 89.5), lon = -180 + x * 360 / w, v = sun ? see(lat, lon).cover : LOCAL[e.type](quickSky(lat, lon), e).wow; grid[y * w + x] = v; if (v > best[2] + 1e-6) best = [lat, lon, v]; }
-  return { w, h, grid, best, band: sun ? band(e) : null };
+  const sun = e.type === 'solar', w = sun ? 240 : 36, h = sun ? 121 : 37, grid = new Float32Array(w * h), deep = sun && new Float32Array(w * h), high = sun && new Float32Array(w * h), see = sun && eclipse(e); let best = [0, 0, -1];
+  if (e.type !== 'moon') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lat = clamp(90 - y * 180 / (h - 1), -89.5, 89.5), lon = -180 + x * 360 / w, q = sun && see(lat, lon), v = sun ? q.cover : LOCAL[e.type](quickSky(lat, lon), e).wow; grid[y * w + x] = v; if (sun) { deep[y * w + x] = q.deep; high[y * w + x] = q.high; } if (v > best[2] + 1e-6) best = [lat, lon, v]; }
+  return { w, h, grid, deep, high, best, band: sun ? band(e) : null };
 }
 function spotOf(lat, lon, events) {
   const sky = makeSky(lat, lon), e = events.map(e => ({ ...localEvent(sky, e) })).sort((a, b) => b.wow - a.wow)[0]; if (!e) return null;
