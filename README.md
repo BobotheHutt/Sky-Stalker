@@ -13,6 +13,7 @@ A static site, built by one script (`npm ci && npm run build`) into `_site/`.
 | `site/art.js` | The pictures, drawn from each event's own numbers |
 | `site/names.js` | What each event is called and what it is, and the words a search looks through |
 | `site/app.js`, `site/core.js` | Starts the page; the settings, place, times, clouds and aurora every view shares, and moving from page to page |
+| `site/about.html` | The About page: what is inside, the sources, how it works, privacy |
 | `site/pages.js` | The addresses and names of the pages |
 | `site/sheet.js` | The page of one event, written at build time with the words everyone gets, and again on the page with the picture and the local facts |
 | `site/front.js`, `site/list.js`, `site/event.js` | The front page, all events, one event |

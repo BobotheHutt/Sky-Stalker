@@ -126,7 +126,6 @@ export const footer = home => { const f = document.querySelector('footer'); home
 
 function around() {
   $('placeName').textContent = place?.name ?? 'Set location'; const away = !!settings.place && !same(place, settings.place); $('homeBtn').hidden = !away; if (away) { $('homeBtn').lastElementChild.textContent = `Back to ${settings.place.name}`; $('homeBtn').title = `Back to ${settings.place.name}`; }
-  $('tzNote').textContent = place ? `Times are for ${place.name}: ${fmt(Date.now(), { timeZoneName: 'long' }).split(', ').pop().replace(/^GMT.*/, 'local time')}.` : ''; $('tzNote').hidden = !place;
 }
 // a view that is about one place, when none is set
 function askPlace() { $('view').innerHTML = `<div class="needs"><h1>${view.NEEDS.title}</h1><p>${view.NEEDS.why}</p><button class="main">Set location</button></div>`; $('view').querySelector('button').onclick = () => $('placeBtn').click(); }

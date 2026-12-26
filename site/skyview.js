@@ -37,7 +37,7 @@ function build() {
 <div class="skybar"><ol id="up" aria-label="In the sky this night"></ol><div class="skyrow"><button id="prev" aria-label="Night before">\u2039</button><b id="when"></b><button id="next" aria-label="Night after">\u203a</button><button id="play">Play</button><button id="now">Tonight</button></div><input type="range" id="time" step="${STEP}" aria-label="Time of night"><div id="cloudbar" hidden></div></div></div>`;
   view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show();
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
-  footer($('switches'));      // the sky fills the page, so the credits live with the switches
+  footer($('switches'));      // the sky fills the page, so the way to the About page is with the switches
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
   $('cloudy').onclick = () => change({ sky: { ...settings.sky, clouds: !show().clouds } });
   $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) close(); };

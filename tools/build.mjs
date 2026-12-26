@@ -38,7 +38,7 @@ cpSync(new URL('vendor/maplibre-6.23.1/', src), new URL('f/maplibre-6.23.1/', ou
 
 /* ---- code and styles ---- */
 // the page and its worker are built together, so what both use is one file; the worker's name goes in the page, not in the code
-const app = (await build({ entryPoints: ['app.js', 'worker.js'].map(f => new URL(f, src).pathname), bundle: true, splitting: true, format: 'esm', minify: true, target: 'es2022', charset: 'utf8', define: { FILES: JSON.stringify(FILES) }, metafile: true, write: false, outdir: new URL('f/', out).pathname, entryNames: '[name].[hash]', chunkNames: '[name].[hash]', legalComments: 'eof' }));
+const app = (await build({ entryPoints: ['app.js', 'worker.js'].map(f => new URL(f, src).pathname), bundle: true, splitting: true, loader: { '.html': 'text' }, format: 'esm', minify: true, target: 'es2022', charset: 'utf8', define: { FILES: JSON.stringify(FILES) }, metafile: true, write: false, outdir: new URL('f/', out).pathname, entryNames: '[name].[hash]', chunkNames: '[name].[hash]', legalComments: 'eof' }));
 for (const o of app.outputFiles) { writeFileSync(o.path, o.contents); kept.push(o.path.slice(out.pathname.length)); }
 const entry = (r, name) => Object.entries(r.metafile.outputs).find(([, o]) => o.entryPoint?.endsWith(`site/${name}`)), web = p => '/' + p.slice(p.indexOf('_site/') + 6);
 const main = entry(app, 'app.js')[0], worker = web(entry(app, 'worker.js')[0]);
@@ -47,7 +47,7 @@ const fonts = Object.fromEntries(['bricolage-latin.woff2', 'bricolage-accents.wo
 
 /* ---- pages ---- */
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), swap = (s, a, b) => { if (!a.test(s)) throw new Error(`not in index.html: ${a}`); return s.replace(a, () => b); };
-const VIEW = { front: 'front.js', list: 'list.js', event: 'event.js', sky: 'skyview.js', earth: 'earth.js' }, shell = view => { let s = swap(read('index.html').toString(), /"\/app\.css"/, `"${css}"`); s = swap(s, /"\/vendor\/bricolage-latin\.woff2"/, `"${fonts['bricolage-latin.woff2']}"`); s = swap(s, /"\/app\.js"/, `"${web(main)}"`); s = swap(s, / data-view="front"/, ` data-worker="${worker}" data-view="front"`); return swap(s, /<\/head>/, `${needs(VIEW[view]).map(p => `<link rel="modulepreload" href="${p}">`).join('\n')}\n</head>`); }, shells = {};
+const VIEW = { front: 'front.js', list: 'list.js', event: 'event.js', sky: 'skyview.js', earth: 'earth.js', about: 'about.js' }, shell = view => { let s = swap(read('index.html').toString(), /"\/app\.css"/, `"${css}"`); s = swap(s, /"\/vendor\/bricolage-latin\.woff2"/, `"${fonts['bricolage-latin.woff2']}"`); s = swap(s, /"\/app\.js"/, `"${web(main)}"`); s = swap(s, / data-view="front"/, ` data-worker="${worker}" data-view="front"`); return swap(s, /<\/head>/, `${needs(VIEW[view]).map(p => `<link rel="modulepreload" href="${p}">`).join('\n')}\n</head>`); }, shells = {};
 function page({ path, name, text, view, id, body }) {
   let s = shells[view] ??= shell(view); if (name) { s = swap(s, /<title>.*?<\/title>/, `<title>${esc(name)}</title>`); s = swap(s, /(?<=<meta name="description" content=").*?(?=")/, esc(text)); s = swap(s, /(?<=property="og:title" content=").*?(?=")/, esc(name)); s = swap(s, /(?<=property="og:description" content=").*?(?=")/, esc(text));
     s = swap(s, /(?<=rel="canonical" href="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, /(?<=property="og:url" content="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, / data-view="front"/, ` data-view="${view}"${id ? ` data-id="${id}"` : ''}`); s = swap(s, / aria-current="page"/, ''); }
@@ -59,17 +59,18 @@ cpSync(new URL('favicon.svg', src), new URL('favicon.svg', out)); mkdirSync(new 
 page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every eclipse, meteor shower, planet, close pair and full moon to 2041.' });
 page({ path: 'sky', view: 'sky', name: PAGES.sky[1], text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
 page({ path: 'earth', view: 'earth', name: PAGES.earth[1], text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
+page({ path: 'about', view: 'about', name: PAGES.about[1], text: 'What SkyStalker shows, how it is worked out, and where the data comes from.', body: read('about.html').toString() });
 page({ path: 'event/aurora', view: 'event', id: 'aurora', name: nameOf({ type: 'aurora' }), text: 'How likely the aurora is from where you are in the next three days.' });
 for (const e of events) {
   const say = o => new Date(e.peak).toLocaleString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', ...o }), d = say();
   page({ path: `event/${e.id}`, view: 'event', id: e.id, name: nameOf(e), text: `${d}. ${story(e)}`, body: sheet(e, { on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
 }
 // for search engines: every page there is
-const all = ['', 'events', 'earth', 'sky', 'event/aurora', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+const all = ['', 'events', 'earth', 'sky', 'about', 'event/aurora', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(new URL('robots.txt', out), 'User-agent: *\nAllow: /\nSitemap: https://skystalker.net/sitemap.xml\n');
 
 /* ---- everything in /f/ may be kept for good by browsers and Cloudflare, so the list of it stays outside.
    the live version's code stays for pages that are open, or held by a cache, while this one goes out ---- */
 const live = process.argv[2]; let old = 0; writeFileSync(new URL('files.json', out), JSON.stringify(kept));
 if (live) try { const list = await (await fetch(`${live}/files.json`, { signal: AbortSignal.timeout(15000) })).json(); await Promise.all(list.filter(p => /^f\/[\w.-]+$/.test(p) && !existsSync(new URL(p, out))).map(async p => { const r = await fetch(`${live}/${p}`, { signal: AbortSignal.timeout(20000) }); if (r.ok) { writeFileSync(new URL(p, out), Buffer.from(await r.arrayBuffer())); old++; } })); } catch (e) { console.log('the live version could not be read:', e.message); }
-console.log(events.length + 5, 'pages,', readdirSync(new URL('f/', out)).length, 'files and folders in f/,', old, 'kept from the live version');
+console.log(events.length + 6, 'pages,', readdirSync(new URL('f/', out)).length, 'files and folders in f/,', old, 'kept from the live version');

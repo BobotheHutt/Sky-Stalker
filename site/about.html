@@ -1,0 +1,83 @@
+<div class="about">
+<h1>About SkyStalker</h1>
+<p class="lede">SkyStalker shows what is coming in the sky: eclipses, meteor showers, planets, the Moon and aurora. Every event is worked out for the whole Earth. With a location set, it also tells when and where to look from there, and how likely the clouds are to be in the way.</p>
+
+<details open><summary><h2>What's inside</h2></summary>
+<div class="cards">
+
+<details><summary><b>Events</b><span>Every eclipse, shower, planet, close pair and full moon to 2041</span><i class="ours"></i></summary>
+<p>The dates and positions are calculated from the motions of the Sun, the Moon and the planets with Astronomy Engine. The dates of meteor showers follow from where the Earth is on its orbit, with the values that the International Meteor Organization publishes.</p>
+<p class="tags"><span class="ours">our calculation</span></p></details>
+
+<details><summary><b>The front page</b><span>The great ones first, then what can be seen from your location</span><i class="ours"></i></summary>
+<p>The first section is the same for everyone. Its order comes from how striking an event is where it is best, and how soon it happens. The second is for your location: how striking it is there, how soon, and the chance through the clouds. The third holds the rest, where rare events count for more.</p>
+<p>How striking an event is, is a judgment. A total solar eclipse is at the top of the scale.</p>
+<p class="tags"><span class="ours">our calculation</span></p></details>
+
+<details><summary><b>Meteor counts</b><span>How many an hour, from a dark place</span><i class="ours"></i></summary>
+<p>The counts start from the rate that the International Meteor Organization gives for a perfect sky. They are lowered for the height of the point the meteors come from, for the Moon's light, and for the hours between the peak and the time you can look. They are estimates for one person, away from city lights.</p>
+<p class="tags"><span class="ours">our calculation</span></p></details>
+
+<details><summary><b>Eclipse paths</b><span>Where the Sun is covered, and which countries the path crosses</span><i class="ours"></i></summary>
+<p>The path is worked out from the shadow of the Moon on the Earth's surface, and compared with the borders of countries. The distance to the path is measured to its nearest edge.</p>
+<p class="tags"><span class="ours">our calculation</span></p></details>
+
+<details><summary><b>Clouds, the next 7 days</b><span>How much of the sky, and how thick</span><i class="ok"></i><i class="exp"></i></summary>
+<p>In the United States the forecast is NOAA's National Blend of Models. Everywhere else it is NOAA's global model. Both are corrected with what airports report about the sky, and the global one leans toward what is usual for the place and month as the days ahead grow. It is updated four times a day.</p>
+<p>Low and middle cloud hides everything. High, thin cloud hides meteors and faint stars, and lets the Moon and bright planets through, so each event has a chance of its own.</p>
+<p class="tags"><span class="ok">official data</span> <span class="exp">experimental</span></p></details>
+
+<details><summary><b>Clouds, the next hours</b><span>From satellite images, outside the United States</span><i class="exp"></i></summary>
+<p>Once an hour the newest satellite image is carried forward along the way its clouds are moving, and mixed into the forecast. Its share is largest in the first hours and gone after 12.</p>
+<p><b>The method:</b> dense optical flow in both directions, semi-Lagrangian advection, and blending with the forecast by the time ahead.</p>
+<p class="tags"><span class="exp">experimental</span></p></details>
+
+<details><summary><b>The usual chance</b><span>For events more than 7 days away</span><i class="exp"></i></summary>
+<p>No forecast reaches that far, so the page gives what is usual for that place, month and time of day. It is the average of the same chance over almost five years of NOAA's global forecasts.</p>
+<p class="tags"><span class="exp">experimental</span></p></details>
+
+<details><summary><b>Aurora</b><span>The storm forecast, and how far it reaches</span><i class="ok"></i><i class="ours"></i></summary>
+<p>NOAA forecasts the strength of storms in the Earth's magnetic field for the next three days as a number from 0 to 9, called Kp. The stronger the storm, the farther from the poles the aurora reaches. The page compares that reach with your location's distance from the magnetic pole.</p>
+<p class="tags"><span class="ok">official data</span> <span class="ours">our calculation</span></p></details>
+
+<details><summary><b>Sky view</b><span>The sky from your location, through any night</span><i class="ours"></i></summary>
+<p>Stars, planets and the Moon are drawn where they are at the time shown. Clouds are drawn with the amount and thickness that are forecast. Where they stand in the picture is not known.</p>
+<p class="tags"><span class="ours">our calculation</span></p></details>
+
+<details><summary><b>Earth view</b><span>Where each event can be seen</span><i class="ours"></i></summary>
+<p>A globe with day and night, city lights, the paths of eclipses, the aurora, and shading for how good the view of an event is from every place.</p>
+<p class="tags"><span class="ours">our calculation</span></p></details>
+
+</div>
+<p class="legend">The tags show whose work each part is. <span class="ok">official data</span> comes from the agency. <span class="ours">our calculation</span> is worked out here from known positions or official data. <span class="exp">experimental</span> is SkyStalker's own forecasting.</p>
+</details>
+
+<details open><summary><h2>Where the data comes from</h2></summary>
+<ul>
+<li><b>Positions of the Sun, Moon and planets:</b> <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>.</li>
+<li><b>Meteor showers:</b> <a href="https://www.imo.net/">International Meteor Organization</a>.</li>
+<li><b>Cloud forecasts:</b> NOAA National Blend of Models and Global Forecast System, through the <a href="https://registry.opendata.aws/">AWS Open Data Registry</a>. In the United States, the <a href="https://www.weather.gov/">National Weather Service</a> when ours cannot be read.</li>
+<li><b>Satellite images:</b> NOAA <a href="https://registry.opendata.aws/noaa-gmgsi">Global Mosaic of Geostationary Satellite Imagery</a>, which joins American, Japanese and European satellites.</li>
+<li><b>Airport reports behind the cloud corrections:</b> <a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a>.</li>
+<li><b>Aurora:</b> <a href="https://www.swpc.noaa.gov/">NOAA Space Weather Prediction Center</a>.</li>
+<li><b>Stars and constellations:</b> <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>.</li>
+<li><b>Cities and ZIP codes:</b> <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</li>
+<li><b>Place search and names:</b> <a href="https://nominatim.org/">Nominatim</a>, data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</li>
+<li><b>The map on Earth view:</b> <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Drawn with <a href="https://maplibre.org/">MapLibre GL JS</a>.</li>
+<li><b>Land and borders:</b> <a href="https://www.naturalearthdata.com/">Natural Earth</a>. <b>City lights:</b> <a href="https://earthobservatory.nasa.gov/">NASA</a>.</li>
+</ul></details>
+
+<details><summary><h2>How it works</h2></summary>
+<ul>
+<li><b>GitHub does the heavy computing.</b> Four times a day it reads NOAA's newest forecasts and makes the clouds for the whole Earth, and once an hour it reads the newest satellite images.</li>
+<li><b>Cloudflare keeps it on time and close to you.</b> It starts each job, refreshes the aurora forecast, remembers the names of places, and serves it all from a data center near you.</li>
+<li><b>Your browser does the rest.</b> What can be seen from your location is worked out on your device, and the sky and the globe are drawn there.</li>
+<li><b>When something is late,</b> the last good forecast stays.</li>
+</ul></details>
+
+<h2>Privacy</h2>
+<p>Your location, the events you follow and your settings are saved in your browser. For the cloud forecast, your browser asks our storage at Cloudflare for the piece of the map around your location. Places you search for beyond our own list, and spots you pick on the globe, go to our service at Cloudflare or to Nominatim to look up their names. The map on Earth view comes from OpenFreeMap. Visit statistics are totals, from Cloudflare Web Analytics.</p>
+
+<h2>Project</h2>
+<p>SkyStalker is an independent, experimental project, built in the open. The code, the design and the test results are at <a href="https://github.com/BobotheHutt/sky-stalker">github.com/BobotheHutt/sky-stalker</a>. Its sibling for the weather is <a href="https://weatherwatcher.net/">WeatherWatcher</a>.</p>
+</div>

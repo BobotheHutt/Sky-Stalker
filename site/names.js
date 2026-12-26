@@ -2,7 +2,7 @@
 // place calculations all take their words from here.
 import { count } from './rank.js';
 
-export const KINDS = { solar: 'Solar eclipses', lunar: 'Lunar eclipses', meteor: 'Meteor showers', planet: 'Planets at their best', pair: 'Close pairs', moon: 'Full moons', aurora: 'Aurora' };
+export const KINDS = { solar: 'Solar eclipses', lunar: 'Lunar eclipses', meteor: 'Meteor showers', planet: 'Planets', pair: 'Close pairs', moon: 'Full moons', aurora: 'Aurora' };
 const the = b => b === 'Moon' ? 'the Moon' : b, cap = s => s[0].toUpperCase() + s.slice(1), side = e => e.side === 'evening' ? 'after sunset' : 'before sunrise';
 const NAMES = ['Wolf', 'Snow', 'Worm', 'Pink', 'Flower', 'Strawberry', 'Buck', 'Sturgeon', 'Corn', 'Hunter\u2019s', 'Beaver', 'Cold'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // the id a new event gets, from what it is and the day of its peak. It is its page's address, so it stays as it is in the record for good, also

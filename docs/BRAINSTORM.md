@@ -96,6 +96,8 @@ Measured on real GFS runs:
 - **Kinds of event** are a bar of switches under the header on the front page, not a setting (owner).
 - **On Sky view and Earth view** the button with two sliders is "Show or hide", for what that view draws.
 
+**The About page, built (2026-12-26)** after WeatherWatcher's: `site/about.html`. The sources, how it works and privacy are there; the bottom of the other pages has only a link to it (owner). The front page has no button to All events at the bottom. Earth view keeps the credit of its map in its "Show or hide" box.
+
 **Next steps:** whether the odds are rising, and a second night when an event has one; then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
