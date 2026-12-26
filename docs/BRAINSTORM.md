@@ -39,7 +39,16 @@ Last updated 2026-12-26.
 
 **The Worker is live (`worker/`, api.skystalker.net, 2026-12-26)** and the site uses it, with the sources themselves as the fallback. It saves NOAA's Kp forecast as `live/aurora.json` in the R2 bucket `skystalker-data` (read at data.skystalker.net, cached 2 minutes by a second cache rule), checked every 5 minutes and written when it changed or once an hour. It names places once for everyone, at most one question a second and 5,000 a day to OpenStreetMap, to which it calls itself "SkyStalker (https://skystalker.net)" (approved by the owner). `https://api.skystalker.net/health` tells whether the forecast is fresh. Published by `.github/workflows/worker.yml` with the secret `CLOUDFLARE_API_TOKEN` (no end date; skystalker.net only). A new schedule took about 15 minutes to start.
 
-**Next steps:** measure the size of a worldwide cloud file, then build clouds, then comets.
+**Clouds, agreed with the owner 2026-12-26, not built.** Two numbers for each area and hour: how much of the sky is covered, and how thick the cloud is. In Sky view they are drawn as soft drifting patches: the covered share sets how much of the sky they take, the thickness what shines through (faint stars go first, the Moon last). The owner approved sample pictures ("They look right"). Each thing gets its own chance of being seen, since thin cloud hides a meteor and not the Moon. Earth view gets no detailed clouds, at most one simple map a night. Outside the US from NOAA's GFS; the US keeps the National Weather Service (the owner has not objected).
+
+Measured on real GFS runs:
+- Size: 0.25 degree, hourly to day 5 then 3-hourly to day 7, rounded to 5%: 48 MB a run, 18 KB for a 5 degree area, cover only. Half the detail costs 5 points of accuracy and saves nothing needed. Download and reading take about 5 seconds.
+- Age: against the newest forecast for the same hour, a forecast is off by 18 points of cover at 1 day, 24 at 3, 31 at 7. "Clear" (under 30%) was still clear 73%, 63% and 52% of the time; 31% of the world is clear at any moment.
+- Thickness, judged by the sunlight the same model lets through where it is overcast (20 forecasts, half held out): low, middle and high cloud tell thin (under 3 magnitudes) from thick 87% of the time, the water in the cloud 90%, both together 92%. The two together make one stored number.
+- **Agreement of the last four runs does not tell how sure a forecast is** (10 dates, held out): given the amount and the days ahead, it changed the error score of "clear" by less than 1%. "How sure" should come from the amount and the days ahead. The mean of the last four runs is a little better than the newest alone from day 2 on (day 7: off by 30 points, not 32).
+- All of this compares the model with itself. Its accuracy against the real sky outside the US is untested.
+
+**Next steps:** build clouds (needs a key with which GitHub can write to R2), then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 
