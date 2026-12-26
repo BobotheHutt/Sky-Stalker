@@ -82,7 +82,7 @@ Measured on real GFS runs:
 - Share of the sky covered, airports outside the US that report high cloud, other nights and other parts of the map than fitted: gain over the average at 1, 2, 4 and 8 hours after the image 47, 47, 42, 39% at night (forecast alone 41, 41, 38, 35) and 46, 45, 43, 43% by day (36, 38, 39, 41). None in Europe among them.
 - **Over the US blend it adds only 1 to 2 points** to 4 hours and nothing after, so the US keeps the NBM alone. (A model test: over GFS it adds as much there as elsewhere.)
 - **By daylight both forecasts said too little cloud** (51% for 59%), since they were fitted at night: one line (`DAY` in `pipeline/clouds.py`) now corrects both and the usual odds. It matters for solar eclipses.
-- **GitHub's own schedule is not to be trusted on this account** (one run in the first day, 5.5 hours late; WeatherWatcher found the same). The Worker starts the jobs: the satellite at minute 45, clouds at 05:25, 11:25, 17:25 and 23:25 UTC. It needs the Worker secret `GH_TOKEN`: a fine-grained GitHub token for this repository only, Actions read and write. **It expires**; then clouds stop being refreshed. Its date: ask the owner.
+- **GitHub's own schedule is not to be trusted on this account** (one run in the first day, 5.5 hours late; WeatherWatcher found the same). The Worker starts the jobs: the satellite at minute 45, clouds at 05:25, 11:25, 17:25 and 23:25 UTC. It needs the Worker secret `GH_TOKEN`: a fine-grained GitHub token for this repository only, Actions read and write. **It expires on November 1, 2027** (the owner made it on 2026-12-26); from then on clouds are refreshed late or not at all until there is a new one.
 
 **Next steps:** whether the odds are rising, and a second night when an event has one; then comets.
 
