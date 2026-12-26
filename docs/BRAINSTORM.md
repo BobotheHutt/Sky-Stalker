@@ -126,3 +126,5 @@ Measured on real GFS runs:
 - Closest competitors found in quick searches: In-The-Sky.org (web, a large event calendar for the visitor's location) and Sky Calendar: Eclipse & Aurora (listed for iPhone only). The search was short.
 - WeatherWatcher's tests found NOAA's blended cloud forecast (NBM) better than its own satellite method for cloud cover (its `docs/RESEARCH.md`, section 39).
 - Set aside for now: a planet hunt in TESS data, a space simulation, a live satellite globe.
+- **Time in Sky view and Earth view (owner, 2026-12-26):** the date is under the title with arrows and a calendar (`site/timebar.js`, shared), and the bar at the bottom is only about time: Play, Now, the hours, the speed. Now reads "Tonight" in Sky view while it is light out, because that is where it goes.
+- **All events (owner, 2026-12-26):** filters in a column at the left, behind a button on a phone; the order sits with the count. The slider became three levels.

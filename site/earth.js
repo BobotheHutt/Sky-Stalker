@@ -3,6 +3,7 @@
 import { $, DAY, HOUR, settings, change, place, storm, ask, esc, fmt, clock, date, placeAt, save, saved, visit, zone, footer } from './core.js';
 import { auroraKp, auroraChance, chanceWord, clamp } from './rank.js';
 import { SLIDERS, FULL, EXIT, PIN } from './icons.js';
+import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face } from './timebar.js';
 import { fixed } from './world.js';
 
 const MIN = 6e4, RAD = Math.PI / 180, WEEK = 7 * DAY, LIB = `${FILES.globe}/maplibre-gl`;
@@ -27,15 +28,15 @@ document.addEventListener('fullscreenchange', () => { if ($('skyBox') && !docume
 addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key === 'Escape') { if (!$('card').hidden) closeCard(); else if (!$('switches').hidden) $('layers').click(); } });
 
 function build() {
-  $('view').innerHTML = `<div class="skymap earth" id="skyBox"><div id="globe"></div><div class="skysay"><h1 id="skyH">Earth view</h1><p id="say" role="status"></p></div>
+  $('view').innerHTML = `<div class="skymap earth" id="skyBox"><div id="globe"></div><div class="skysay"><h1 id="skyH">Earth view</h1>${dateBox('Week', '<button id="whole" hidden>Whole week</button>')}<p id="say" role="status"></p></div>
 <div class="skytools"><button id="layers" aria-label="Show or hide" title="Show or hide" aria-expanded="false" aria-controls="switches">${SLIDERS}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="This place" hidden></div>
-<div class="skybar"><div id="left"><ol id="up" aria-label="Events of the week"></ol><button id="big">Next big event</button></div><div class="skyrow"><button id="prev" aria-label="Week before">\u2039</button><b id="when"></b><button id="next" aria-label="Week after">\u203a</button><button id="play">Play</button><button id="speed" aria-label="Speed">1x</button><button id="now">This week</button><button id="whole" hidden>Whole week</button></div><input type="range" id="time" aria-label="Time"></div></div>`;
+<div class="skybar"><div id="left"><ol id="up" aria-label="Events of the week"></ol><button id="big">Next big event</button></div>${timeBar('Time')}</div></div>`;
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, n]) => `<label><input type="checkbox" value="${k}" ${show()[k] ? 'checked' : ''}>${n}</label>`).join(''); $('switches').insertAdjacentHTML('beforeend', '<p class="credit">Map: <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, \u00a9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>'); footer($('switches'));
   $('switches').onchange = ev => change({ earth: { ...settings.earth, [ev.target.value]: ev.target.checked } });
   $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) closeCard(); };
   $('fill').onclick = async () => { const on = !document.documentElement.classList.contains('skyfull'); full(on); try { if (on) await $('skyBox').requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* the whole window is what there is */ } };
   $('zin').onclick = () => map?.zoomIn(); $('zout').onclick = () => map?.zoomOut(); $('time').oninput = () => { stop(); at(+$('time').value); }; $('play').onclick = () => playing ? stop() : play();
-  $('speed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % 3]; $('speed').textContent = `${speed}x`; }; $('prev').onclick = () => week(from - WEEK); $('next').onclick = () => week(from + WEEK); $('now').onclick = () => week(dayStart(Date.now())); $('whole').onclick = () => unpick();
+  speeds(SPEEDS, () => speed, x => { speed = x; }); dates(() => [dayNo(from + HOUR), 7], d => week(dayStart(from + 12 * HOUR + (d - dayNo(from + HOUR)) * DAY))); $('prev').onclick = () => week(from - WEEK); $('next').onclick = () => week(from + WEEK); $('now').onclick = () => week(dayStart(Date.now())); $('whole').onclick = () => unpick();
   $('up').onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) pick(list[+b.dataset.i]); };
   $('big').onclick = async () => { const b = await ask('big', Math.max(t, picked?.peak ?? 0)); if (!b) return; await week(dayStart(b.peak) - 3 * DAY); const x = list.find(e => e.id === b.id); if (x) pick(x); };
 }
@@ -56,15 +57,15 @@ function feed() {
   }
 }
 function say() {
-  const w = `${date(from + HOUR)} to ${date(to - HOUR)}`; $('skyH').textContent = picked ? picked.title : t >= from && Date.now() >= from && Date.now() < to ? 'This week' : `Week of ${fmt(from + HOUR, { month: 'short', day: 'numeric' })}`; if (!picked) return $('say').textContent = `${w}.`;
+  const near = Math.round((from - dayStart(Date.now())) / DAY), short = m => fmt(m, { month: 'short', day: 'numeric' }), far = Math.abs(from - Date.now()) > 300 * DAY; $('when').textContent = `${short(from + HOUR)} to ${short(to - HOUR)}${far ? `, ${fmt(to - HOUR, { year: 'numeric' })}` : ''}`; $('skyH').textContent = picked ? picked.title : Date.now() >= from && Date.now() < to ? 'This week' : near === 7 ? 'Next week' : 'Earth view'; if (!picked) return $('say').textContent = '';
   $('say').textContent = picked.type === 'aurora' ? 'The green band is where the aurora is expected.' : picked.type === 'solar' ? view?.band ? `In the bright band, ${picked.kind === 'annular' ? 'you see a full ring of Sun' : 'the Sun is completely covered'}. The farther from it, the less is covered.` : view ? 'The brighter the shading, the more of the Sun is covered.' : '' : picked.type === 'moon' ? `A full moon can be seen from the whole night side.` : `The brighter the shading, the better the view.`;
 }
-function bar(a, b, step) { const i = $('time'); i.min = Math.ceil(a / step) * step; i.max = Math.floor(b / step) * step; i.step = step; i.style.setProperty('--night', 'linear-gradient(#33426a, #33426a)'); }
-function at(m) { t = clamp(m, picked ? picked.span[0] : from, picked ? picked.span[1] : to); const i = $('time'); i.value = t; i.setAttribute('aria-valuetext', when()); $('when').textContent = when(); feed(); if (card) cardNow(); map?.triggerRepaint(); }
+function bar(a, b, step) { const i = $('time'); i.min = Math.ceil(a / step) * step; i.max = Math.floor(b / step) * step; i.step = step; i.style.setProperty('--night', 'linear-gradient(#33426a, #33426a)'); ticks(+i.min, +i.max); }
+function at(m) { t = clamp(m, picked ? picked.span[0] : from, picked ? picked.span[1] : to); clockAt(t, when()); feed(); if (card) cardNow(); map?.triggerRepaint(); }
 const when = () => `${fmt(t, { weekday: 'short', month: 'short', day: 'numeric' })}, ${clock(t)}`;
 // one steady speed for the whole bar: a week or an event takes about 40 seconds at 1x
-function play() { const [a, b] = picked ? picked.span : [from, to]; if (t >= b - (b - a) / 200) at(a); $('play').textContent = 'Stop'; let last = performance.now(); const go = n => { const m = t + Math.min(100, n - last) * (b - a) / 40000 * speed; last = n; if (m >= b) { at(b); return stop(); } at(m); playing = requestAnimationFrame(go); }; playing = requestAnimationFrame(go); }
-function stop() { cancelAnimationFrame(playing); playing = 0; if ($('play')) $('play').textContent = 'Play'; }
+function play() { const [a, b] = picked ? picked.span : [from, to]; if (t >= b - (b - a) / 200) at(a); face(true); let last = performance.now(); const go = n => { const m = t + Math.min(100, n - last) * (b - a) / 40000 * speed; last = n; if (m >= b) { at(b); return stop(); } at(m); playing = requestAnimationFrame(go); }; playing = requestAnimationFrame(go); }
+function stop() { cancelAnimationFrame(playing); playing = 0; face(false); }
 
 async function pick(x) {
   if (picked === x) return; stop(); closeCard(); if (!picked) wide = t; const me = ++turnNo; picked = x; view = null; $('whole').hidden = false; bar(...x.span, MIN); at(x.peak); say(); layers(); const v = x.type === 'aurora' ? null : await ask('view', x.id); if (me !== turnNo) return;
