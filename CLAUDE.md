@@ -2,15 +2,7 @@
 
 Read `docs/BRAINSTORM.md` next. It says which step the project is on and what has and has not been decided.
 
-**Current step: 1, deciding what the site is. This is a discussion. Do not build, edit the site or add features until the owner says to.**
-
-## The owner's three steps, in this order
-
-1. Figure out what this site is going to be.
-2. Find the best way to show that.
-3. Then start adding.
-
-Do not start a step until the owner is happy with the one before. The first session skipped to step 3 and was stopped for it.
+**Current step: building, one part at a time (owner, 2026-12-26).** The order is in `docs/BRAINSTORM.md`. Finish a part and let the owner react before starting the next. Design comes before small matters such as the comet source.
 
 ## Working with the owner (carried over from WeatherWatcher, and from this project)
 

@@ -1,5 +1,6 @@
-// Print the list for a place: node tools/dump.mjs 39 -98 2026-12-26 2027-12-31
-import { eventsFor } from '../site/events.js';
-const [lat = 39, lon = -98, a = new Date().toISOString(), b] = process.argv.slice(2), t = performance.now(), from = new Date(a), to = b ? new Date(b) : new Date(+from + 370 * 864e5);
-for (const e of eventsFor(+lat, +lon, from, to)) console.log(new Date(e.time).toISOString().slice(0, 16), e.verdict.padEnd(5), String(Math.round(e.alt)).padStart(3), e.dir.padEnd(9), e.title, '|', e.why);
-console.log(Math.round(performance.now() - t), 'ms');
+// Print the front page's order for a place: node tools/dump.mjs 39 -98 2026-12-26
+import { readFileSync } from 'node:fs';
+import { makeSky, eventsFor } from '../site/events.js';
+import { rank } from '../site/rank.js';
+const [lat = 39, lon = -98, at] = process.argv.slice(2), now = at ? Date.parse(at) : Date.now(), world = JSON.parse(readFileSync(new URL('../site/data/events.json', import.meta.url)));
+for (const { e, score, away } of eventsFor(makeSky(+lat, +lon), world, now, now + 420 * 864e5).map(e => ({ e, ...rank(e, now) })).sort((a, b) => b.score - a.score)) console.log(score.toFixed(3), away ? 'away' : '    ', new Date(e.time).toISOString().slice(0, 16), e.wow.toFixed(2), e.title, '|', e.why);

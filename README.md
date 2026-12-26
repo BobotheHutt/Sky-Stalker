@@ -1,28 +1,31 @@
 # SkyStalker
 
-What's coming to your night sky, at skystalker.net: meteor showers, eclipses, planets and special moons for the next year, with the best time to look from the visitor's own location and a plain verdict on whether each one is worth it.
+Events in the sky, wherever you are, at skystalker.net: eclipses, meteor showers, planets, close pairs, full moons and aurora, in order of what matters most from the visitor's place.
 
 A static site with no build step.
 
 | Path | Contents |
 |---|---|
-| `site/events.js` | Works out every event for a latitude and longitude. No network, no page code |
-| `site/app.js` | The page: location, list, night chart, calendar files, clouds, aurora |
-| `site/look.js`, `site/sky.js` | The full-screen sky ("Look up"). Loaded with the stars on the first tap, never with the page: the main page stays light |
-| `site/data/stars.json` | Stars to magnitude 6 and constellation lines, made by `tools/build-stars.mjs` from d3-celestial (BSD-3-Clause, `site/data/stars-LICENSE.txt`) |
-| `site/worker.js` | Runs `events.js` off the main thread |
-| `site/vendor/astronomy.js` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), minified |
-| `site/data/us-zip.txt` | ZIP code to latitude and longitude (GeoNames, CC BY 4.0) |
-| `tools/test-events.mjs` | Checks the calculations against known past events: `node tools/test-events.mjs` |
-| `tools/dump.mjs` | Prints the list for a place: `node tools/dump.mjs 39 -98` |
+| `site/data/events.json` | The world's record of events to 2041: what happens and when, the same for everyone. Made by `tools/build-events.mjs` |
+| `site/record.js` | The code that makes the record |
+| `site/events.js` | What each event looks like from one latitude and longitude, how striking it is there, and the wait until one as good returns |
+| `site/rank.js` | The order of the front page, the aurora's reach, words for directions |
+| `site/art.js` | The pictures, drawn from each event's own numbers |
+| `site/app.js`, `site/worker.js` | The page, and the worker that runs `events.js` |
+| `site/look.js`, `site/sky.js` | Sky view. Loaded with the stars when opened, never with the page |
+| `site/data/places.txt`, `zones.json` | Cities of 15,000 or more, loaded when the visitor searches, and the largest city of each time zone (GeoNames, CC BY 4.0). Made by `tools/build-places.mjs` |
+| `site/data/us-zip.txt` | US ZIP codes (GeoNames, CC BY 4.0) |
+| `site/data/stars.json` | Stars and constellation lines, made by `tools/build-stars.mjs` from d3-celestial (BSD-3-Clause) |
+| `site/vendor/` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), Bricolage Grotesque (OFL) |
+| `tools/test-events.mjs` | Checks: `node tools/test-events.mjs` |
+| `tools/dump.mjs` | Prints the front page's order for a place: `node tools/dump.mjs 39 -98` |
 
 ## How it works
 
-- Each event is one object, timed for the best moment to look from that place. Every display reads that object.
-- Verdicts: Go see it, Worth a look, Skip it, Not visible here. Within the coming week, a cloud forecast of 80% or more changes the verdict to Likely clouded out.
-- Meteor counts start from each shower's standard rate and are reduced for the height of its radiant, twilight, moonlight and distance from the peak. They are estimates for a dark site.
-- The browser reads clouds from the National Weather Service (US only) and the storm forecast for the aurora from NOAA's Space Weather Prediction Center.
+- Every display reads the same event object, so the page cannot disagree with itself.
+- An event's place on the page comes from how striking it is from here, how long until one as good returns, how soon it is, and the clouds once a forecast exists. There are no cutoffs or verdicts.
+- Until a visitor sets a location, the page uses the largest city of their time zone.
+- The browser reads clouds from the National Weather Service (US only) and the aurora's storm forecast from NOAA's Space Weather Prediction Center.
+- Meteor counts are estimates for a dark site, reduced for the radiant's height, twilight, moonlight and distance from the peak.
 
-## Not built yet
-
-Comets, space station passes, rocket launches, light pollution.
+What is decided and what comes next: `docs/BRAINSTORM.md`.

@@ -1,6 +1,6 @@
 // The full-screen sky. app.js loads this file, sky.js and the stars only when someone opens it.
 import { SkyView, horizonColor } from './sky.js';
-import { height, direction } from './events.js';
+import { height, direction } from './rank.js';
 
 const DAY = 864e5, MIN = 6e4, STEP = 5 * MIN, HALF = 9 * 60 * MIN;
 let root, view, stars, ctx, mid, target, playing = 0, back;
