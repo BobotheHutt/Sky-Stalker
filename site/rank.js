@@ -23,11 +23,13 @@ export function sections(events, now, { off = new Set(), chanceOf = () => null }
   return { big, mine, rest: best(once(on.filter(e => !had.has(e.title)).sort(byTime)), 12, e => pull(e.w.wow, days(e), e.w.gap)).sort(byTime) };
 }
 
-// Lowest Kp that brings the aurora low on the horizon toward the nearer pole: the magnetic latitude reached by each Kp, and about 5 degrees of reach
-export function auroraKp(lat, lon) {
-  const p = [80.8 * RAD, -72.7 * RAD], la = lat * RAD, mag = Math.asin(Math.sin(la) * Math.sin(p[0]) + Math.cos(la) * Math.cos(p[0]) * Math.cos(lon * RAD - p[1])) / RAD;
-  return (66.5 - 5 - Math.abs(mag)) / 2.05;
-}
+// The Kp at which the aurora is as likely as not at a place, by its magnetic latitude (from the pole of a simple magnet, so a few degrees off in places).
+// Near the poles: when the band of the aurora comes overhead. Farther off, where it is seen low toward the pole: NOAA's storm scale gives the lowest
+// magnetic latitudes it has been seen from as 55 degrees at Kp 6, 50 at 7, 45 at 8 and 40 at 9; such a sighting is taken as one chance in five
+const EDGE = .83, magnetic = (lat, lon) => { const p = [80.8 * RAD, -72.7 * RAD], la = lat * RAD; return Math.abs(Math.asin(Math.sin(la) * Math.sin(p[0]) + Math.cos(la) * Math.cos(p[0]) * Math.cos(lon * RAD - p[1])) / RAD); };
+export const auroraKp = (lat, lon) => { const m = magnetic(lat, lon); return Math.min((66.5 - m) / 2.05, 6 + (55 - m) / 5 + EDGE); };
+// how far toward the pole it becomes as likely as not, in km
+export const auroraAway = (kp, lat, lon) => Math.max(0, Math.min(66.5 - 2.05 * kp, 55 - 5 * (kp - 6 - EDGE)) - magnetic(lat, lon)) * 111;
 // how likely the aurora is at a place, as a degree: half where the forecast Kp just meets the Kp needed
 export const auroraChance = (kp, need) => 1 / (1 + Math.exp((need - kp) / .6));
 export const chanceWord = p => p < .03 ? 'Very unlikely' : p < .2 ? 'Unlikely' : p < .5 ? 'Possible' : 'Likely';

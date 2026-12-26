@@ -1,6 +1,6 @@
 // Everything in the record: search, filters and order. The worker finds the words in the record first, so only what matches has to
 // be worked out, a part at a time. The place is one more filter; the words and the order are the same without it.
-import { $, DAY, HOUR, settings, place, follows, ask, monthOf, row, esc } from './core.js';
+import { $, DAY, HOUR, settings, place, inPlace, follows, ask, monthOf, row, esc } from './core.js';
 import { KINDS, plain } from './names.js';
 
 let now, f;
@@ -10,7 +10,7 @@ let found = [], done = false, turn = 0, limit = 60, ready = false, alive = () =>
 export function enter(url) { now = Date.now(); f = asked(url); found = []; done = ready = false; limit = 60; turn++; }
 const floor = () => (f.min / 100) ** 2 * .6, period = () => f.period || (f.q || f.mine ? 'all' : 'year');      // a search looks through all the years unless told otherwise
 
-export function wait() { found = []; done = false; if ($('results')) $('results').innerHTML = '<p class="empty">Loading\u2026</p>'; else build(); if ($('hereRow')) { $('hereRow').hidden = !place; if (place) $('hereText').textContent = `Can be seen from ${place.name}`; } }
+export function wait() { found = []; done = false; if ($('results')) $('results').innerHTML = '<p class="empty">Loading\u2026</p>'; else build(); if ($('hereRow')) { $('hereRow').hidden = !place; if (place) $('hereText').innerHTML = `Visible ${inPlace()}`; } }
 export async function load(current) { alive = current; ready = true; await search(); }
 function build() {
   $('view').innerHTML = `<div class="listing"><h1>All events</h1><form id="listForm" role="search"><input id="q" type="search" value="${esc(f.q)}" placeholder="Saturn, eclipse 2028, Perseid" aria-label="Search events" autocomplete="off" spellcheck="false">

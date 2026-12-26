@@ -1,10 +1,10 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText, noClouds, chanceOf, footer, height } from './core.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText, noClouds, chanceOf, footer } from './core.js';
 import { percent } from './clouds.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD } from './icons.js';
-import { direction, clamp, count, UP } from './rank.js';
-import { makeSky, meteorRate, nightNow } from './events.js';
+import { height, direction, clamp, UP } from './rank.js';
+import { makeSky, meteorRate, nightNow, few } from './events.js';
 import { SHOWERS } from './record.js';
 import { SkyView, horizonColor, vec, turn } from './sky.js';
 import * as A from './vendor/astronomy.js';
@@ -128,7 +128,7 @@ const eqj = x => { if (x.star) { const v = x.star.v; return { ra: (Math.atan2(v[
 function among(x) {
   if (x.pole || x.body === 'Sun') return {}; const p = eqj(x), c = A.Constellation(p.ra / 15, p.dec), con = stars?.cons.find(k => k[4] === c.symbol), v = vec(p.ra, p.dec), rot = A.Rotation_EQJ_HOR(A.MakeTime(new Date(view.t)), sky.obs).rot;
   const near = stars?.stars.filter(s => s[4] && s[2] < 2.1).map(s => { const w = vec(s[0], s[1]); return { n: s[4], w, d: Math.acos(clamp(v[0] * w[0] + v[1] * w[1] + v[2] * w[2], -1, 1)) / RAD }; }).filter(s => s.d > 1 && s.d < 28 && turn(rot, s.w)[2] > .03).sort((a, b) => a.d - b.d)[0];
-  let from = ''; if (near) { const a = turn(rot, near.w), b = turn(rot, v), h = Math.hypot(a[0], a[1]), right = (a[1] * b[0] - a[0] * b[1]) / h, up = b[2] * h - a[2] * (a[0] * b[0] + a[1] * b[1]) / h, w = [['above', 'to the upper right of', 'to the right of', 'to the lower right of', 'below', 'to the lower left of', 'to the left of', 'to the upper left of'][Math.round(Math.atan2(right, up) / RAD / 45 + 8) % 8]]; from = `About ${Math.max(1, Math.round(near.d))}\u00b0 ${w} the star ${near.n}`; }
+  let from = ''; if (near) { const a = turn(rot, near.w), b = turn(rot, v), h = Math.hypot(a[0], a[1]), right = (a[1] * b[0] - a[0] * b[1]) / h, up = b[2] * h - a[2] * (a[0] * b[0] + a[1] * b[1]) / h, w = [['above', 'to the upper right of', 'to the right of', 'to the lower right of', 'below', 'to the lower left of', 'to the left of', 'to the upper left of'][Math.round(Math.atan2(right, up) / RAD / 45 + 8) % 8]]; from = `${near.d < 6 ? 'Just' : near.d < 15 ? 'A little way' : 'Farther'} ${w} the star ${near.n}`; }
   return { con: c.symbol, name: con?.[2] ?? c.name, from };
 }
 
@@ -148,7 +148,7 @@ function pick(x, spot) {
   if (a.name) facts.push([x.radiant ? 'Meteors trace back to' : 'In', a.name]); if (a.from && p?.alt > 0) facts.push(['Find it', a.from]);
   if (x.con) { const inside = list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body); facts.push(['Kind', 'Constellation']); if (inside.length) facts.push(['In it tonight', [...new Set(inside)].join(', ')]); }
   if (x.star) facts.push(['Kind', 'Star']); if (e) facts.push(['What you need', e.gear]); if (!x.con) { if (c && !x.star) facts.push(['Clouds', cloudText(c)]); const seen = p?.alt > 0 ? chanceOf(e ?? { body: x.body }, view.t) : null; if (seen !== null) facts.push([`${c ? 'Chance' : 'Usual chance'} through the clouds`, percent(seen)]); }
-  $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${e ? `<p>${e.type === 'meteor' ? `About ${count(x.rate)} an hour from a dark place this night.` : e.why}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
+  $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${e ? `<p>${e.type === 'meteor' ? `${few(x.rate)}, away from city lights.` : e.why}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
   card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw();
 }
 

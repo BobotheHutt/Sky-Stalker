@@ -9,7 +9,7 @@ import { idOf, yearOf, bare, say, story } from '../site/names.js';
 import { Clouds, Usual, find, low, read } from '../site/clouds.js';
 import { PAGES, routeOf } from '../site/pages.js';
 import { viewOf, span, everything } from '../site/world.js';
-import { pull, sections, auroraKp, auroraView, stormView } from '../site/rank.js';
+import { pull, sections, auroraKp, auroraAway, auroraView, stormView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, { ...e, w: { rate: 0 } })).filter(e => re.test(e.title)); };
 const near = (e, iso, min) => assert.ok(Math.abs(e.time - Date.parse(iso)) < min * 6e4, `${e.title}: ${new Date(e.time).toISOString()} is not ${iso}`);
 const eventsFor = (la, lo, a, b) => localizer({ lat: la, lon: lo }, world).range(a, b);
@@ -30,7 +30,10 @@ await test('Perseids fall on August 11-13; moonlight costs meteors (2025 bright 
   for (const e of [a, b]) assert.ok([11, 12, 13].includes(new Date(e.time).getUTCDate())); assert.ok(b.rate > 2 * a.rate, `${a.rate} ${b.rate}`);
 });
 await test('Faintest star: about 6.5 with no Moon, far worse under a high full Moon', () => { const s = makeSky(39, -98); assert.ok(faintest(s, Date.parse('2026-08-13T08:00Z')) > 6.3); assert.ok(faintest(s, Date.parse('2027-12-14T06:30Z')) < 4.7); });
-await test('Aurora: Fairbanks needs little, Chicago a strong storm, Miami out of reach, and the south works like the north', () => { assert.ok(auroraKp(64.8, -147.7) < 1); const c = auroraKp(41.9, -87.6); assert.ok(c > 4 && c < 7, c); assert.ok(auroraKp(25.8, -80.2) > 9); const h = auroraKp(-42.88, 147.33); assert.ok(h > 2 && h < 7, h); assert.ok(auroraKp(-33.87, 151.2) > h); });
+await test('Aurora: how far it reaches agrees with NOAA\u2019s storm scale, and the south works like the north', () => {
+  assert.ok(auroraKp(64.8, -147.7) < 1); assert.ok(auroraKp(42.7, -73.8) > 6 && auroraKp(42.7, -73.8) < 7.6, 'New York: seen from there at 6'); assert.ok(auroraKp(39.8, -89.6) > 7 && auroraKp(39.8, -89.6) < 8.7, 'Illinois: 7'); assert.ok(auroraKp(33.5, -86.8) > 8 && auroraKp(33.5, -86.8) < 10, 'Alabama: 8'); assert.ok(auroraKp(51.5, -.1) > 6);
+  const h = auroraKp(-42.88, 147.3); assert.ok(h > 6 && h < 9, h); assert.equal(auroraAway(9, 64.8, -147.7), 0); const km = auroraAway(5, 46.2, -119.1); assert.ok(Math.abs(auroraKp(46.2 + km / 111, -119.1) - 5) < .4, km);
+});
 await test('Meteor shower peaks agree with the International Meteor Organization\u2019s 2027 calendar', () => {
   // the calendar's time and solar longitude for the Eta Aquariids differ from each other by 6 hours; the shower's peak lasts days
   const all = record(Date.parse('2027-01-01'), Date.parse('2028-01-01')).filter(e => e.type === 'meteor');

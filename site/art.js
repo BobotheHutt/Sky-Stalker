@@ -56,8 +56,8 @@ ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><p
 };
 const SAYS = {
   solar: e => e.kind === 'total' ? 'The Sun as it looks inside the path' : e.kind === 'annular' ? 'The ring of Sun, inside the path' : 'The Sun where the most of it is covered',
-  lunar: () => 'The Moon at the deepest point', moon: () => 'The full moon soon after it rises', pair: e => e.x === 'Moon' ? 'The Moon and planet, with their distance to scale' : 'The two planets, with their distance to scale',
-  planet: e => `${e.body} by eye, and in a small telescope`, meteor: () => 'One streak for each meteor expected in an hour, at the best place', aurora: () => 'Illustration',
+  lunar: () => 'The Moon at its darkest', moon: () => 'The full moon soon after it rises', pair: e => e.x === 'Moon' ? 'The Moon and planet as they will look' : 'The two planets as they will look',
+  planet: e => `${e.body} by eye, and in a small telescope`, meteor: () => 'One streak for each meteor in an hour, where it is best', aurora: () => 'Illustration',
 };
 export const caption = e => e.type === 'pair' && e.apart < .45 ? 'The two at their closest' : SAYS[e.type](e);
 
@@ -65,4 +65,19 @@ export function art(e, W, H) {
   const id = `a${++uid}`, rnd = seeded(seedOf(e.id)), sun = e.type === 'solar' ? (e.seen === 'total' || e.seen === 'annular' ? -9 : 10) : e.type === 'aurora' ? -18 : e.sun, [top, low] = sky(sun);
   let stars = ''; if (sun < -5) for (let i = 0; i < W * H / 3800; i++) stars += `<circle cx="${f(rnd() * W)}" cy="${f(rnd() * H)}" r="${f(.5 + rnd() ** 4)}" opacity="${f(.25 + .5 * rnd())}"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${caption(e)}"><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${rgb(top)}"/><stop offset="1" stop-color="${rgb(low)}"/></linearGradient><rect width="${W}" height="${H}" fill="${e.type === 'solar' && sun > 0 ? '#131a2c' : `url(#${id})`}"/><g fill="#fff">${stars}</g>${DRAW[e.type](e, W, H, id, rnd)}${e.type === 'solar' ? '' : land(W, H, seedOf(e.id) % 7, H * .15)}</svg>`;
+}
+
+// where to look: a piece of the sky as wide as one sees without turning, with the ground, the compass directions and the thing at its own height
+const POINTS = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
+export function spot(e) {
+  const W = 600, H = 330, G = 268, id = `s${++uid}`, az = e.az ?? (e.dir === 'south' ? 180 : 0), wrap = d => ((d + 540) % 360) - 180, X = a => W / 2 + wrap(a - az) / 110 * W, Y = h => G - Math.min(h, 88) / 90 * (G - 26), [top, low] = sky(e.day ? 10 : e.sun ?? -18), rnd = seeded(seedOf(e.id)), x = X(az), y = Y(Math.max(1, e.alt)), side = y < 70 ? 34 : -24;
+  let out = ''; if ((e.sun ?? -18) < -5) for (let i = 0; i < 70; i++) out += `<circle cx="${f(rnd() * W)}" cy="${f(rnd() * G)}" r="${f(.5 + rnd() ** 4)}" fill="#fff" opacity="${f(.2 + .5 * rnd())}"/>`;
+  const moon = (mx, my) => `<circle cx="${f(mx)}" cy="${f(my)}" r="9" fill="#f6efd8"/>`, name = { solar: 'Sun', lunar: 'Moon', moon: 'Moon', planet: e.body, meteor: 'Meteors spread out from this side', pair: e.x === 'Moon' ? `Moon and ${e.y}` : `${e.x} and ${e.y}` }[e.type];
+  if (e.type === 'aurora') out += `<linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6df0b0" stop-opacity=".7"/><stop offset="1" stop-color="#6df0b0" stop-opacity="0"/></linearGradient><path d="M0 ${G}V${G - 70}Q${W / 2} ${G - 190} ${W} ${G - 70}V${G}z" fill="url(#${id}a)"/>`;
+  else if (e.type === 'solar') out += `${glow(x, y, 60, '#ffd467', .7)}<circle cx="${f(x)}" cy="${f(y)}" r="11" fill="#ffe9a8"/>`; else if (e.type === 'moon' || e.type === 'lunar') out += moon(x, y);
+  else if (e.type === 'meteor') for (let i = 0; i < 9; i++) { const t = i / 9 * 6.283 + .3, a = 22 + 14 * rnd(), b = a + 26 + 26 * rnd(), py = y + Math.sin(t) * b; if (py < G - 4) out += `<path d="M${f(x + Math.cos(t) * a)} ${f(y + Math.sin(t) * a)}L${f(x + Math.cos(t) * b)} ${f(py)}" stroke="#fff3cf" stroke-width="2" stroke-linecap="round"/>`; }
+  else if (e.type === 'pair') { const d = Math.max(19, e.apart / 110 * W), t = e.turn * RAD; out += `${e.x === 'Moon' ? moon(x - Math.sin(t) * d, y + Math.cos(t) * d) : dot(x - Math.sin(t) * d, y + Math.cos(t) * d, 3.4, TINT[e.x])}${dot(x, y, 3.4, TINT[e.y])}`; } else out += dot(x, y, 4, TINT[e.body]);
+  if (name) { const ty = clamp(y + side, 20, G - 10); out += `<text x="${W / 2}" y="${f(e.type === 'meteor' ? clamp(y - 66, 20, G) : ty)}" text-anchor="middle" fill="#fff" font-size="17" font-weight="600" stroke="#050914" stroke-width="3" paint-order="stroke">${name}</text>`; }
+  const marks = POINTS.map((n, i) => [n, X(i * 45)]).filter(p => p[1] > 30 && p[1] < W - 30).map(([n, px]) => `<text x="${f(px)}" y="${H - 18}" text-anchor="middle" fill="#dfe5f1" font-size="17">${n}</text>`).join('');
+  return `<svg class="spot" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name ?? 'Aurora'}: ${e.dir}"><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(top)}"/><stop offset="1" stop-color="${rgb(low)}"/></linearGradient><rect width="${W}" height="${H}" fill="url(#${id})"/>${out}${land(W, H - 40, 3, 40)}<rect y="${H - 41}" width="${W}" height="41" fill="#05080f"/>${marks}</svg>`;
 }

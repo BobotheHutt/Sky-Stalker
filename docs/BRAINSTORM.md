@@ -90,7 +90,7 @@ Measured on real GFS runs:
 
 **Moving between pages without loading anew, built (2026-12-26).** `go` in `site/core.js`: the view is swapped (each has `enter` and, where it holds something, `leave`), while the worker, the night, clouds and aurora of the place stay; they are renewed after half an hour. Every address still works by itself. When a view cannot be fetched, as after an update, the browser loads the page the ordinary way.
 
-**Site settings, built (2026-12-26).** The gear at the upper right, beside the location, is the site's settings and nothing else: appearance (dark, light, same as device; Sky view and Earth view are always dark), red light on the whole site, 12 or 24 hours, miles or kilometers, height in words or degrees, and the event range (how far the visitor would go). It is a small menu that drops from the gear, one row for each, not a box in the middle of the page (owner).
+**Site settings, built (2026-12-26).** The gear at the upper right, beside the location, is the site's settings and nothing else: appearance (dark, light, same as device; Sky view and Earth view are always dark), red light on the whole site, 12 or 24 hours, miles or kilometers, and the event range (how far the visitor would go). It is a small menu that drops from the gear, one row for each, not a box in the middle of the page (owner).
 - **How far you'd go (the owner's idea):** the location's section on the front page also holds what can only be seen within that distance, by name "Within 150 miles of ...": an eclipse's path by its nearest edge, the aurora where it is likely, and anything else seen from there and not from here. For events only, not for clearer skies (owner). Most events look the same for hundreds of miles, so it seldom adds something.
 - **Event pages** tell in the location's section how far off the nearest part of an eclipse's path is, and the likely aurora. Not for other events, where the best place on Earth says nothing useful.
 - **Kinds of event** are a bar of switches under the header on the front page, not a setting (owner).
@@ -98,7 +98,13 @@ Measured on real GFS runs:
 
 **The About page, built (2026-12-26)** after WeatherWatcher's: `site/about.html`. The sources, how it works and privacy are there; the bottom of the other pages has only a link to it (owner). The front page has no button to All events at the bottom. Earth view keeps the credit of its map in its "Show or hide" box.
 
-**Next steps:** whether the odds are rising, and a second night when an event has one; then comets.
+**Plain words, and what goes where (2026-12-26, the owner and their wife, an astronomer):**
+- **The front page answers what, when, and whether to care. The event page answers the rest.** On the front page no Kp, no degrees, no directions, no percentages; clouds in a word, and only while the forecast reaches.
+- **The test for every line: would someone say it to a friend?** Not "one full moon apart", not "meteors from here", not "deepest point".
+- **An event page, in order:** what you will see; at your place, when to go out, a small picture of where to look (`spot` in `site/art.js`), the clouds hour by hour, what you need, which night; where on Earth it is best; the steps of an eclipse; the next ones; and the numbers folded away under "The details".
+- **How far the aurora reaches was too generous** (London at Kp 4): now by NOAA's storm scale (magnetic latitude 55 at Kp 6, 50 at 7, 45 at 8, 40 at 9), with that lowest sighting taken as one chance in five. The magnetic latitude is that of a simple magnet, a few degrees off in places, most in Europe.
+
+**Next steps:** whether the odds are rising; then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 

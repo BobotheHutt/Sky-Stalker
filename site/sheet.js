@@ -1,14 +1,19 @@
-// The page of one event. tools/build.mjs writes it into every event's file with the words that are the same for everyone, so they are there before any
-// code runs; event.js writes it again with the picture, the follow button and what is particular to the visitor's place.
+// The page of one event: what it is, what it is like at the visitor's place, and, folded away, the numbers. tools/build.mjs writes it into every event's
+// file with the words that are the same for everyone, so they are there before any code runs; event.js writes it again with the picture and the place.
 import { title, story, gear, warn } from './names.js';
 
-const list = facts => `<dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
-export const PEAK = { solar: 'Greatest moment', lunar: 'Greatest moment', meteor: 'Peak', moon: 'Exactly full', pair: 'Closest', planet: 'At its best', aurora: 'Strongest' };
-// on: the date; peak: the moment, with its time zone; the rest is added on the page
-export function sheet(e, { on, peak, soon = '\u00a0', pic = '', cap = '\u00a0', acts = '', after = '' }) {
+export const list = facts => `<dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+const PEAK = { solar: 'Greatest moment', lunar: 'Greatest moment', meteor: 'Peak', moon: 'Exactly full', pair: 'Closest', planet: 'At its best', aurora: 'Strongest' };
+// where on Earth it is best, in a sentence
+const where = e => ({
+  solar: () => e.path ? `Only people inside the path get the full show${e.w.lands.length ? `. It crosses ${e.w.lands.join(', ')}` : ', and it stays over the ocean'}. Around the path the Sun is partly covered.` : 'The Sun is only partly covered, and only in some places.',
+  lunar: () => 'Anywhere the Moon is up while it happens. It looks the same everywhere.', meteor: () => `Best ${Math.abs(e.w.at[0]) < 12 ? 'near the equator' : e.w.at[0] > 0 ? 'in the northern half of the world' : 'in the southern half of the world'}.`,
+  aurora: () => 'Near the Arctic and Antarctic, and farther from them the stronger the storm.' })[e.type]?.() ?? 'Most of the world can see it.';
+export function sheet(e, { on, peak, soon = '\u00a0', pic = '', cap = '\u00a0', acts = '', local = '', after = '', more = [] }) {
   return `<article class="event"><div class="pic">${pic}</div><p class="cap">${cap}</p>
 <div class="head"><div><p class="kick">${soon}</p><h1>${title(e)}</h1><p class="when">${on}</p></div><div class="acts">${acts}</div></div>
 <p class="lede">${story(e)}</p>${warn(e) ? `<p class="warn">${warn(e)}</p>` : ''}
-${list([[PEAK[e.type], peak], ['What you need', gear(e)], ...(e.w?.lands?.length ? [['The path crosses', e.w.lands.join(', ')]] : [])])}${after}</article>`;
+${local || `<section><h2>What you need</h2><p>${gear(e)}.</p></section>`}
+<section><h2>Where on Earth it is best</h2><p>${where(e)} <a href="/earth?event=${e.id}">See it on the globe</a></p></section>${after}
+<details class="numbers"><summary>The details</summary>${list([[PEAK[e.type], peak], ...more])}</details></article>`;
 }
-export { list };

@@ -1,6 +1,6 @@
 // What every view shares: the settings, the place, words for times and distances, the worker that knows the place, clouds, the
 // aurora, the parts of the page around the view, and moving from one view to another.
-import { KINDS, plain, bare } from './names.js';
+import { plain, bare, what, gear, stormSay } from './names.js';
 import * as rules from './rank.js';
 import { PAGES, routeOf } from './pages.js';
 import { GEAR } from './icons.js';
@@ -14,11 +14,10 @@ export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, es
 const KEY = 'skystalker', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 export const settings = { place: null, off: [], follow: [], fav: [], recent: [], ...read() };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage off */ } };
-// how things are said and shown. Without a choice: the clock of the device, miles where the place uses them, height in words, dark
+// how things are said and shown. Without a choice: the clock of the device, miles where the place uses them, dark
 const MILES = ['US', 'GB', 'LR'], miles = () => settings.units ? settings.units === 'mi' : MILES.includes(place?.country ?? navigator.language.split('-').pop());
 export const RANGE = { mi: [0, 50, 150, 300, 1000], km: [0, 100, 250, 500, 1500] }, unit = () => miles() ? 'miles' : 'km', range = () => RANGE[miles() ? 'mi' : 'km'][settings.range ?? 0], rangeKm = () => range() * (miles() ? 1.609 : 1);
 export const far = km => { const x = miles() ? km / 1.609 : km, n = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(x, 1))) - 1); return `${(Math.max(1, Math.round(x / n)) * n).toLocaleString('en-US')} ${unit()}`; };
-export const height = alt => settings.height === 'deg' ? `${Math.round(alt)}\u00b0 up` : rules.height(alt);
 export function change(o) { Object.assign(settings, o); store(); redraw(); }
 export const follows = id => settings.follow.includes(id);
 
@@ -46,33 +45,33 @@ export const cloudAt = m => clouds?.at?.(m) ?? null, cloudText = sayClouds;     
 // from the forecast while it reaches that far, and from then on what is usual here in that month
 export const usualOf = (e, m = e.time) => m < Date.now() - HOUR ? null : usual?.chance(m, through(e)) ?? null;
 export const chanceOf = (e, m = e.time) => clouds?.chance?.(m, through(e)) ?? usualOf(e, m);
-const chanceText = e => { const p = chanceOf(e); return p === null ? '' : cloudAt(e.time) ? `${percent(p)} chance through the clouds` : `Usual chance through the clouds in ${fmt(e.time, { month: 'long' })}: ${percent(p)}`; };
-export const noClouds = m => clouds === null ? 'Loading' : clouds && m > clouds.hours.at(-1) ? 'The forecast reaches 7 days ahead' : 'The forecast could not be loaded';
+// clouds in a word, for the days that the forecast reaches; and how often it is clear enough there in that month, for the days beyond
+export const skies = p => p >= .65 ? 'Skies look clear' : p >= .35 ? 'It might be cloudy' : 'Probably cloudy';
+const skiesOf = e => cloudAt(e.time) ? skies(chanceOf(e)) : '';
+export const noClouds = m => clouds === null ? 'Loading' : clouds && m > clouds.hours.at(-1) ? 'Too early to tell' : 'The forecast could not be loaded';
 export const link = (e, text = e.title) => `<a href="/event/${e.id}">${text}</a>`;
 export const lower = s => s.replace(/^(In|Today|Tomorrow|Yesterday)/, w => w.toLowerCase());
+// the place inside a sentence: in Denver, near Denver
+export const inPlace = () => /^Near /.test(place.name) ? `near ${esc(place.name.slice(5))}` : `in ${esc(place.name)}`;
 // one event in a list: the date and words everyone gets, and under them, in gray, what is particular to the visitor's place
 export function row(e, { local: show = true, say = false } = {}) {
-  const local = !show ? '' : e.here ? `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}. Look ${e.dir}, ${height(e.alt)}.${e.note ? ` ${e.note}.` : ''}${chanceText(e) ? ` ${chanceText(e)}.` : ''}` : say && e.here === false && !e.reach ? `Not visible from ${esc(place.name)}.` : '';
+  const local = !show ? '' : e.here ? [`${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`, e.note, skiesOf(e)].filter(Boolean).join('. ') + '.' : say && e.here === false && !e.reach ? `Not visible ${inPlace()}.` : '';
   const off = show && e.reach ? `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.` : '', meta = [follows(e.id) ? 'Following.' : '', local, off].filter(Boolean).join(' ');
   return `<li><p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
 }
 export const rows = l => `<ul class="rows">${l.join('')}</ul>`;
 
-// what the coming or present night is like at the place
+// the coming or present night at the place, in a few sentences
 export function tonight() {
-  if (!night) return ''; const { set, rise, black, up, lit, mid, light } = night, c = cloudAt(Math.max(Date.now(), mid - 2 * HOUR)), parts = [];
-  const span = u => { const first = u.from - Math.max(set ?? 0, Date.now()) < 1.3 * HOUR, last = rise && rise - u.to < 1.5 * HOUR; return first && last ? 'until dawn' : first ? `until ${clock(u.to)}` : last ? `from ${clock(u.from)}` : `${clock(u.from)} to ${clock(u.to)}`; };
-  parts.push(['Night', set && rise ? `${clock(set)} to ${clock(rise)}${black && black > set ? `, fully dark by ${clock(black)}` : ''}` : light ? 'The Sun does not set' : 'The Sun does not rise']);
-  if (up.length) parts.push(['In the sky', up.map(u => `${u.body}${u.body === 'Moon' ? ` (${Math.round(lit * 100)}% lit)` : ''} ${span(u)}`).join(', ')]);
-  parts.push(['Clouds', c !== null ? cloudText(c) : noClouds(mid)]);
-  if (storm) parts.push(['Aurora', storm.text]);
-  return `<h2>${set && Date.now() < set - 6 * HOUR ? 'Coming night' : 'Tonight'}</h2><dl>${parts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
+  if (!night) return ''; const { set, rise, black, up, mid, light } = night, now = Date.now(), c = cloudAt(Math.max(now, mid - 2 * HOUR)), say = [], the = b => b === 'Moon' ? 'the Moon' : b, and = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
+  say.push(set && rise ? black && black > now ? `Fully dark by ${clock(black)}` : now < set ? `Sunset is at ${clock(set)}` : `Dark until about ${clock(rise - HOUR)}` : light ? 'The Sun does not set' : 'The Sun does not rise'); if (c) say.push(c.cover < 35 ? 'Clear skies' : c.cover < 65 ? 'Some clouds' : 'Cloudy');
+  const first = Math.max(set ?? 0, now) + 1.3 * HOUR, early = up.filter(u => u.from < first), late = up.filter(u => u.from >= first); if (early.length) say.push(`${and(early.map(u => the(u.body)))} ${early.length > 1 ? 'are' : 'is'} up ${now > (set ?? 0) ? 'now' : 'after sunset'}`); if (late.length) say.push(`Look for ${and(late.map(u => `${the(u.body)} from ${clock(u.from)}`))}`);
+  if (storm?.event?.here && storm.event.chance >= .2) say.push('The aurora is possible'); return `<b>${set && now < set - 6 * HOUR ? 'Coming night' : 'Tonight'}.</b> ${say.map(x => x[0].toUpperCase() + x.slice(1)).join('. ')}.`;
 }
-
 
 export function calendar(e) {
   const z = m => new Date(m).toISOString().replace(/[-:]|\.\d+/g, ''), t = s => s.replace(/[,;\\]/g, '\\$&');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}, ${height(e.alt)}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `${e.id}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */
@@ -150,12 +149,12 @@ async function kpForecast() {
 async function aurora(me) {
   try {
     const got = await kpForecast(), next = got.list.filter(x => x.t > Date.now() - 3 * HOUR); if (me !== run) return; if (!next.length) throw new Error('empty'); const best = (l, f) => l.reduce((p, c) => f(c) > f(p) ? c : p), top = best(next, x => x.kp), kp = Math.round(top.kp * 10) / 10;
-    const event = { id: 'aurora', type: 'aurora', title: 'Aurora', what: 'Storms from the Sun make the aurora reach farther from the poles.', why: `The storm forecast peaks at Kp ${kp} on a scale of 0 to 9.`, gear: 'Your eyes and a dark sky', peak: top.t, time: top.t, here: null, w: { wow: rules.stormView(top.kp), gap: 0 }, wow: rules.stormView(top.kp) };
-    storm = { text: `The storm forecast peaks at Kp ${kp}`, event, series: next };
+    const event = { id: 'aurora', type: 'aurora', title: 'Aurora', what: what({ type: 'aurora' }), why: stormSay(top.kp), kp, gear: gear({ type: 'aurora' }), peak: top.t, time: top.t, here: null, w: { wow: rules.stormView(top.kp), gap: 0 }, wow: rules.stormView(top.kp) };
+    storm = { text: stormSay(top.kp).replace(/\.$/, ''), event, series: next };
     if (place) {
       const need = rules.auroraKp(place.lat, place.lon), dark = new Set(night.dark), hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t)));
       if (!hrs.length) { storm.text = 'No dark sky in the forecast period'; event.here = false; }
-      else { const k = best(hrs, x => x.kp), p = rules.auroraChance(k.kp, need), word = rules.chanceWord(p); storm.text = `${word} here in the next three days`; Object.assign(event, { time: k.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, k.kp - need) * 32), dir: place.lat < 0 ? 'south' : 'north', sun: -18, off: p < .5 ? { km: (need - k.kp) * 2.05 * 111, dir: place.lat < 0 ? 'south' : 'north' } : null, wow: rules.auroraView(k.kp, need), note: word }); }
+      else { const k = best(hrs, x => x.kp), p = rules.auroraChance(k.kp, need), word = rules.chanceWord(p); storm.text = `${word} here in the next three days`; Object.assign(event, { time: k.t, here: p >= .03, alt: Math.min(85, 10 + Math.max(0, k.kp - need) * 32), dir: place.lat < 0 ? 'south' : 'north', sun: -18, off: p < .5 ? { km: rules.auroraAway(k.kp, place.lat, place.lon), dir: place.lat < 0 ? 'south' : 'north' } : null, wow: rules.auroraView(k.kp, need), note: p >= .5 ? 'You will likely see it' : p >= .2 ? 'You might see it' : 'It is unlikely to reach you', chance: p }); }
     }
     if (got.old) storm.text += `. The forecast is from ${lower(inDays(got.made)) === 'today' ? clock(got.made) : lower(inDays(got.made))}`;
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
@@ -165,7 +164,7 @@ async function aurora(me) {
 /* ---- the site's settings: a small menu under the gear, one row for each, in force as soon as it is changed ---- */
 const CHOICES = () => [
   ['look', 'Appearance', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Device']], settings.look ?? 'dark'], ['red', 'Red light', [['', 'Off'], ['1', 'On']], settings.red ? '1' : ''],
-  ['clock', 'Clock', [['12', '12-hour'], ['24', '24-hour']], h12() ? '12' : '24'], ['units', 'Distance', [['mi', 'Miles'], ['km', 'Kilometers']], miles() ? 'mi' : 'km'], ['height', 'Height', [['', 'Words'], ['deg', 'Degrees']], settings.height ?? ''],
+  ['clock', 'Clock', [['12', '12-hour'], ['24', '24-hour']], h12() ? '12' : '24'], ['units', 'Distance', [['mi', 'Miles'], ['km', 'Kilometers']], miles() ? 'mi' : 'km'],
   ['range', 'Event range', RANGE[miles() ? 'mi' : 'km'].map((n, i) => [String(i), n ? `${n.toLocaleString('en-US')} ${unit()}` : 'Just here']), String(settings.range ?? 0)]];
 const drawSettings = () => { $('setMenu').innerHTML = CHOICES().map(([k, name, l, now]) => `<label><span>${name}</span><select name="${k}">${l.map(([v, t]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join(''); };
 const lightNow = matchMedia('(prefers-color-scheme: light)');

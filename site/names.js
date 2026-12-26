@@ -17,24 +17,26 @@ export const title = e => ({
 })[e.type]();
 export const what = (e, month = new Date(e.peak).getUTCMonth()) => ({
   solar: () => e.kind === 'total' ? 'The Moon covers the Sun completely along a narrow path across the Earth.' : e.kind === 'annular' ? 'The Moon leaves a bright ring of Sun showing along a narrow path across the Earth.' : 'The Moon covers part of the Sun.',
-  lunar: () => e.kind === 'total' ? `The Moon passes through Earth\u2019s shadow and stays red for ${Math.round(e.half[2] * 2)} minutes.` : e.kind === 'partial' ? `Earth\u2019s shadow covers up to ${Math.max(1, Math.round(e.cover * 100))}% of the Moon.` : 'The Moon crosses the faint outer edge of Earth\u2019s shadow and dims slightly.',
-  meteor: () => 'Meteors can appear anywhere in the sky, and trace back to one point.',
+  lunar: () => e.kind === 'total' ? `The Moon passes through Earth\u2019s shadow and stays red for ${Math.round(e.half[2] * 2)} minutes.` : e.kind === 'partial' ? `Earth\u2019s shadow covers up to ${Math.max(1, Math.round(e.cover * 100))}% of the Moon.` : 'The full Moon dims a little. It is easy to miss.',
+  meteor: () => 'Shooting stars can appear anywhere in the sky.',
   planet: () => e.side ? `${e.body} is at its farthest from the Sun in the sky, so it stays up longest ${side(e)}.` : `Earth passes between ${e.body} and the Sun, so ${e.body} is close, bright and up all night.`,
-  pair: () => e.x === 'Moon' ? `The bright light near the Moon is ${e.y}.` : 'Two planets line up as seen from Earth, although they are millions of miles apart.',
-  moon: () => e.blue ? 'The third full moon of a season that has four. It is a matter of the calendar, not of color.' : isBig(e) ? 'A full moon that falls while the Moon is near its closest to Earth.' : `The full moon of ${MONTHS[month]}, called the ${NAMES[month]} Moon in North American tradition.`,
-  aurora: () => 'Storms from the Sun make the aurora reach farther from the poles.',
+  pair: () => e.x === 'Moon' ? `The bright light near the Moon is ${e.y}.` : 'They only look close. In space they are millions of miles apart.',
+  moon: () => e.blue ? 'An extra full moon in the season. It is not really blue.' : isBig(e) ? 'A full moon while the Moon is closest to Earth, so it looks a little bigger.' : `The full moon of ${MONTHS[month]}, called the ${NAMES[month]} Moon in North American tradition.`,
+  aurora: () => 'The northern and southern lights. Storms from the Sun bring them farther from the poles.',
 })[e.type]();
 // the one line that lists and cards give an event, the same for everyone. What is true at one place is never in here
-const and = l => l.length < 2 ? l.join('') : l.length === 2 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`, moons = d => { const n = Math.round(d / .52); return n < 1 ? 'less than one full moon' : n === 1 ? 'about one full moon' : `about ${n} full moons`; };
+const and = l => l.length < 2 ? l.join('') : l.length === 2 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 export const across = e => { const l = e.w?.lands ?? []; return !l.length ? 'over the ocean' : l.length < 6 ? `across parts of ${and(l)}` : `across parts of ${l.length} countries, from ${l[0]} to ${l.at(-1)}`; };
 export const say = e => ({
   solar: () => e.kind === 'total' ? `The Moon completely covers the Sun along a narrow path ${across(e)}.` : e.kind === 'annular' ? `A ring of Sun shows around the Moon along a narrow path ${across(e)}.` : 'The Moon covers part of the Sun.',
-  lunar: () => what(e), meteor: () => `Up to ${count(e.w.rate)} an hour from a dark place.`,
-  planet: () => ({ Mercury: 'It stays close to the horizon, so a clear view is needed.', Venus: 'It outshines every star and planet. The weeks on either side are nearly as good.', Mars: 'A steady orange light. Mars comes around like this only about every 26 months.', Jupiter: 'It is brighter than any star. The weeks on either side are nearly as good.', Saturn: 'A steady yellow light. The weeks on either side are nearly as good.' })[e.body],
-  pair: () => e.x === 'Moon' ? what(e) : `They pass ${moons(e.sep)} apart.`, moon: () => what(e), aurora: () => e.why,
+  lunar: () => what(e), meteor: () => `Up to ${count(e.w.rate)} an hour, away from city lights.`,
+  planet: () => ({ Mercury: 'It stays low, so find a spot with nothing in the way.', Venus: 'It outshines every star and planet. The weeks on either side are nearly as good.', Mars: 'A steady orange light. Mars comes around like this only about every 26 months.', Jupiter: 'It is brighter than any star. The weeks on either side are nearly as good.', Saturn: 'A steady yellow light. The weeks on either side are nearly as good.' })[e.body],
+  pair: () => e.x === 'Moon' ? what(e) : `Two planets, ${e.sep < .35 ? 'almost touching' : e.sep < 1.1 ? 'very close together' : 'close together'}.`, moon: () => what(e), aurora: () => e.why,
 })[e.type]();
-export const gear = e => ({ solar: 'Certified eclipse glasses', meteor: 'Your eyes, and 20 minutes to get used to the dark', aurora: 'Your eyes and a dark sky' })[e.type] ?? ({ Jupiter: 'Your eyes. Binoculars show up to four of its moons', Saturn: 'Your eyes. A small telescope shows the rings' })[e.type === 'planet' ? e.body : ''] ?? 'Just your eyes';
+export const gear = e => ({ solar: 'Certified eclipse glasses', meteor: 'Your eyes, and 20 minutes to get used to the dark', aurora: 'Your eyes, and a dark sky' })[e.type] ?? ({ Jupiter: 'Your eyes. Binoculars show up to four of its moons', Saturn: 'Your eyes. A small telescope shows the rings' })[e.type === 'planet' ? e.body : ''] ?? 'Just your eyes';
 export const warn = e => e.type === 'solar' ? 'Never look at the Sun without certified eclipse glasses. The only exception is totality itself, inside the path.' : '';
+// a storm by its strength, in the names NOAA gives them
+export const stormSay = kp => kp < 4 ? 'Quiet. The lights stay in the far north and far south.' : kp < 5 ? 'A little stronger than usual, but still best in the far north and far south.' : `A ${kp < 6 ? 'minor' : kp < 7 ? 'moderate' : kp < 8 ? 'strong' : 'severe'} storm. The lights could be seen ${kp < 6 ? 'a little farther' : kp < 7 ? 'farther' : 'much farther'} from the poles than usual.`;
 // all an event page says to everyone, longer than the one line
 export const story = e => [...new Set([what(e), e.type === 'lunar' || e.type === 'moon' ? '' : say(e), e.type === 'solar' && e.secs ? `At the middle of the path it lasts ${e.secs >= 60 ? `about ${Math.round(e.secs / 60)} ${Math.round(e.secs / 60) === 1 ? 'minute' : 'minutes'}` : `${e.secs} seconds`}.` : ''])].filter(Boolean).slice(e.type === 'solar' && e.path ? 1 : 0).join(' ');
 // the words a search looks through: name, kind, date and, for eclipses, where the path is

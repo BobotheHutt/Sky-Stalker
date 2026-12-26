@@ -66,6 +66,8 @@ export function covered(s, m, d) {
   const a = Math.acos(clamp((d * d + s * s - m * m) / (2 * d * s), -1, 1)), b = Math.acos(clamp((d * d + m * m - s * s) / (2 * d * m), -1, 1)); return (s * s * (a - Math.sin(2 * a) / 2) + m * m * (b - Math.sin(2 * b) / 2)) / (Math.PI * s * s);
 }
 
+// how many meteors, as one would say it
+export const few = n => n < 1.5 ? 'You might see one or two in an hour' : n < 11 ? 'You would only see a few an hour' : `You could see about ${count(n)} an hour`;
 export const LOCAL = {
   solar(sky, e) {
     const p = e.peak, l = A.SearchLocalSolarEclipse(T(p - DAY / 2), sky.obs), near = Math.abs(ms(l.peak.time) - p) < DAY / 3;
@@ -77,7 +79,7 @@ export const LOCAL = {
     const s = sky.at(Body.Sun, time), m = sky.at(Body.Moon, time);
     return {
       body: Body.Sun, day: true, time, here, cover, seen: kind, wow: kind === 'total' ? WOW.total : kind === 'annular' ? WOW.annular : .2 * cover + .3 * cover ** 6,
-      note: !here ? '' : kind === 'total' ? 'The Sun is completely covered' : kind === 'annular' ? 'A full ring of Sun' : `${pct < 1 ? 'Less than 1' : pct}% of the Sun covered`,
+      note: !here ? '' : kind === 'total' ? 'The Sun will be completely covered' : kind === 'annular' ? 'You will see the full ring' : pct < 3 ? 'Only a sliver of the Sun will be covered' : `${pct}% of the Sun will be covered`,
       sizes: here && { sun: Math.asin(695700 / s.km) / RAD, moon: Math.asin(1737.4 / m.km) / RAD, d: sky.sep(Body.Sun, Body.Moon, time), turn: bearing(s, m) },
     };
   },
@@ -87,7 +89,7 @@ export const LOCAL = {
     const share = up / n, here = up > 0, off = Math.abs((time ?? p) - p) / MIN, k = e.kind, deep = k === 'total' ? (off <= tot ? 1 : clamp((part - off) / (part - tot), 0, 1)) : e.cover * clamp(1 - off / (part || 1), 0, 1);
     return {
       body: Body.Moon, time: time ?? p, here, share, deep, wow: !here ? 0 : k === 'total' ? .42 * ease(share, 0, .7) * (.35 + .65 * deep) : share * (k === 'partial' ? .04 + .32 * e.cover : .015),
-      note: !here ? '' : share > .97 ? 'All of it can be seen' : `About ${Math.max(1, Math.round(share * 100))}% of it can be seen`,
+      note: !here ? '' : share > .97 ? 'You can see all of it' : share > .5 ? 'You can see most of it' : 'You can see part of it',
     };
   },
   moon(sky, e) {
@@ -123,7 +125,7 @@ export const LOCAL = {
     const h = sky.fixed(s.ra, s.dec, time), moon = sky.at(Body.Moon, time), lit = Math.round(A.Illumination(Body.Moon, T(time)).phase_fraction * 100), here = top > .5;
     return {
       time, here, rate: top, radiant: [s.ra, s.dec], alt: h.alt, az: h.az, wow: here ? .5 * (1 - Math.exp(-top / 55)) : 0,
-      note: here ? `About ${count(top)} an hour${moon.alt > 0 && lit > 25 ? ', with a bright Moon up' : ''}` : '',
+      note: here ? `${few(top)}${moon.alt > 0 && lit > 25 ? '. The bright Moon hides many' : ''}` : '',
     };
   },
 };
@@ -152,7 +154,7 @@ export function localizer(place, world) {
     tonight: now => sky && tonight(sky, now), curve: e => nightCurve(sky, e),
     range: (from, to) => [...byId.values()].filter(e => e.peak > from - 3 * DAY && e.peak < to).map(local).filter(e => Math.max(e.time, e.peak) > from - 3 * 60 * MIN).sort((p, q) => p.time - q.time),
     ids: ids => ids.map(id => byId.get(id)).filter(Boolean).map(local),
-    page: id => { const e = byId.get(id); return e ? { e: local(e), look: look(e), path: sky && edge(sky, e), stages: stages(sky, e), next: kin[like(e)].filter(x => x.peak > e.peak).slice(0, 5).map(local) } : null; },
+    page: id => { const e = byId.get(id); return e ? { e: local(e), look: look(e), path: sky && edge(sky, e), stages: stages(sky, e), nights: sky && e.type === 'meteor' ? nights(sky, e) : null, next: kin[like(e)].filter(x => x.peak > e.peak).slice(0, 5).map(local) } : null; },
     // what cannot be seen here but can within a distance: an eclipse's path by its nearest edge, anything else by eight places that far away
     nearby: (from, to, soon, km) => {
       const l = [...byId.values()].filter(e => e.peak > from - DAY && e.peak < to), out = l.map(e => [e.id, edge(sky, e)]).filter(x => x[1] && x[1].km <= km), round = [0, 45, 90, 135, 180, 225, 270, 315].map(z => [direction(z), makeSky(...away(sky, z, km))]);
@@ -173,12 +175,17 @@ function edge(sky, e) {
 const apart = ({ lat, lon }, [a, b]) => 6371 * Math.acos(clamp(Math.sin(lat * RAD) * Math.sin(a * RAD) + Math.cos(lat * RAD) * Math.cos(a * RAD) * Math.cos((b - lon) * RAD), -1, 1));
 const toward = ({ lat, lon }, [a, b]) => { const p = lat * RAD, q = a * RAD, d = (b - lon) * RAD; return direction((Math.atan2(Math.sin(d) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(d)) / RAD + 360) % 360); };
 const away = ({ lat, lon }, az, km) => { const d = km / 6371, a = lat * RAD, z = az * RAD, s = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(z)); return [s / RAD, ((lon + Math.atan2(Math.sin(z) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(s)) / RAD + 540) % 360) - 180]; };
+// the nights around a shower's peak: the most meteors in an hour on each, and when
+function nights(sky, e) {
+  const s = SHOWERS[e.name], best = sky.nightOf(local0(sky, e)); return [-2, -1, 0, 1, 2].map(n => { let rate = 0, time = best + n * DAY; for (let k = -36; k <= 36; k++) { const m = best + n * DAY + k * 15 * MIN, r = meteorRate(sky, s, e.peak, m); if (r > rate) { rate = r; time = m; } } return { time, rate }; });
+}
+const local0 = (sky, e) => LOCAL.meteor(sky, e).time;
 // the steps of an eclipse in order, each with whether the Sun or Moon is up here. Those of a solar eclipse differ from place to place
 function stages(sky, e) {
   const step = (body, name, m) => ({ name, m, up: !sky || sky.at(body, m).alt > 0 });
-  if (e.type === 'lunar') { const [pen, part, tot] = e.half, k = e.kind; return [['Faint shading begins', -pen], part && ['Dark shadow touches the Moon', -part], tot && ['Red phase begins', -tot], ['Deepest point', 0], tot && ['Red phase ends', tot], part && ['Dark shadow leaves the Moon', part], ['Faint shading ends', pen]].filter(Boolean).map(([n, d]) => step(Body.Moon, n, e.peak + d * MIN)); }
+  if (e.type === 'lunar') { const [pen, part, tot] = e.half, k = e.kind; return [['Faint shading begins', -pen], part && ['Dark shadow touches the Moon', -part], tot && ['Red phase begins', -tot], ['Darkest', 0], tot && ['Red phase ends', tot], part && ['Dark shadow leaves the Moon', part], ['Faint shading ends', pen]].filter(Boolean).map(([n, d]) => step(Body.Moon, n, e.peak + d * MIN)); }
   if (e.type !== 'solar' || !sky) return []; const l = A.SearchLocalSolarEclipse(T(e.peak - DAY / 2), sky.obs); if (Math.abs(ms(l.peak.time) - e.peak) > DAY / 3) return [];
-  const ring = l.kind === 'annular' ? 'Full ring' : 'Total cover'; const out = [['The Moon touches the Sun', l.partial_begin], l.total_begin && [`${ring} begins`, l.total_begin], ['Deepest point', l.peak], l.total_end && [`${ring} ends`, l.total_end], ['The Moon leaves the Sun', l.partial_end]].filter(Boolean).map(([n, x]) => step(Body.Sun, n, ms(x.time)));
+  const ring = l.kind === 'annular' ? 'Full ring' : 'Total cover'; const out = [['The Moon touches the Sun', l.partial_begin], l.total_begin && [`${ring} begins`, l.total_begin], ['Most covered', l.peak], l.total_end && [`${ring} ends`, l.total_end], ['The Moon leaves the Sun', l.partial_end]].filter(Boolean).map(([n, x]) => step(Body.Sun, n, ms(x.time)));
   return out.some(x => x.up) ? out : [];
 }
 // Tonight from this place: the Sun, and what is up in the dark
