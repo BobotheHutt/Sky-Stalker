@@ -1,6 +1,7 @@
 // The world's record of events: what happens and when, the same for everyone. tools/build-events.mjs writes it to data/events.json,
 // and events.js works out from it what each event looks like from one place. No place, no wording and no opinion in here.
 import * as A from './vendor/astronomy.js';
+import { idOf } from './names.js';
 
 const { Body } = A, DAY = 864e5, RAD = Math.PI / 180, PLANETS = [Body.Mercury, Body.Venus, Body.Mars, Body.Jupiter, Body.Saturn];
 const T = m => A.MakeTime(new Date(m)), ms = t => t.date.getTime(), r = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n, minute = m => Math.round(m / 6e4) * 6e4;
@@ -34,7 +35,7 @@ function sunReaches(lon, m) {                                 // when the Sun ne
 }
 
 export function record(a, b) {
-  const out = [], add = (key, type, peak, o) => { peak = minute(peak); if (peak >= a && peak < b) out.push({ id: `${key}-${new Date(peak).toISOString().slice(0, 10)}`.toLowerCase().replace(/ /g, '-'), type, peak, ...o }); };
+  const out = [], add = (type, peak, o) => { peak = minute(peak); if (peak >= a && peak < b) { const e = { type, peak, ...o }; out.push({ id: idOf(e), ...e }); } };
 
   for (let g = A.SearchGlobalSolarEclipse(T(a)); ms(g.peak) < b; g = A.NextGlobalSolarEclipse(g.peak)) {
     const o = { kind: g.kind };
@@ -42,19 +43,19 @@ export function record(a, b) {
       const l = A.SearchLocalSolarEclipse(T(ms(g.peak) - DAY / 2), new A.Observer(g.latitude, g.longitude, 0));
       Object.assign(o, { lat: r(g.latitude), lon: r(g.longitude), path: shadow(ms(g.peak)), secs: l.total_end ? Math.round((ms(l.total_end.time) - ms(l.total_begin.time)) / 1000) : 0 });
     }
-    add('solar-eclipse', 'solar', ms(g.peak), o);
+    add('solar', ms(g.peak), o);
   }
   for (let e = A.SearchLunarEclipse(T(a)); ms(e.peak) < b; e = A.NextLunarEclipse(e.peak))
-    add('lunar-eclipse', 'lunar', ms(e.peak), { kind: e.kind, cover: r(e.obscuration), half: [e.sd_penum, e.sd_partial, e.sd_total].map(x => r(x, 1)) });
+    add('lunar', ms(e.peak), { kind: e.kind, cover: r(e.obscuration), half: [e.sd_penum, e.sd_partial, e.sd_total].map(x => r(x, 1)) });
 
   const full = []; for (let q = A.SearchMoonPhase(180, T(a - 100 * DAY), 40); ms(q) < b + 100 * DAY; q = A.SearchMoonPhase(180, T(ms(q) + 20 * DAY), 40)) full.push(ms(q));
   const turns = []; for (let y = new Date(a).getUTCFullYear() - 1; y <= new Date(b).getUTCFullYear() + 1; y++) { const s = A.Seasons(y); turns.push(...[s.mar_equinox, s.jun_solstice, s.sep_equinox, s.dec_solstice].map(ms)); }
   for (const f of full) {
     const i = turns.findIndex(t => t > f), season = full.filter(x => x >= turns[i - 1] && x < turns[i]);
-    add('full-moon', 'moon', f, { km: Math.round(A.GeoVector(Body.Moon, T(f), true).Length() * A.KM_PER_AU), ...(season.length === 4 && season[2] === f && { blue: 1 }) });
+    add('moon', f, { km: Math.round(A.GeoVector(Body.Moon, T(f), true).Length() * A.KM_PER_AU), ...(season.length === 4 && season[2] === f && { blue: 1 }) });
   }
 
-  const best = (body, peak, o) => add(body, 'planet', peak, { body, mag: r(A.Illumination(body, T(peak)).mag, 1), ...o });
+  const best = (body, peak, o) => add('planet', peak, { body, mag: r(A.Illumination(body, T(peak)).mag, 1), ...o });
   for (const body of PLANETS.slice(2)) for (let t = A.SearchRelativeLongitude(body, 0, T(a)); ms(t) < b; t = A.SearchRelativeLongitude(body, 0, T(ms(t) + 60 * DAY))) best(body, ms(t), {});
   for (const body of PLANETS.slice(0, 2)) for (let s = A.SearchMaxElongation(body, T(a)); ms(s.time) < b; s = A.SearchMaxElongation(body, T(ms(s.time) + 5 * DAY))) best(body, ms(s.time), { side: s.visibility });
 
@@ -68,9 +69,9 @@ export function record(a, b) {
       if (!(w < 6 && w <= u && w < d)) continue;
       let t = m - H, s = w; for (let k = H / 2; k > 6e4; k /= 2) for (const n of [t - k, t + k]) { const q = A.AngleBetween(A.GeoVector(p.x, T(n), true), A.GeoVector(p.y, T(n), true)); if (q < s) { s = q; t = n; } }
       const away = A.AngleBetween(A.GeoVector(p.y, T(t), true), A.GeoVector(Body.Sun, T(t), true));
-      if (s < (p.x === Body.Moon ? 5 : 2) && away > 11) add(`${p.x}-${p.y}`, 'pair', t, { x: p.x, y: p.y, sep: r(s) });
+      if (s < (p.x === Body.Moon ? 5 : 2) && away > 11) add('pair', t, { x: p.x, y: p.y, sep: r(s) });
     }
   }
-  for (const [name, s] of Object.entries(SHOWERS)) for (let p = sunReaches(s.sun, a - DAY); p < b; p = sunReaches(s.sun, p + 200 * DAY)) add(`${name}s`, 'meteor', p, { name });
+  for (const [name, s] of Object.entries(SHOWERS)) for (let p = sunReaches(s.sun, a - DAY); p < b; p = sunReaches(s.sun, p + 200 * DAY)) add('meteor', p, { name });
   return out.sort((p, q) => p.peak - q.peak);
 }

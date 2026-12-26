@@ -58,6 +58,7 @@ function bearing(p, q) { const d = (q.az - p.az) * RAD, a = p.alt * RAD, b = q.a
 
 // How striking a thing is to the eye, 0 to 1, apart from when it happens, how rare it is and how far away. These are judgments.
 export const WOW = { total: 1, annular: .6 };
+const moonWow = e => .04 + .06 * ease(nearness(e), .045, .075) + (e.blue ? .015 : 0);
 const closeness = (moon, d) => moon ? .22 * Math.exp(-d / 1.5) : .42 * Math.exp(-d / .7);
 
 // the part of the Sun's face covered, from its and the Moon's apparent radius and their distance
@@ -92,10 +93,10 @@ export const LOCAL = {
     };
   },
   moon(sky, e) {
-    const near = nearness(e), big = ease(near, .045, .075), mid = sky.nightOf(e.peak); let time = mid, gap = 9 * DAY;
+    const near = nearness(e), mid = sky.nightOf(e.peak); let time = mid, gap = 9 * DAY;
     // the evening nearest the full moment: the Moon a little after it rises
     for (const n of [-1, 0, 1]) { const q = A.SearchRiseSet(Body.Moon, sky.obs, +1, T(mid + n * DAY - DAY / 2), 1); if (q && Math.abs(ms(q) + 40 * MIN - e.peak) < gap) { time = ms(q) + 40 * MIN; gap = Math.abs(time - e.peak); } }
-    const month = new Date(time + sky.lon / 360 * DAY).getUTCMonth(), here = sky.at(Body.Moon, time).alt > 0, wow = .04 + .06 * big + (e.blue ? .015 : 0);
+    const month = new Date(time + sky.lon / 360 * DAY).getUTCMonth(), here = sky.at(Body.Moon, time).alt > 0, wow = moonWow(e);
     return {
       body: Body.Moon, time, here, wow: here ? wow : 0, gear: 'Just your eyes',
       what: what(e, month),
@@ -160,19 +161,22 @@ export function localEvent(sky, e) {
   return { ...o, dir: direction(o.az), sun: sky.at(Body.Sun, o.time).alt, night: sky.nightOf(o.time) };
 }
 // The record seen from one place. An event is worked out when it is asked for and kept: a period, some by id, or one with all its detail.
+// Events can be added as their files come: whole ones (add), and later ones known only well enough to tell when something as good returns (later).
 export function localizer(place, world) {
-  const sky = makeSky(place.lat, place.lon), memo = new Map(), kin = {}, byId = new Map(world.events.map(e => [e.id, e])), like = e => e.type === 'meteor' ? e.name : e.type === 'planet' ? e.body : e.type === 'pair' ? e.x + e.y : e.type;
-  for (const e of world.events) (kin[like(e)] ??= []).push(e);
-  const local = e => { let o = memo.get(e.id); if (!o) memo.set(e.id, o = localEvent(sky, e)); return o; };
+  const sky = makeSky(place.lat, place.lon), memo = new Map(), views = new Map(), byId = new Map(), kin = {}, like = e => e.type === 'meteor' ? e.name : e.type === 'planet' ? e.body : e.type === 'pair' ? e.x + e.y : e.type; let end = world?.to ?? 0;
+  const put = (l, whole) => { for (const e of l) { if (whole) byId.set(e.id, e); const k = kin[like(e)] ??= []; if (!k.some(x => x.id === e.id)) k.push(e); } for (const k of Object.values(kin)) k.sort((a, b) => a.peak - b.peak); };
+  if (world) put(world.events, true);
+  const local = e => { let o = memo.get(e.id); if (!o) memo.set(e.id, o = localEvent(sky, e)); return o; }, seen = e => { let v = views.get(e.id); if (!v) { const o = LOCAL[e.type](sky, e); views.set(e.id, v = { wow: o.wow, time: o.time }); } return v; };
   const full = e => {                                          // with the wait until one as good returns, looked up only where it is worth telling
-    const o = local(e); if (o.wow < .1 || o.gap !== undefined) return o; const n = kin[like(e)].find(x => x.peak > e.peak && ceiling(x) >= o.wow * .95 && local(x).wow >= o.wow * .95);
-    o.gap = ((n ? local(n).time : world.to) - o.time) / YEAR; o.more = !n; return o;
+    const o = local(e); if (o.wow < .1 || o.gap !== undefined) return o; const n = kin[like(e)].find(x => x.peak > e.peak && ceiling(x) >= o.wow * .95 && seen(x).wow >= o.wow * .95);
+    o.gap = ((n ? seen(n).time : end) - o.time) / YEAR; o.more = !n; return o;
   };
   return {
+    add: l => put(l, true), later: (l, to) => { end = to; put(l, false); }, has: id => byId.has(id), every: () => [...byId.values()], kin: e => kin[like(e)], get: id => byId.get(id),
     tonight: now => tonight(sky, now), curve: e => nightCurve(sky, e),
-    range: (from, to) => world.events.filter(e => e.peak > from - 3 * DAY && e.peak < to).map(full).filter(e => e.time > from - 3 * 60 * MIN).sort((p, q) => p.time - q.time),
+    range: (from, to) => [...byId.values()].filter(e => e.peak > from - 3 * DAY && e.peak < to).map(full).filter(e => e.time > from - 3 * 60 * MIN).sort((p, q) => p.time - q.time),
     ids: ids => ids.map(id => byId.get(id)).filter(Boolean).map(full),
-    page: id => { const e = byId.get(id); if (!e) return null; return { e: full(e), stages: stages(sky, e), next: kin[like(e)].filter(x => x.peak > e.peak).map(x => x).slice(0, 40).map(local).filter(x => x.here || x.there).slice(0, 5) }; },
+    page: id => { const e = byId.get(id); if (!e) return null; return { e: full(e), stages: stages(sky, e), next: kin[like(e)].filter(x => x.peak > e.peak && byId.has(x.id)).slice(0, 40).map(x => local(byId.get(x.id))).filter(x => x.here || x.there).slice(0, 5) }; },
   };
 }
 // the steps of an eclipse in order, each with whether the Sun or Moon is up here
@@ -184,7 +188,7 @@ function stages(sky, e) {
   return out.some(x => x.up) ? out : [];
 }
 // the most an event could be from any place, from the record alone (the Moon shifts by up to a degree with the place)
-const ceiling = e => e.type === 'pair' ? closeness(e.x === Body.Moon, Math.max(0, e.sep - (e.x === Body.Moon ? 1 : 0))) : e.type === 'solar' ? WOW[e.kind] ?? .5 : e.type === 'lunar' ? (e.kind === 'total' ? .42 : e.kind === 'partial' ? .36 : .015) : 1;
+export const ceiling = e => e.type === 'pair' ? closeness(e.x === Body.Moon, Math.max(0, e.sep - (e.x === Body.Moon ? 1 : 0))) : e.type === 'solar' ? WOW[e.kind] ?? .5 : e.type === 'lunar' ? (e.kind === 'total' ? .42 : e.kind === 'partial' ? .36 : .015) : e.type === 'moon' ? moonWow(e) : 1;
 
 // Tonight from this place: the Sun, and what is up in the dark
 export function tonight(sky, now) {

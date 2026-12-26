@@ -24,9 +24,20 @@ Last updated 2026-12-26.
 4. **Earth view: built 2026-12-26 at `/earth`, waiting for the owner's reaction.** Agreed with the owner: a globe; only events with a real place are always drawn, the others are shaded when picked; solid in the list means under way anywhere on Earth, with a pin when it can be seen from the visitor's place; one steady play speed (their WeatherWatcher rule), 1x to 4x, and the bar narrows to an event when it is picked; opens on this week with a button to the next big event; a click opens a popup with quick information and the option to add the place.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
 
-## How it works (plan)
+## How it works: the data backbone (agreed with the owner 2026-12-26)
 
-One record per event, read by every display. GitHub does heavy jobs, Cloudflare what must be fast and shared (the owner has R2 storage: for what changes between deploys, such as clouds and comets), the visitor's device the view from their spot. The predictable events turned out small enough to publish as one file to 2041, so no monthly job is needed.
+**No cost beyond what the owner already pays, able to run forever, and nothing heavier than it must be.**
+
+- **Fixed data** (events, places, stars, land, lights) is cut into small files by `tools/build.mjs`, each with a fingerprint of its contents in its name. **Built, on GitHub Pages.** It may move to R2, where the time browsers keep files can be set.
+- **Live data** (worldwide clouds, comets, aurora) goes to R2: one writer per file, one small index naming the current files and written last, every file saying when it was made. Pages read it through Cloudflare's cache, never through a Worker. **Not built.**
+- **Archive:** a small daily summary of what was predicted and what happened. Old live files are deleted within days. **Not built.**
+- **Accounts:** D1. The settings are already one record. **Not built.**
+- Limits checked: GitHub Pages 100 GB a month and 1 GB of site; R2 10 GB, 1 million writes and 10 million reads a month. R2 charges beyond that, so extras must pause before a limit. The price of Cloudflare's email sending is unconfirmed. Firebase is left out.
+- One record per event, read by every display. An event's id follows from what it is and its date, so files do not carry it. `later.json` holds only the later events striking enough to answer "when does one as good return".
+
+**Next steps:** (2) with the owner: turn on Cloudflare's proxy and set its cache. (3) with the owner: R2 and a Worker, first for aurora and place names. (4) measure the size of a worldwide cloud file, then build clouds, then comets.
+
+**Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
 
 ## To settle or check
 

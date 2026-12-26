@@ -5,7 +5,7 @@ import { auroraKp, auroraChance, chanceWord, clamp } from './rank.js';
 import { GEAR, FULL, EXIT, PIN } from './icons.js';
 import { fixed } from './world.js';
 
-const MIN = 6e4, RAD = Math.PI / 180, WEEK = 7 * DAY, LIB = './vendor/maplibre-6.23.1/maplibre-gl', wanted = new URLSearchParams(location.search).get('event');
+const MIN = 6e4, RAD = Math.PI / 180, WEEK = 7 * DAY, LIB = `${FILES.globe}/maplibre-gl`, wanted = new URLSearchParams(location.search).get('event');
 const START = { feed: true, night: true, lights: true, aurora: true, shade: true, names: true }, SWITCHES = { feed: 'List of the week', night: 'Day and night', lights: 'City lights', aurora: 'Aurora', shade: 'Shading: how good the view is', names: 'Names, borders and roads' }, SPEEDS = [1, 2, 4];
 const show = () => ({ ...START, ...settings.earth });
 let map, home, from, to, t = Date.now(), list = [], picked = null, view = null, card = null, playing = 0, speed = 1, turnNo = 0, first = true, wide = null;
@@ -75,8 +75,8 @@ const room = () => { const g = $('globe'), narrow = g.clientWidth <= 860; return
 const base = () => { const g = $('globe'), r = room(); return clamp(Math.log2(Math.min(g.clientWidth - 16, g.clientHeight - r.top - r.bottom) / 512 * Math.PI), .4, 3); };
 const kpAt = m => storm?.series?.find(x => m >= x.t && m < x.t + 3 * HOUR)?.kp ?? null;
 async function globe() {
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL(`${LIB}.css`, import.meta.url); document.head.append(css);
-  const lib = await import(`${LIB}.mjs`), font = ['Noto Sans Regular'], name = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']], osm = { source: 'osm' };
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = `${LIB}.css`; document.head.append(css);
+  const lib = await import(new URL(`${LIB}.mjs`, location.origin).href), font = ['Noto Sans Regular'], name = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']], osm = { source: 'osm' };
   const place = (id, cls, min, max, size, color) => ({ id, type: 'symbol', ...osm, 'source-layer': 'place', minzoom: min, maxzoom: max, filter: ['in', ['get', 'class'], ['literal', cls]], layout: { 'text-field': name, 'text-font': font, 'text-size': size, 'text-max-width': 7, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 9] }, paint: { 'text-color': color, 'text-halo-color': '#070b16', 'text-halo-width': 1.3 } });
   home = { lib }; map = new lib.Map({
     container: 'globe', attributionControl: false, center: [0, 20], zoom: base(), minZoom: 0, maxZoom: 13, dragRotate: false, pitchWithRotate: false, doubleClickZoom: false,
@@ -128,7 +128,7 @@ void main() {
     onAdd(m, gl) {
       vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW); ib = gl.createBuffer(); this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
       lights = gl.createTexture(); grid = gl.createTexture(); for (const x of [lights, grid]) { gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0])); params(gl, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); } gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      const im = new Image(); im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, lights); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); const c = document.createElement('canvas'), big = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096; c.width = big ? 4096 : 2048; c.height = c.width / 2; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); m.triggerRepaint(); }; im.src = id === 'ground' ? '/data/land.webp' : '/data/lights.webp';
+      const im = new Image(); im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, lights); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); const c = document.createElement('canvas'), big = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096; c.width = big ? 4096 : 2048; c.height = c.width / 2; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); m.triggerRepaint(); }; im.src = id === 'ground' ? FILES.land : FILES.lights;
     },
     render(gl, a) {
       const { p, u } = programs[a.shaderData.variantName] ??= compile(gl, a.shaderData), d = a.defaultProjectionData, s = show(); gl.useProgram(p);

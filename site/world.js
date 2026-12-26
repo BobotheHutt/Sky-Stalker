@@ -4,6 +4,7 @@ import * as A from './vendor/astronomy.js';
 import { localizer, localEvent, makeSky, covered, LOCAL, WOW } from './events.js';
 import { shadow } from './record.js';
 import { clamp } from './rank.js';
+import { idOf, yearOf, words } from './names.js';
 
 const { Body } = A, DAY = 864e5, HOUR = 36e5, MIN = 6e4, RAD = Math.PI / 180, RE = 6378.137, FLAT = .99664719, RSUN = 695700, RMOON = 1737.4;
 const T = m => A.MakeTime(new Date(m)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(a[0], a[1], a[2]);
@@ -60,23 +61,38 @@ export function span(e) {
   const h = { meteor: 12, planet: 12, pair: 6, moon: 6 }[e.type] * HOUR; return [e.peak - h, e.peak + h];
 }
 
-export function everything(place, world) {
-  const local = localizer(place, world), byId = new Map(world.events.map(e => [e.id, e])), known = new Map();
+// Every question the page asks, answered for one place. The record is one file a year, fetched when a question reaches that year.
+const got = new Map(), json = url => { if (!got.has(url)) got.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); }).catch(e => { got.delete(url); throw e; })); return got.get(url); };
+const whole = e => { const o = { ...e, peak: e.peak * MIN }; return { id: idOf(o), ...o }; };
+export function everything(place, files) {
+  const local = localizer(place), views = new Map(), have = new Set(), year = m => new Date(m).getUTCFullYear(); let span0 = null;
+  const later = async () => { const k = await json(`${files.events}/later.json`); if (!span0) { span0 = [k.from * MIN, k.to * MIN]; local.later(k.events.map(whole), span0[1]); } };
+  const years = async list => { await later(); const [a, b] = span0.map(year); await Promise.all([...new Set(list)].filter(y => y >= a && y < b && !have.has(y)).map(async y => { const l = await json(`${files.events}/${y}.json`); if (!have.has(y)) { have.add(y); local.add(l.map(whole)); } })); };
+  const between = (a, b) => years(Array.from({ length: Math.max(0, year(b) - year(a) + 1) }, (_, i) => year(a) + i)), named = ids => years(ids.map(yearOf).filter(Boolean));
   return {
-    ...local,
+    tonight: local.tonight, curve: local.curve,
+    range: async (from, to) => { await between(from - 3 * DAY, to); return local.range(from, to); },
+    ids: async ids => { await named(ids); return local.ids(ids); },
+    page: async id => { const y = yearOf(id); await years([y, y + 1]); if (!local.has(id)) return null; const e = local.get(id); await named(local.kin(e).filter(x => x.peak > e.peak).slice(0, 8).map(x => x.id)); return local.page(id); },
+    // the ids of the events whose words hold every word asked for, of some kinds and in a period, soonest first
+    find: async (from, to, kinds, asked) => { await later(); await between(Math.max(from, span0[0]), Math.min(to, span0[1] - 1)); return local.every().filter(e => kinds.includes(e.type) && e.peak > from && e.peak < to && asked.every(w => plain(words(e, country)).includes(w))).sort((a, b) => a.peak - b.peak).map(e => e.id); },
     // the events under way somewhere in a period, each as seen from the visitor's place
-    during: (from, to) => world.events.filter(e => e.peak > from - DAY && e.peak < to + DAY).map(e => ({ e, s: span(e) })).filter(x => x.s[1] > from && x.s[0] < to).map(({ e, s }) => ({ ...local.ids([e.id])[0], span: s })).sort((a, b) => a.span[0] - b.span[0]),
-    big: after => { const e = world.events.find(e => e.peak > after && (WOW[e.kind] && e.type === 'solar' || e.type === 'lunar' && e.kind === 'total')); return e && { id: e.id, peak: e.peak, title: local.ids([e.id])[0].title }; },
-    // the view from everywhere, 0 to 1 (for a solar eclipse, the part of the Sun covered), rows from the north, and the best point
-    view: id => {
-      if (known.has(id)) return known.get(id); const e = byId.get(id); if (!e) return null; const sun = e.type === 'solar', w = sun ? 180 : 36, h = sun ? 91 : 37, grid = new Float32Array(w * h), see = sun && eclipse(e); let best = [0, 0, -1];
-      if (e.type !== 'moon') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lat = clamp(90 - y * 180 / (h - 1), -89.5, 89.5), lon = -180 + x * 360 / w, v = sun ? see(lat, lon).cover : LOCAL[e.type](quickSky(lat, lon), e).wow; grid[y * w + x] = v; if (v > best[2] + 1e-6) best = [lat, lon, v]; }
-      const out = { w, h, grid, best, band: sun ? band(e) : null }; known.set(id, out); return out;
-    },
+    during: async (from, to) => { await between(from - DAY, to + DAY); return local.every().filter(e => e.peak > from - DAY && e.peak < to + DAY).map(e => ({ e, s: span(e) })).filter(x => x.s[1] > from && x.s[0] < to).map(({ e, s }) => ({ ...local.ids([e.id])[0], span: s })).sort((a, b) => a.span[0] - b.span[0]); },
+    big: async after => { const k = await json(`${files.events}/later.json`), e = k.events.map(whole).find(e => e.peak > after && (WOW[e.kind] && e.type === 'solar' || e.type === 'lunar' && e.kind === 'total')); return e && { id: e.id, peak: e.peak }; },
+    view: async id => { await named([id]); if (!views.has(id)) views.set(id, local.has(id) ? viewOf(local.get(id)) : null); return views.get(id); },
     // one spot on the Earth: an event there, or the most striking of several
-    spot: (lat, lon, ids) => {
-      const sky = makeSky(lat, lon), all = ids.map(id => byId.get(id)).filter(Boolean).map(e => ({ ...localEvent(sky, e) })).sort((a, b) => b.wow - a.wow), e = all[0]; if (!e) return null;
-      if (e.type === 'solar' && (e.seen === 'total' || e.seen === 'annular')) { const l = A.SearchLocalSolarEclipse(T(e.peak - DAY / 2), sky.obs); e.lasts = Math.round((l.total_end.time.date - l.total_begin.time.date) / 1000); } return e;
-    },
+    spot: async (lat, lon, ids) => { await named(ids); return spotOf(lat, lon, ids.map(local.get).filter(Boolean)); },
   };
+}
+const regions = new Intl.DisplayNames('en', { type: 'region' }), country = c => { try { return regions.of(c); } catch { return c; } }, plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// the view of one event from everywhere, 0 to 1 (for a solar eclipse, the part of the Sun covered), rows from the north, and the best point
+export function viewOf(e) {
+  const sun = e.type === 'solar', w = sun ? 180 : 36, h = sun ? 91 : 37, grid = new Float32Array(w * h), see = sun && eclipse(e); let best = [0, 0, -1];
+  if (e.type !== 'moon') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lat = clamp(90 - y * 180 / (h - 1), -89.5, 89.5), lon = -180 + x * 360 / w, v = sun ? see(lat, lon).cover : LOCAL[e.type](quickSky(lat, lon), e).wow; grid[y * w + x] = v; if (v > best[2] + 1e-6) best = [lat, lon, v]; }
+  return { w, h, grid, best, band: sun ? band(e) : null };
+}
+function spotOf(lat, lon, events) {
+  const sky = makeSky(lat, lon), e = events.map(e => ({ ...localEvent(sky, e) })).sort((a, b) => b.wow - a.wow)[0]; if (!e) return null;
+  if (e.type === 'solar' && (e.seen === 'total' || e.seen === 'annular')) { const l = A.SearchLocalSolarEclipse(T(e.peak - DAY / 2), sky.obs); e.lasts = Math.round((l.total_end.time.date - l.total_begin.time.date) / 1000); } return e;
 }

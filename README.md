@@ -2,11 +2,11 @@
 
 Events in the sky, wherever you are, at skystalker.net: eclipses, meteor showers, planets, close pairs, full moons and aurora, in order of what matters most from the visitor's place.
 
-A static site. The only build step writes the page of each event.
+A static site, built by one script (`npm ci && npm run build`) into `_site/`.
 
 | Path | Contents |
 |---|---|
-| `site/data/events.json` | The world's record of events to 2041: what happens and when, the same for everyone. Made by `tools/build-events.mjs` |
+| `site/data/events.json` | The world's record of events to 2041: what happens and when, the same for everyone. Made by `tools/build-events.mjs`; published as one file a year |
 | `site/record.js` | The code that makes the record |
 | `site/events.js` | What each event looks like from one latitude and longitude, how striking it is there, and the wait until one as good returns |
 | `site/rank.js` | The order of the front page, the aurora's reach, words for directions |
@@ -15,11 +15,11 @@ A static site. The only build step writes the page of each event.
 | `site/app.js`, `site/core.js` | Starts the page; the settings, place, times, clouds and aurora every view shares |
 | `site/front.js`, `site/list.js`, `site/event.js` | The front page, all events, one event |
 | `site/worker.js` | Runs `events.js` away from the page |
-| `tools/build-pages.mjs` | Makes the published site in `_site/` on every deploy: a page for the list, Sky view and each event, and a version on every file so old and new can never mix. For a local copy, run it and serve `_site/` with `.html` added to addresses |
+| `tools/build.mjs` | Makes the published site: code bundled and minified, data cut into small files, every file named by a fingerprint of its contents (an unchanged file is never fetched twice), and a page for each event. The deploy also keeps the live version's files for pages open at that moment. For a local copy, serve `_site/` with `.html` added to addresses |
 | `site/skyview.js`, `site/sky.js` | Sky view: the words, switches and cards, and the drawing. The stars load after the words |
 | `site/earth.js`, `site/world.js` | Earth view: the globe, its drawing on the graphics chip and the popup; and the view of an event from everywhere, eclipse paths and times |
-| `site/data/land.webp`, `lights.webp` | Land and sea (Natural Earth, public domain) and city lights (NASA, public domain), made by `tools/build-land.py` and `tools/build-lights.py` |
-| `site/data/places.txt`, `zones.json` | Cities of 15,000 or more, loaded when the visitor searches, and the largest city of each time zone (GeoNames, CC BY 4.0). Made by `tools/build-places.mjs` |
+| `site/data/land.png`, `lights.webp` | Land and sea (Natural Earth, public domain) and city lights (NASA, public domain), made by `tools/build-land.py` and `tools/build-lights.py` |
+| `site/data/places.txt`, `zones.json` | Cities of 15,000 or more, cut into small files by name and position, fetched when searched, and the largest city of each time zone (GeoNames, CC BY 4.0). Made by `tools/build-places.mjs` |
 | `site/data/us-zip.txt` | US ZIP codes (GeoNames, CC BY 4.0) |
 | `site/data/stars.json` | Stars and constellation lines, made by `tools/build-stars.mjs` from d3-celestial (BSD-3-Clause) |
 | `site/vendor/` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) 2.1.19 (MIT), Bricolage Grotesque (OFL), [MapLibre GL](https://maplibre.org/) 6.23.1 (BSD-3-Clause), loaded by Earth view only. Towns, roads and borders come from [OpenFreeMap](https://openfreemap.org/), place names from OpenStreetMap |

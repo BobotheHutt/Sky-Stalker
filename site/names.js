@@ -3,6 +3,9 @@
 export const KINDS = { solar: 'Solar eclipses', lunar: 'Lunar eclipses', meteor: 'Meteor showers', planet: 'Planets at their best', pair: 'Close pairs', moon: 'Full moons', aurora: 'Aurora' };
 const the = b => b === 'Moon' ? 'the Moon' : b, cap = s => s[0].toUpperCase() + s.slice(1), side = e => e.side === 'evening' ? 'after sunset' : 'before sunrise';
 const NAMES = ['Wolf', 'Snow', 'Worm', 'Pink', 'Flower', 'Strawberry', 'Buck', 'Sturgeon', 'Corn', 'Hunter\u2019s', 'Beaver', 'Cold'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// an event's id, and so its page's address, follows from what it is and the day of its peak
+export const idOf = e => `${{ solar: 'solar-eclipse', lunar: 'lunar-eclipse', moon: 'full-moon', planet: e.body, pair: `${e.x}-${e.y}`, meteor: `${e.name}s` }[e.type]}-${new Date(e.peak).toISOString().slice(0, 10)}`.toLowerCase().replace(/ /g, '-');
+export const yearOf = id => +id.match(/-(\d{4})-\d\d-\d\d$/)?.[1];
 export const nearness = e => 384400 / e.km - 1;               // how much wider than average a full moon looks
 export const isBig = e => nearness(e) > .06;
 export const title = e => ({

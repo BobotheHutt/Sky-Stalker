@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import * as A from '../site/vendor/astronomy.js';
 import { vec, hor, turn } from '../site/sky.js';
 import { readFileSync } from 'node:fs';
-import { makeSky, faintest, localEvent, localizer, tonight } from '../site/events.js';
+import { makeSky, faintest, localEvent, localizer, tonight, ceiling } from '../site/events.js';
 import { record } from '../site/record.js';
-import { everything, span } from '../site/world.js';
+import { idOf, yearOf } from '../site/names.js';
+import { viewOf, span } from '../site/world.js';
 import { rank, order, auroraKp, auroraView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, e)).filter(e => re.test(e.title)); };
 const near = (e, iso, min) => assert.ok(Math.abs(e.time - Date.parse(iso)) < min * 6e4, `${e.title}: ${new Date(e.time).toISOString()} is not ${iso}`);
@@ -57,10 +58,15 @@ test('An event page: the steps of an eclipse in order, and later ones of its kin
   const at = localizer({ lat: 25.69, lon: 32.64 }, world), p = at.page('solar-eclipse-2027-08-02'); assert.equal(p.stages.length, 5); assert.ok(p.stages.every((s, i) => s.up && (!i || s.m > p.stages[i - 1].m))); assert.ok(p.next.length && p.next.every(x => x.peak > p.e.peak));
   assert.equal(at.page('nothing'), null); assert.equal(localizer({ lat: 39, lon: -98 }, world).page('solar-eclipse-2027-08-02').stages.length, 0);
 });
+test('An event cut into files comes back whole: its id follows from what it is, and later ones alone tell the same wait', () => {
+  for (const e of world.events) { const { id, ...x } = e; assert.equal(idOf(x), id); assert.equal(yearOf(id), new Date(e.peak).getUTCFullYear()); }
+  const a = Date.parse('2027-01-01'), b = a + 420 * DAY, whole = localizer({ lat: 51.5, lon: -.1 }, world), cut = localizer({ lat: 51.5, lon: -.1 }); cut.later(world.events.filter(e => ceiling(e) >= .095).map(({ path, near, ...e }) => e), world.to); cut.add(world.events.filter(e => e.peak > a - 10 * DAY && e.peak < b));
+  assert.deepEqual(cut.range(a, b).map(e => [e.id, e.gap, e.more, e.there?.km]), whole.range(a, b).map(e => [e.id, e.gap, e.more, e.there?.km]));
+});
 test('Earth view: the shading and the path agree with the exact calculation', () => {
-  const all = everything({ lat: 39, lon: -98 }, world), find = id => world.events.find(e => e.id === id);
-  for (const id of ['quadrantids-2027-01-04', 'jupiter-2027-02-11', 'solar-eclipse-2027-08-02']) { const e = find(id), v = all.view(id), sun = e.type === 'solar'; for (let k = 0; k < 24; k++) { const x = k * 7 % v.w, y = 3 + k * 11 % (v.h - 6), o = localEvent(makeSky(90 - y * 180 / (v.h - 1), -180 + x * 360 / v.w), e), want = sun ? o.cover : o.wow, got = v.grid[y * v.w + x]; assert.ok(Math.abs(want - got) < .035, `${id} ${want} ${got}`); } }
-  const e = find('solar-eclipse-2027-08-02'), { line, ring } = all.view(e.id).band, n = line.length; for (let i = 8; i < n - 8; i += 25) for (const p of [ring[i], ring[2 * n - 1 - i]]) { const c = line[i], kind = f => A.SearchLocalSolarEclipse(new Date(e.peak - DAY / 2), new A.Observer(c[1] + (p[1] - c[1]) * f, c[0] + (p[0] - c[0]) * f, 0)).kind; assert.equal(kind(.97), 'total'); assert.notEqual(kind(1.03), 'total'); }
+  const find = id => world.events.find(e => e.id === id);
+  for (const id of ['quadrantids-2027-01-04', 'jupiter-2027-02-11', 'solar-eclipse-2027-08-02']) { const e = find(id), v = viewOf(e), sun = e.type === 'solar'; for (let k = 0; k < 24; k++) { const x = k * 7 % v.w, y = 3 + k * 11 % (v.h - 6), o = localEvent(makeSky(90 - y * 180 / (v.h - 1), -180 + x * 360 / v.w), e), want = sun ? o.cover : o.wow, got = v.grid[y * v.w + x]; assert.ok(Math.abs(want - got) < .035, `${id} ${want} ${got}`); } }
+  const e = find('solar-eclipse-2027-08-02'), { line, ring } = viewOf(e).band, n = line.length; for (let i = 8; i < n - 8; i += 25) for (const p of [ring[i], ring[2 * n - 1 - i]]) { const c = line[i], kind = f => A.SearchLocalSolarEclipse(new Date(e.peak - DAY / 2), new A.Observer(c[1] + (p[1] - c[1]) * f, c[0] + (p[0] - c[0]) * f, 0)).kind; assert.equal(kind(.97), 'total'); assert.notEqual(kind(1.03), 'total'); }
   const [a, b] = span(e); assert.ok(Math.abs(a - Date.parse('2027-08-02T07:30Z')) < 5 * 6e4 && Math.abs(b - Date.parse('2027-08-02T12:44Z')) < 5 * 6e4);
 });
 test('An eclipse at sunrise or sunset is given for a moment when the Sun is up', () => { const e = world.events.find(e => e.id === 'solar-eclipse-2027-08-02'); for (const [la, lo] of [[45, -30], [30, -25], [-5, 95], [10, 95], [50, -20]]) { const o = localEvent(makeSky(la, lo), e); if (o.here) assert.ok(o.alt > -.6 && o.cover > 0 && o.cover <= 1, `${la} ${lo} ${o.alt} ${o.cover}`); } });

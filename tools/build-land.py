@@ -1,4 +1,4 @@
-"""Makes site/data/land.webp, land and sea for Earth view's globe (white land, 4096 x 2048, whole Earth), from Natural Earth 1:50m
+"""Makes site/data/land.png, land and sea for Earth view's globe (white land, black sea, 4096 x 2048, whole Earth), from Natural Earth 1:50m
 (public domain) as shipped in the npm package world-atlas. python3 tools/build-land.py <land-50m.json>"""
 import json, sys
 from PIL import Image, ImageDraw
@@ -26,4 +26,4 @@ for g in o.get('geometries', [o]): polys += g['arcs'] if g['type'] == 'MultiPoly
 for p in polys:                                               # every shape, then its lakes and inland seas
     draw(d, p[0], 1)
     for hole in p[1:]: draw(d, hole, 0)
-im.convert('L').resize((4096, 2048), Image.BOX).save('site/data/land.webp', quality=60, method=6)
+im.convert('L').resize((4096, 2048), Image.BOX).point(lambda v: 255 if v > 127 else 0).convert('1').save('site/data/land.png', optimize=True)

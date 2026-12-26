@@ -17,7 +17,7 @@ export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(
 export async function load(current) {
   sky = makeSky(place.lat, place.lon); view.sky = sky; came = wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.time, came); else await tonight();
-  if (!stars) try { const r = await fetch('/data/stars.json'); if (!r.ok) throw 0; stars = await r.json(); view.setStars(stars); if (came?.here) pick(list.find(x => x.mark?.id === came.id)); } catch { $('note').textContent = 'The stars could not be loaded.'; }
+  if (!stars) try { stars = await starsFrom(FILES.stars); view.setStars(stars); if (came?.here) pick(list.find(x => x.mark?.id === came.id)); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
 // after a switch, the clouds or the aurora change
 export function draw() { if (!night) return; const s = show(); view.show = s; document.documentElement.classList.toggle('red', s.red); marks(); words(); view.draw(); }
@@ -62,6 +62,11 @@ function home() { const p = list.filter(x => x.from <= view.t && view.t <= x.to)
 function uptime(where, floor = UP.alt, dark = UP.sun) {
   let best = null, from = null, to = null; for (let m = UP.first(night.from); m <= night.to; m += STEP) { if (sky.at('Sun', m).alt > dark) continue; const p = where(m); if (p.alt < floor) continue; from ??= m; to = m; if (!best || p.alt > best.alt + .01) best = { ...p, m }; }
   return best && { from, to, best };
+}
+// the stars, packed as numbers by tools/build.mjs: positions, brightness and color in columns, then the names and the constellations
+async function starsFrom(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error(r.status); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), ra = new Uint16Array(b, 4, n), dec = new Int16Array(b, 4 + n * 2, n), mag = new Int8Array(b, 4 + n * 4, n), color = new Int8Array(b, 4 + n * 5, n), rest = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4 + n * 6))), names = new Map(rest.names);
+  return { stars: Array.from({ length: n }, (_, i) => [ra[i] * 360 / 65536, dec[i] * 90 / 32767, mag[i] / 18, color[i] / 50, names.get(i)]), lines: rest.lines, cons: rest.cons };
 }
 const spotOf = (x, t) => x.star ? null : x.radiant ? sky.fixed(...x.radiant, t) : x.pole ? { az: x.pole === 'south' ? 180 : 0, alt: x.best.alt } : x.body ? sky.at(x.body, t) : null;
 function marks() {

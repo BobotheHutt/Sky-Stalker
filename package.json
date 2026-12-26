@@ -1,1 +1,1 @@
-{ "type": "module", "private": true }
+{ "type": "module", "private": true, "scripts": { "test": "node tools/test-events.mjs", "build": "node tools/build.mjs" }, "devDependencies": { "esbuild": "0.28.2" } }

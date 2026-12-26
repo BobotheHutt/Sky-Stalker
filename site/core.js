@@ -3,6 +3,8 @@
 import { KINDS } from './names.js';
 import * as rules from './rank.js';
 
+// FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
+
 export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), cap = s => s[0].toUpperCase() + s.slice(1);
 
 /* ---- everything a visitor has chosen, in one record: kept in this browser, and able to move into an account as it is ---- */
@@ -13,7 +15,7 @@ export function change(o) { Object.assign(settings, o); store(); view?.draw(); }
 export const follows = id => settings.follow.includes(id);
 const TRAVEL = { home: 'Stay near home', near: 'A few hours\u2019 drive', country: 'Across the country', world: 'Anywhere in the world' };
 
-export let place = null, world = null, night = null, clouds = null, storm = null; let view = null, run = 0;
+export let place = null, night = null, clouds = null, storm = null; let view = null, run = 0;
 
 /* ---- words for times, in the place's own time zone and the visitor's own 12 or 24 hour clock ---- */
 const h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
@@ -58,18 +60,18 @@ export function calendar(e) {
 }
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */
 let worker, calls = 0, page = null; const waiting = new Map();
-const here = async (q, args) => { page ??= (await import('./world.js')).everything(place, world); return page[q](...args); };
+const here = async (q, args) => { page ??= (await import('./world.js')).everything(place, FILES); return page[q](...args); };
 function begin() {
   page = null; for (const w of waiting.values()) w.done(new Promise(() => {})); waiting.clear();
-  if (worker === undefined) try { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data }) => { waiting.get(data.id)?.done(data.out); waiting.delete(data.id); }; worker.onerror = () => { worker = null; for (const w of waiting.values()) w.done(here(w.q, w.args)); waiting.clear(); }; } catch { worker = null; }
-  worker?.postMessage({ set: { place: { lat: place.lat, lon: place.lon }, world } });
+  if (worker === undefined) try { worker = new Worker(document.body.dataset.worker, { type: 'module' }); worker.onmessage = ({ data }) => { const w = waiting.get(data.id); waiting.delete(data.id); data.bad ? w?.fail(new Error(data.bad)) : w?.done(data.out); }; worker.onerror = () => { worker = null; for (const w of waiting.values()) w.done(here(w.q, w.args)); waiting.clear(); }; } catch { worker = null; }
+  worker?.postMessage({ set: { place: { lat: place.lat, lon: place.lon }, files: { events: new URL(FILES.events, location.origin).href } } });
 }
-export const ask = (q, ...args) => worker ? new Promise(done => { const id = ++calls; waiting.set(id, { done, q, args }); worker.postMessage({ id, ask: q, args }); }) : here(q, args);
+export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const id = ++calls; waiting.set(id, { done, fail, q, args }); worker.postMessage({ id, ask: q, args }); }) : here(q, args);
 
 async function load() {
   const me = ++run; night = clouds = storm = null; $('tonight').innerHTML = ''; view.wait(); around();
   try {
-    world ??= await (async () => { const r = await fetch('/data/events.json'); if (!r.ok) throw new Error(r.status); return r.json(); })(); begin();
+    begin();
     const [t] = await Promise.all([ask('tonight', Date.now()), view.load(() => me === run)]); if (me !== run) return; night = t; view.draw(); drawTonight(); weather(me); aurora(me);
   } catch { if (me === run) $('view').innerHTML = '<p class="empty">The events could not be loaded. Reload the page to try again.</p>'; }
 }
@@ -116,13 +118,17 @@ $('kinds').onchange = () => change({ off: [...$('kinds').querySelectorAll('input
 $('reach').onchange = ev => change({ reach: ev.target.value });
 
 /* ---- the place. Home is kept in the settings; a place being visited lasts as long as this browser tab, and every view follows it ---- */
-let cities; const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), MOST = 5;
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), MOST = 5;
 const session = v => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(KEY)); v ? sessionStorage.setItem(KEY, JSON.stringify(v)) : sessionStorage.removeItem(KEY); } catch { /* storage off */ } return null; };
-async function places() {
-  if (cities) return cities; const r = await fetch('/data/places.txt'); if (!r.ok) throw new Error(r.status); const [z, ...l] = (await r.text()).split('\n'), zones = z.split('|');
-  return cities = l.map(s => { const [name, country, state, lat, lon, tz] = s.split('|'); return { name, country, state, lat: +lat, lon: +lon, tz: zones[tz], key: plain(name) }; });
-}
-const nearest = async (lat, lon, within) => { const k = Math.cos(lat * Math.PI / 180), far = c => (c.lat - lat) ** 2 + (((c.lon - lon + 540) % 360 - 180) * k) ** 2; const l = within ? (await places()).filter(c => c.country === within) : await places(); return l.length ? l.reduce((p, c) => far(c) < far(p) ? c : p) : null; };
+// cities come in small files: by the first two letters of the name, and by where they are (squares of 5 degrees, with what lies just outside)
+const pieces = new Map(), bare = s => plain(s).replace(/[^a-z0-9]/g, ''), piece = name => { if (!pieces.has(name)) pieces.set(name, fetch(name).then(r => { if (r.status === 404) return []; if (!r.ok) throw new Error(r.status); return r.text().then(t => t.split('\n').map(l => l.split('|'))); }).catch(e => { pieces.delete(name); throw e; })); return pieces.get(name); };
+const city = ([name, country, state, lat, lon, tz]) => ({ name, country, state, lat: +lat, lon: +lon, tz, key: plain(name), bare: bare(name) });
+const zones = async () => json(FILES.zones), json = u => { if (!pieces.has(u)) pieces.set(u, fetch(u).then(r => r.json())); return pieces.get(u); };
+const apart = (lat, lon) => { const k = Math.cos(lat * Math.PI / 180); return c => (c.lat - lat) ** 2 + (((c.lon - lon + 540) % 360 - 180) * k) ** 2; };
+async function nearest(lat, lon) { const l = (await piece(`${FILES.near}/${Math.min(35, Math.floor((lat + 90) / 5))}-${Math.floor(((lon + 540) % 360) / 5)}.txt`)).filter(r => r.length > 5).map(city), far = apart(lat, lon); return l.length ? l.reduce((p, c) => far(c) < far(p) ? c : p) : null; }
+// the time zone of a point far from any city: that of the nearest large city of its country
+async function zoneIn(lat, lon, cc) { const far = apart(lat, lon), l = Object.entries(await zones()).filter(([, z]) => z[1] === cc).map(([tz, z]) => ({ tz, lat: z[2], lon: z[3] })); return l.length ? l.reduce((p, c) => far(c) < far(p) ? c : p).tz : null; }
+const near = async (lat, lon) => await nearest(lat, lon) ?? { name: 'here', country: '', state: '', lat, lon, tz: `Etc/GMT${lon / 15 > .5 ? '-' : lon / 15 < -.5 ? '+' : ''}${Math.abs(Math.round(lon / 15)) || ''}` };
 const same = (a, b) => !!a && !!b && Math.abs(a.lat - b.lat) < .02 && Math.abs(a.lon - b.lon) < .02;
 const full = c => `${c.name}, ${c.state ? `${c.state}, ` : ''}${country(c.country)}`, label = p => p.label ?? p.name;
 const keep = ({ name, label, country, lat, lon, tz }) => ({ name, label, country, lat, lon, tz });
@@ -150,8 +156,8 @@ function offer(list, q) { hits = list; $('found').innerHTML = hits.map((h, i) =>
 async function search() {                                      // while typing: our own list, or a US ZIP code
   const me = ++typed, raw = $('find').value.trim(), q = plain(raw); say(''); if (q.length < 2) return offer([]);
   try {
-    let l = []; if (/^\d{5}$/.test(q)) { const r = await fetch('/data/us-zip.txt'); if (!r.ok) throw new Error(r.status); const hit = ('\n' + await r.text()).match(new RegExp(`\\n${q} (\\S+) (\\S+)`)); if (hit) { const c = await nearest(+hit[1], +hit[2]); l = [{ lat: +hit[1], lon: +hit[2], tz: c.tz, country: 'US', name: `ZIP ${q}`, label: `ZIP ${q}, near ${c.name}` }]; } }
-    else if (!/^\d/.test(q)) { const [n, ...w] = q.split(/\s*,\s*/); l = (await places()).filter(c => c.key.startsWith(n) && w.every(x => plain(full(c)).includes(x))).sort((a, b) => (b.key === n) - (a.key === n)).slice(0, 6).map(c => ({ ...keep(c), label: full(c) })); }
+    let l = []; if (/^\d{5}$/.test(q)) { const hit = (await piece(`${FILES.zip}/${q.slice(0, 3)}.txt`)).map(l => l[0].split(' ')).find(l => l[0] === q); if (hit) { const c = await near(+hit[1], +hit[2]); l = [{ lat: +hit[1], lon: +hit[2], tz: c.tz, country: 'US', name: `ZIP ${q}`, label: `ZIP ${q}, near ${c.name}` }]; } }
+    else if (!/^\d/.test(q)) { const [name, ...w] = q.split(/\s*,\s*/), n = bare(name); if (n.length < 2) return offer([], raw); l = (await piece(`${FILES.places}/${/^[a-z]{2}/.test(n) ? n.slice(0, 2) : '_'}.txt`)).filter(r => r.length > 5).map(city).filter(c => c.bare.startsWith(n) && w.every(x => plain(full(c)).includes(x))).sort((a, b) => (b.bare === n) - (a.bare === n)).slice(0, 6).map(c => ({ ...keep(c), label: full(c) })); }
     if (me === typed) offer(l, raw);
   } catch { if (me === typed) { offer([], raw); say('The list of places could not be loaded.'); } }
 }
@@ -160,7 +166,7 @@ async function everywhere() {
   const me = ++typed, q = $('find').value.trim(); if (q.length < 2) return; offer([]); say('Searching\u2026');
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=en&q=${encodeURIComponent(q)}`); if (!r.ok) throw new Error(r.status); const got = await r.json(), l = [];
-    for (const x of got) { const a = x.address ?? {}, lat = +(+x.lat).toFixed(3), lon = +(+x.lon).toFixed(3), town = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality, name = x.name || [a.house_number, a.road].filter(Boolean).join(' ') || x.display_name.split(',')[0], cc = (a.country_code ?? '').toUpperCase(), c = await nearest(lat, lon); l.push({ name, label: [...new Set([name, town, a.state, cc ? country(cc) : a.country].filter(Boolean))].join(', '), lat, lon, tz: c.tz, country: cc || c.country }); }
+    for (const x of got) { const a = x.address ?? {}, lat = +(+x.lat).toFixed(3), lon = +(+x.lon).toFixed(3), town = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality, name = x.name || [a.house_number, a.road].filter(Boolean).join(' ') || x.display_name.split(',')[0], cc = (a.country_code ?? '').toUpperCase(), c = await near(lat, lon); l.push({ name, label: [...new Set([name, town, a.state, cc ? country(cc) : a.country].filter(Boolean))].join(', '), lat, lon, tz: c.tz, country: cc || c.country }); }
     if (me !== typed) return; offer(l); say(l.length ? 'Results from OpenStreetMap' : 'Nothing was found with that name.');
   } catch { if (me === typed) say('The search could not be reached. Try again.'); }
 }
@@ -171,7 +177,7 @@ export async function placeAt(lat, lon) {
   const p = { lat: +lat.toFixed(3), lon: +lon.toFixed(3), name: at, label: at, country: km < 300 ? c.country : '', tz: km < 300 ? c.tz : off ? `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}` : 'Etc/GMT' };
   return { ...p, naming: (async () => {
     const wait = asked + 1100 - Date.now(); asked = Math.max(Date.now(), asked + 1100); if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
-    try { const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&accept-language=en&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`), a = (await r.json()).address; if (!a) return p; const cc = (a.country_code ?? '').toUpperCase(), name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? a.state ?? a.country; return { ...p, name, country: cc || p.country, tz: (cc && cc !== p.country && (await nearest(lat, lon, cc))?.tz) || p.tz, label: [...new Set([name, a.state, cc ? country(cc) : ''].filter(Boolean))].join(', ') }; } catch { return p; }
+    try { const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=10&accept-language=en&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`), a = (await r.json()).address; if (!a) return p; const cc = (a.country_code ?? '').toUpperCase(), name = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county ?? a.state ?? a.country; return { ...p, name, country: cc || p.country, tz: (cc && cc !== p.country && await zoneIn(lat, lon, cc)) || p.tz, label: [...new Set([name, a.state, cc ? country(cc) : ''].filter(Boolean))].join(', ') }; } catch { return p; }
   })() };
 }
 export const saved = p => settings.fav.some(f => same(f, p));
@@ -185,11 +191,11 @@ $('placeBtn').onclick = () => { $('find').value = ''; say(''); offer([]); rows()
 $('homeBtn').onclick = () => goTo(settings.place);
 $('geo').onclick = () => {
   if (!navigator.geolocation) return say('Your location is not available in this browser.'); say('Finding you\u2026');
-  navigator.geolocation.getCurrentPosition(async p => { const lat = +p.coords.latitude.toFixed(2), lon = +p.coords.longitude.toFixed(2); try { const c = await nearest(lat, lon); goTo({ lat, lon, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, country: c.country, name: `Near ${c.name}`, label: `Near ${full(c)}` }); } catch { say('The list of places could not be loaded. Try again.'); } }, () => say('Your location is not available. Search for a place instead.'), { timeout: 15000 });
+  navigator.geolocation.getCurrentPosition(async p => { const lat = +p.coords.latitude.toFixed(2), lon = +p.coords.longitude.toFixed(2); try { const c = await near(lat, lon); goTo({ lat, lon, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, country: c.country, name: `Near ${c.name}`, label: `Near ${full(c)}` }); } catch { say('The list of places could not be loaded. Try again.'); } }, () => say('Your location is not available. Search for a place instead.'), { timeout: 15000 });
 };
 // before a visitor says where they are: the largest city of their time zone
 async function guess() {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; let z = {}; try { z = await (await fetch('/data/zones.json')).json(); } catch { /* fall through to London */ }
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; let z = {}; try { z = await zones(); } catch { /* fall through to London */ }
   const real = t => new Intl.DateTimeFormat('en-US', { timeZone: t }).resolvedOptions().timeZone, k = z[tz] ? tz : Object.keys(z).find(t => { try { return real(t) === real(tz); } catch { return false; } }), [name, c, lat, lon] = z[k] ?? ['London', 'GB', 51.51, -.13];
   return { name, country: c, lat, lon, tz: z[k] ? tz : 'Europe/London', guess: true };
 }
