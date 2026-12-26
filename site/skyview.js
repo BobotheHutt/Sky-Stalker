@@ -1,6 +1,6 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies, footer } from './core.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow, few } from './events.js';
@@ -17,7 +17,7 @@ let sky, view, stars, night, list = [], came = null, card = null, playing = 0, s
 
 export const NEEDS = { title: 'Sky view', why: 'The sky is different from every place on Earth, so Sky view needs a location.' };
 export function enter(url) { wanted = url.get('event'); }
-export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); footer(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
+export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
   sky = makeSky(place.lat, place.lon); view.sky = sky; came = wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
@@ -38,7 +38,6 @@ function build() {
 <div class="skybar"><ol id="up" aria-label="In the sky this night"></ol>${timeBar('Time of night')}</div></div>`;
   view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show();
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
-  footer($('switches'));      // the sky fills the page, so the way to the About page is with the switches
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
   $('bright').onclick = () => change({ sky: { ...settings.sky, real: !show().real } });
   $('cloudy').onclick = () => change({ sky: { ...settings.sky, clouds: !show().clouds } });

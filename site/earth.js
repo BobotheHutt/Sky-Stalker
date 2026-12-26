@@ -1,6 +1,6 @@
 // Earth view: a globe with night, city lights, the aurora and the events of a week on it. The map library, the land, the lights and the towns load with
 // this view and with no other. What is drawn comes from world.js, so the shading, a clicked place and an event's page give the same answer.
-import { $, DAY, HOUR, settings, change, place, storm, ask, esc, fmt, clock, date, placeAt, save, saved, visit, zone, footer } from './core.js';
+import { $, DAY, HOUR, settings, change, place, storm, ask, esc, fmt, clock, date, placeAt, save, saved, visit, zone } from './core.js';
 import { auroraKp, auroraChance, chanceWord, clamp } from './rank.js';
 import { SLIDERS, FULL, EXIT, PIN } from './icons.js';
 import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face } from './timebar.js';
@@ -12,7 +12,7 @@ const show = () => ({ ...START, ...settings.earth });
 let map, home, from, to, t = Date.now(), list = [], picked = null, view = null, card = null, playing = 0, speed = 1, turnNo = 0, first = true, wide = null, wanted = null, went = false;
 
 export function enter(url) { wanted = url.get('event'); first = true; went = false; t = Date.now(); }
-export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); card = picked = view = from = null; list = []; map?.remove(); map = home = null; footer(); $('view').innerHTML = ''; }
+export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); card = picked = view = from = null; list = []; map?.remove(); map = home = null; $('view').innerHTML = ''; }
 export function wait() { stop(); if (!$('skyBox')) build(); $('say').textContent = 'Loading the globe\u2026'; closeCard(); }
 export async function load(current) {
   const ready = map ? null : globe(); if (first) from = dayStart(Date.now());
@@ -31,7 +31,7 @@ function build() {
   $('view').innerHTML = `<div class="skymap earth" id="skyBox"><div id="globe"></div><div class="skysay"><h1 id="skyH">Earth view</h1>${dateBox('Week', '<button id="whole" hidden>Whole week</button>')}<p id="say" role="status"></p></div>
 <div class="skytools"><button id="layers" aria-label="Show or hide" title="Show or hide" aria-expanded="false" aria-controls="switches">${SLIDERS}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="This place" hidden></div>
 <div class="skybar"><div id="left"><ol id="up" aria-label="Events of the week"></ol><button id="big">Next big event</button></div>${timeBar('Time')}</div></div>`;
-  $('switches').innerHTML = Object.entries(SWITCHES).map(([k, n]) => `<label><input type="checkbox" value="${k}" ${show()[k] ? 'checked' : ''}>${n}</label>`).join(''); $('switches').insertAdjacentHTML('beforeend', '<p class="credit">Map: <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, \u00a9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>'); footer($('switches'));
+  $('switches').innerHTML = Object.entries(SWITCHES).map(([k, n]) => `<label><input type="checkbox" value="${k}" ${show()[k] ? 'checked' : ''}>${n}</label>`).join(''); $('switches').insertAdjacentHTML('beforeend', '<p class="credit">Map: <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, \u00a9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>');
   $('switches').onchange = ev => change({ earth: { ...settings.earth, [ev.target.value]: ev.target.checked } });
   $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) closeCard(); };
   $('fill').onclick = async () => { const on = !document.documentElement.classList.contains('skyfull'); full(on); try { if (on) await $('skyBox').requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* the whole window is what there is */ } };
