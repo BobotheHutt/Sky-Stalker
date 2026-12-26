@@ -191,15 +191,17 @@ function stages(sky, e) {
 export const ceiling = e => e.type === 'pair' ? closeness(e.x === Body.Moon, Math.max(0, e.sep - (e.x === Body.Moon ? 1 : 0))) : e.type === 'solar' ? WOW[e.kind] ?? .5 : e.type === 'lunar' ? (e.kind === 'total' ? .42 : e.kind === 'partial' ? .36 : .015) : e.type === 'moon' ? moonWow(e) : 1;
 
 // Tonight from this place: the Sun, and what is up in the dark
+// the middle of the night under way, or of the coming one when little or no dark is left in it: every view means this by tonight
+export function nightNow(sky, now) { const mid = sky.nightOf(now), dark = h => sky.at(Body.Sun, now + h * 60 * MIN).alt < -9; return now <= mid || (now < mid + 8 * 60 * MIN && (dark(0) || dark(.4))) ? mid : mid + DAY; }
 export function tonight(sky, now) {
-  const start = sky.at(Body.Sun, now).alt < -1 ? sky.nightOf(now) : [0, 1].map(n => sky.nightOf(now) + n * DAY).find(m => m > now), next = (d, alt, from) => { const q = A.SearchAltitude(Body.Sun, sky.obs, d, T(from), 1, alt); return q && ms(q); };
+  const start = nightNow(sky, now), next = (d, alt, from) => { const q = A.SearchAltitude(Body.Sun, sky.obs, d, T(from), 1, alt); return q && ms(q); };
   const set = A.SearchRiseSet(Body.Sun, sky.obs, -1, T(start - DAY / 2), 1), rise = A.SearchRiseSet(Body.Sun, sky.obs, +1, T(start), 1), up = [];
   for (const b of [Body.Moon, Body.Venus, Body.Jupiter, Body.Mars, Body.Saturn]) {
     let best = null; for (let m = UP.first(Math.max(start - 9 * 60 * MIN, now)); m <= start + 9 * 60 * MIN; m += UP.step) { if (sky.at(Body.Sun, m).alt > UP.sun) continue; const p = sky.at(b, m); if (p.alt >= UP.alt && (!best || p.alt > best.alt + .01)) best = { body: b, time: m, alt: p.alt, dir: direction(p.az), from: best?.from ?? m }; if (p.alt >= UP.alt && best) best.to = m; }
     if (best) up.push(best);
   }
   const dark = []; for (let m = now - now % (60 * MIN); m < now + 3 * DAY; m += 60 * MIN) if (sky.at(Body.Sun, m).alt < -10) dark.push(m);
-  return { mid: start, set: set && ms(set), rise: rise && ms(rise), black: next(-1, -18, start - DAY / 2), up: up.sort((a, b) => a.from - b.from), lit: A.Illumination(Body.Moon, T(start)).phase_fraction, dark };
+  return { mid: start, light: sky.at(Body.Sun, start).alt > -.8, set: set && ms(set), rise: rise && ms(rise), black: next(-1, -18, start - DAY / 2), up: up.sort((a, b) => a.from - b.from), lit: A.Illumination(Body.Moon, T(start)).phase_fraction, dark };
 }
 
 // The night of an event for the strip: the Sun, the Moon and the thing itself every 15 minutes, from 9 hours before to 9 after local midnight

@@ -3,7 +3,7 @@
 import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, cloudText } from './core.js';
 import { GEAR, FULL, EXIT } from './icons.js';
 import { height, direction, clamp, count, UP } from './rank.js';
-import { makeSky, meteorRate } from './events.js';
+import { makeSky, meteorRate, nightNow } from './events.js';
 import { SHOWERS } from './record.js';
 import { SkyView, horizonColor, vec, turn } from './sky.js';
 import * as A from './vendor/astronomy.js';
@@ -46,8 +46,7 @@ function span(mid, day) {
   if (day) return { mid, day, from: mid - 3 * HOUR, to: mid + 3 * HOUR };
   const set = near(-1, mid - DAY / 2), rise = near(1, mid); return { mid, set, rise, from: set ? set - 20 * MIN : mid - 9 * HOUR, to: rise ? rise + 20 * MIN : mid + 9 * HOUR };
 }
-// the middle of the night under way, or of the coming one once no dark is left in it
-function tonightMid(now = Date.now()) { const mid = sky.nightOf(now), dark = h => sky.at('Sun', now + h * HOUR).alt < -9; if (now > mid) return dark(0) || dark(.4) ? mid : mid + DAY; return mid; }
+const tonightMid = (now = Date.now()) => nightNow(sky, now);
 const isTonight = () => !night.day && Math.abs(night.mid - tonightMid()) < DAY / 2;
 async function tonight() { came = null; const now = Date.now(), mid = tonightMid(now); let t = now; if (sky.at('Sun', now).alt > -9 || mid - now > DAY / 2) for (t = Math.max(now, mid - 9 * HOUR); t < mid && sky.at('Sun', t).alt > -9; t += STEP); await open(mid, t); }
 async function step(n) { came = null; const keep = view.t - night.mid; await open(sky.nightOf(night.mid) + n * DAY, null, null, keep); }

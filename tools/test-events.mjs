@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as A from '../site/vendor/astronomy.js';
 import { vec, hor, turn } from '../site/sky.js';
 import { readFileSync } from 'node:fs';
-import { makeSky, faintest, localEvent, localizer, tonight, ceiling } from '../site/events.js';
+import { makeSky, faintest, localEvent, localizer, tonight, nightNow, ceiling } from '../site/events.js';
 import { record } from '../site/record.js';
 import { idOf, yearOf, bare } from '../site/names.js';
 import { viewOf, span } from '../site/world.js';
@@ -62,6 +62,12 @@ test('An event cut into files comes back whole: its id follows from what it is, 
   for (const e of world.events) { const { id, ...x } = e; assert.equal(idOf(x), id); assert.equal(yearOf(id), new Date(e.peak).getUTCFullYear()); }
   const a = Date.parse('2027-01-01'), b = a + 420 * DAY, whole = localizer({ lat: 51.5, lon: -.1 }, world), cut = localizer({ lat: 51.5, lon: -.1 }); cut.later(world.events.filter(e => ceiling(e) >= .095).map(({ path, near, ...e }) => e), world.to); cut.add(world.events.filter(e => e.peak > a - 10 * DAY && e.peak < b));
   assert.deepEqual(cut.range(a, b).map(e => [e.id, e.gap, e.more, e.there?.km]), whole.range(a, b).map(e => [e.id, e.gap, e.more, e.there?.km]));
+});
+test('Tonight is the night under way or the coming one, at every hour, also where the Sun does not rise or set', () => {
+  for (const [la, lo, day, polar] of [[69.65, 18.96, '2026-12-26', 'dark'], [69.65, 18.96, '2027-06-20', 'light'], [59.9, 10.7, '2026-12-26'], [59.9, 10.7, '2027-06-20'], [41.9, -87.6, '2026-12-26'], [-33.9, 151.2, '2027-01-05'], [-.2, -78.5, '2027-03-20']]) for (let h = 0; h < 48; h += 1.5) {
+    const s = makeSky(la, lo), now = Date.parse(day) + h * 36e5, t = tonight(s, now), mid = nightNow(s, now); assert.ok(mid > now - DAY / 2 && mid <= now + DAY * 1.01); assert.equal(t.mid, mid); if (s.at('Sun', now).alt < -18 && now < mid + 7 * 36e5) assert.ok(Math.abs(mid - now) <= DAY / 2 + 6e4);
+    if (polar) { assert.equal(t.light, polar === 'light', `${day} ${h}`); assert.ok(!t.set || !t.rise); } else assert.ok(t.set && t.rise > now, `${la} ${h}`); if (polar === 'dark') assert.ok(t.up.length, `${h}`);
+  }
 });
 test('Places are found as typed on a plain keyboard', () => { for (const [a, b] of [['Troms\u00f8', 'tromso'], ['\u0141\u00f3d\u017a', 'lodz'], ['S\u00e3o Paulo', 'sao paulo'], ['Gie\u00dfen', 'giessen'], ['\u0130zmir', 'izmir'], ['St. Louis', 'st louis']]) assert.equal(bare(a), bare(b)); });
 test('Earth view: the shading and the path agree with the exact calculation', () => {

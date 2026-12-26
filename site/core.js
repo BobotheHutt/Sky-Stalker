@@ -43,9 +43,9 @@ export function row(x) {
 }
 
 function drawTonight() {
-  if (!night) return; const { set, rise, black, up, lit, mid } = night, c = cloudAt(Math.max(Date.now(), mid - 2 * HOUR)), parts = [];
+  if (!night) return; const { set, rise, black, up, lit, mid, light } = night, c = cloudAt(Math.max(Date.now(), mid - 2 * HOUR)), parts = [];
   const span = u => { const first = u.from - Math.max(set ?? 0, Date.now()) < 1.3 * HOUR, last = rise && rise - u.to < 1.5 * HOUR; return first && last ? 'until dawn' : first ? `until ${clock(u.to)}` : last ? `from ${clock(u.from)}` : `${clock(u.from)} to ${clock(u.to)}`; };
-  parts.push(['Night', set && rise ? `${clock(set)} to ${clock(rise)}${black && black > set ? `, fully dark by ${clock(black)}` : ''}` : up.length ? 'The Sun does not rise' : 'The Sun does not set']);
+  parts.push(['Night', set && rise ? `${clock(set)} to ${clock(rise)}${black && black > set ? `, fully dark by ${clock(black)}` : ''}` : light ? 'The Sun does not set' : 'The Sun does not rise']);
   if (up.length) parts.push(['In the sky', up.map(u => `${u.body}${u.body === 'Moon' ? ` (${Math.round(lit * 100)}% lit)` : ''} ${span(u)}`).join(', ')]);
   parts.push(['Clouds', c !== null ? cloudText(c) : place.country !== 'US' ? 'No forecast for this location yet' : clouds === null ? 'Loading' : 'The forecast could not be loaded']);
   if (storm) parts.push(['Aurora', storm.text]);
@@ -154,7 +154,7 @@ function rows() {                                              // the present pl
 }
 function offer(list, q) { hits = list; $('found').innerHTML = hits.map((h, i) => `<button type="button" data-hit="${i}">${esc(h.label)}</button>`).join('') + (q ? `<button type="button" class="wide" data-osm>Search everywhere for \u201c${esc(q)}\u201d</button>` : ''); $('mine').hidden = !!$('find').value.trim(); }
 async function search() {                                      // while typing: our own list, or a US ZIP code
-  const me = ++typed, raw = $('find').value.trim(), q = plain(raw); say(''); if (q.length < 2) return offer([]);
+  const me = ++typed, raw = $('find').value.trim(), q = plain(raw); hits = []; say(''); if (q.length < 2) return offer([]);
   try {
     let l = []; if (/^\d{5}$/.test(q)) { const hit = (await piece(`${FILES.zip}/${q.slice(0, 3)}.txt`)).map(l => l[0].split(' ')).find(l => l[0] === q); if (hit) { const c = await near(+hit[1], +hit[2]); l = [{ lat: +hit[1], lon: +hit[2], tz: c.tz, country: 'US', name: `ZIP ${q}`, label: `ZIP ${q}, near ${c.name}` }]; } }
     else if (!/^\d/.test(q)) { const [name, ...w] = q.split(/\s*,\s*/), n = bare(name); if (n.length < 2) return offer([], raw); l = (await piece(`${FILES.places}/${/^[a-z]{2}/.test(n) ? n.slice(0, 2) : '_'}.txt`)).filter(r => r.length > 5).map(city).filter(c => c.bare.startsWith(n) && w.every(x => plain(full(c)).includes(x))).sort((a, b) => (b.bare === n) - (a.bare === n)).slice(0, 6).map(c => ({ ...keep(c), label: full(c) })); }
@@ -167,7 +167,7 @@ async function everywhere() {
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=en&q=${encodeURIComponent(q)}`); if (!r.ok) throw new Error(r.status); const got = await r.json(), l = [];
     for (const x of got) { const a = x.address ?? {}, lat = +(+x.lat).toFixed(3), lon = +(+x.lon).toFixed(3), town = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality, name = x.name || [a.house_number, a.road].filter(Boolean).join(' ') || x.display_name.split(',')[0], cc = (a.country_code ?? '').toUpperCase(), c = await near(lat, lon); l.push({ name, label: [...new Set([name, town, a.state, cc ? country(cc) : a.country].filter(Boolean))].join(', '), lat, lon, tz: c.tz, country: cc || c.country }); }
-    if (me !== typed) return; offer(l); say(l.length ? 'Results from OpenStreetMap' : 'Nothing was found with that name.');
+    if (me !== typed) return; offer(l.filter((x, i) => l.findIndex(y => y.label === x.label) === i)); say(l.length ? 'Results from OpenStreetMap' : 'Nothing was found with that name.');
   } catch { if (me === typed) say('The search could not be reached. Try again.'); }
 }
 // a point on the map as a place: named by OpenStreetMap (one question a second at most, its limit), with the time zone of the nearest city
@@ -185,7 +185,7 @@ export function save(p) { if (saved(p)) return true; if (settings.fav.length >= 
 // to another view as a visit to this place
 export function visit(p, href) { if (!settings.place) { settings.place = keep(p); store(); } else session(same(p, settings.place) ? null : keep(p)); location.href = href; }
 
-$('find').oninput = search; $('placeForm').onsubmit = ev => { ev.preventDefault(); hits.length ? goTo(hits[0]) : everywhere(); };
+let looking = null; $('find').oninput = () => { looking = search(); }; $('placeForm').onsubmit = async ev => { ev.preventDefault(); await looking; hits.length ? goTo(hits[0]) : everywhere(); };
 $('found').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; 'osm' in b.dataset ? everywhere() : goTo(hits[+b.dataset.hit]); };
 $('placeBtn').onclick = () => { $('find').value = ''; say(''); offer([]); rows(); $('placeDlg').showModal(); };
 $('homeBtn').onclick = () => goTo(settings.place);
