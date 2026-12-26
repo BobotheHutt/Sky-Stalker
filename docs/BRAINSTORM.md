@@ -54,6 +54,7 @@ Measured on real GFS runs:
 - **The usual odds for the place and month are worth having:** error score 0.217 against 0.249 for one number everywhere. They come from three years of each airport's reports; a source for every place on Earth is still to be found.
 - Chances made this way are honest: at 5 days, 30% said was 30% clear, 51% for 50%, 69% for 69%, 86% for 87%.
 - The NBM's own spread adds nothing either.
+- **WeatherWatcher's corrections for the global forecast (asked by the owner):** its hourly one (temperature, dew point, wind; from the errors at stations right now) reaches 12 hours and does not touch clouds. Its other ideas were tried on GFS with the same nights. The mean over about 110 km instead of the nearest point: US gain 28, 18 and 11% at 1, 3 and 5 days (from 25, 15, 9); elsewhere 7% at 3 days (from 5), otherwise the same. Adding older forecasts and each place's own lean: 1 or 2 points more. Nothing brings GFS near the NBM. Take the wider mean, which is free. What makes the NBM better is that it blends many models; a second global model (ECMWF's open data) is the thing to try if more is wanted elsewhere.
 
 **The owner on clouds (2026-12-26):** people who know that something is coming want the odds days in advance, not only tonight. They like one source such as NOAA for everything.
 
