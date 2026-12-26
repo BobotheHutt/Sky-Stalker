@@ -18,6 +18,15 @@ export const SHOWERS = {
   Geminid: { sun: 262.2, ra: 112, dec: 33, zhr: 150, r: 2.6, B: 0.39 },
   Ursid: { sun: 270.7, ra: 217, dec: 76, zhr: 10, r: 2.8, B: 0.61 },
 };
+// where the middle of the Moon's shadow crosses the ground, every 4 minutes: the line through the Sun and the Moon, met with the Earth's surface
+function shadow(peak) {
+  const out = [], flat = 1 / .99664719, at = m => {
+    const t = T(m), rot = A.Rotation_EQJ_EQD(t), v = b => { const p = A.RotateVector(rot, A.GeoVector(b, t, true)); return [p.x, p.y, p.z * flat].map(x => x * A.KM_PER_AU / 6378.137); }, s = v(Body.Sun), o = v(Body.Moon);
+    let d = o.map((x, i) => x - s[i]); const n = Math.hypot(...d); d = d.map(x => x / n); const b = o[0] * d[0] + o[1] * d[1] + o[2] * d[2], c = o[0] ** 2 + o[1] ** 2 + o[2] ** 2 - 1, q = b * b - c; if (q < 0) return null;
+    const k = -b - Math.sqrt(q), g = o.map((x, i) => x + k * d[i]); return [r(Math.atan(g[2] * flat / Math.hypot(g[0], g[1])) / RAD), r(wrap180(Math.atan2(g[1], g[0]) / RAD - A.SiderealTime(t) * 15 + 720))];
+  };
+  for (let n = -60; n <= 60; n++) { const g = at(peak + n * 4 * 6e4); if (g) out.push(g); } return out;
+}
 const wrap180 = d => ((d + 540) % 360) - 180;
 function sunReaches(lon, m) {                                 // when the Sun next reaches a J2000 ecliptic longitude
   const l = x => { const v = A.GeoVector(Body.Sun, T(x), true); return Math.atan2(v.y * Math.cos(23.4392911 * RAD) + v.z * Math.sin(23.4392911 * RAD), v.x) / RAD; };
@@ -31,7 +40,7 @@ export function record(a, b) {
     const o = { kind: g.kind };
     if (g.latitude !== undefined) {
       const l = A.SearchLocalSolarEclipse(T(ms(g.peak) - DAY / 2), new A.Observer(g.latitude, g.longitude, 0));
-      Object.assign(o, { lat: r(g.latitude), lon: r(g.longitude), secs: l.total_end ? Math.round((ms(l.total_end.time) - ms(l.total_begin.time)) / 1000) : 0 });
+      Object.assign(o, { lat: r(g.latitude), lon: r(g.longitude), path: shadow(ms(g.peak)), secs: l.total_end ? Math.round((ms(l.total_end.time) - ms(l.total_begin.time)) / 1000) : 0 });
     }
     add('solar-eclipse', 'solar', ms(g.peak), o);
   }

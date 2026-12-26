@@ -23,7 +23,7 @@ A static site with no build step.
 ## How it works
 
 - Every display reads the same event object, so the page cannot disagree with itself.
-- An event's place on the page comes from how striking it is from here, how long until one as good returns, how soon it is, and the clouds once a forecast exists. There are no cutoffs or verdicts.
+- An event's place on the page is a score (`site/rank.js`): how striking the view is, times how far the trip there is against how far the visitor would go, how soon it is, how rare it is from here, and the clouds once a forecast exists. Staying home and traveling are scored apart. There are no cutoffs or verdicts.
 - Until a visitor sets a location, the page uses the largest city of their time zone.
 - The browser reads clouds from the National Weather Service (US only) and the aurora's storm forecast from NOAA's Space Weather Prediction Center.
 - Meteor counts are estimates for a dark site, reduced for the radiant's height, twilight, moonlight and distance from the peak.

@@ -27,7 +27,7 @@ One record per event, read by every display. GitHub does heavy jobs, Cloudflare 
 
 ## To settle or check
 
-- **The order of the front page** (`site/rank.js`, and `wow` in `site/events.js`) is a first draft by Claude. The numbers are judgments, not measurements. Plan: rank about 30 real events with the owner and adjust.
+- **The order of the front page** is an algorithm (owner, 2026-12-26: not as simple as a rank), in `site/rank.js`: score = view x travel x time x rarity x clouds, with staying home and going there scored apart, what is switched off left out, and repeats of a kind counting for less. How far the visitor would travel is a setting. The path of every eclipse is in the record, for distances now and Earth view later. The numbers inside it (how striking each kind is, how fast interest fades with distance and time) are Claude's judgments, waiting for the owner's reaction. `node tools/dump.mjs <lat> <lon>` prints every part of every score.
 - **Meteor showers** (`SHOWERS` in `site/record.js`): checked 2026-12-26 against the International Meteor Organization's 2027 calendar and corrected. How fast each fades around its peak (`B`) is not in that calendar and is still unchecked. The calendar lists more showers of 5 or more an hour, for the full list. It also names possible extra Leonid activity on November 17 to 20, 2027.
 - **Meteor counts in twilight** look too low (Oslo in August gives about 20 an hour for the Perseids). The sky brightness formula in `faintest()` is untested.
 - **Aurora:** the Kp needed at a place is a simple estimate from magnetic latitude, and the chance curve around it is Claude's guess. Untested.

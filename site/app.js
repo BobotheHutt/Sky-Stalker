@@ -5,9 +5,10 @@ import { art, caption } from './art.js';
 const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, AHEAD = 420 * DAY;
 const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off */ } };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), cap = s => s[0].toUpperCase() + s.slice(1);
+const TRAVEL = { home: 'Stay near home', near: 'A few hours\u2019 drive', country: 'Across the country', world: 'Anywhere in the world' };
 const KINDS = { solar: 'Solar eclipses', lunar: 'Lunar eclipses', meteor: 'Meteor showers', planet: 'Planets at their best', pair: 'Close pairs', moon: 'Full moons', aurora: 'Aurora' };
 
-let place = null, events = [], night = null, clouds = null, storm = null, off = new Set(stored('skystalker.off', [])), run = 0, rules;
+let place = null, events = [], night = null, clouds = null, storm = null, off = new Set(stored('skystalker.off', [])), reach = stored('skystalker.reach', 'country'), run = 0, rules;
 
 /* ---- words for times, in the place's own time zone and the visitor's own 12 or 24 hour clock ---- */
 const h12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12;
@@ -25,29 +26,29 @@ const region = e => e.near ? `near ${esc(e.near[0])}, ${country(e.near[1])}` : '
 const path = e => e.type !== 'solar' || e.kind === 'partial' ? '' : `The path\u2019s midpoint is ${region(e)}${e.kind === 'total' && e.secs > 60 ? `, where the Sun stays covered for about ${Math.floor(e.secs / 60)} minutes` : ''}.`;
 
 /* ---- the front page ---- */
-function order() {
-  const now = Date.now(), all = [...events, ...(storm?.event ? [storm.event] : [])].filter(e => e.time > now - 2 * HOUR).map(e => ({ e, ...(e.score ? { score: e.score } : rules.rank(e, now, cloudAt(e.time))) }));
-  return all.sort((a, b) => b.score - a.score);
-}
+const order = () => rules.order([...events, ...(storm?.event ? [storm.event] : [])].filter(e => e.time > Date.now() - 2 * HOUR), Date.now(), { off, cloudAt, reach });
+// distances in miles where people use them, rounded to what the reckoning is good for
+const far = km => { const mi = ['US', 'GB', 'LR'].includes(place.country), x = mi ? km / 1.609 : km, n = 10 ** Math.max(1, Math.floor(Math.log10(x)) - 1); return `${(Math.max(1, Math.round(x / n)) * n).toLocaleString('en-US')} ${mi ? 'miles' : 'km'}`; };
+const trip = e => !e.there ? '' : e.type === 'aurora' ? `The forecast makes it likely about ${far(e.there.km)} ${e.dir} of here.` : `The path comes within about ${far(e.there.km)} of ${esc(place.name)}, to the ${e.there.dir}.`;
 const link = (e, text) => `<a href="#${e.id}">${text}</a>`;
-const kicker = ({ e, away }) => `<p class="kick">${away ? 'Elsewhere in the world, ' + inDays(e.time).replace('In', 'in').replace('To', 'to') : inDays(e.time)}</p>`;
+const kicker = ({ e, away }) => `<p class="kick">${away ? `${far(e.there.km)} away, ${inDays(e.time).replace('In', 'in').replace('To', 'to')}` : inDays(e.time)}</p>`;
 const line = ({ e, away }) => away ? `${date(e.time)}` : when(e);
 function row(x) {
   const { e, away } = x, c = cloudAt(e.time);
-  return `<li><p class="date"><b>${fmt(e.time, { day: 'numeric' })}</b>${fmt(e.time, { month: 'short', ...(fmt(e.time, { year: 'numeric' }) !== fmt(Date.now(), { year: 'numeric' }) && e.time - Date.now() > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e, e.title)}</h3><p>${away ? path(e) || e.why : e.why}</p><p class="meta">${away ? '' : `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`}${c === null || away ? '' : `. ${cloudText(c)}`}</p></div></li>`;
+  return `<li><p class="date"><b>${fmt(e.time, { day: 'numeric' })}</b>${fmt(e.time, { month: 'short', ...(fmt(e.time, { year: 'numeric' }) !== fmt(Date.now(), { year: 'numeric' }) && e.time - Date.now() > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e, e.title)}</h3><p>${away ? trip(e) : e.why}</p><p class="meta">${away ? '' : `${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`}${c === null || away ? '' : `. ${cloudText(c)}`}</p></div></li>`;
 }
 function draw() {
   $('placeName').textContent = place.guess ? `${place.name} (change)` : place.name;
   $('tzNote').textContent = `Everything here is worked out for ${place.name}${place.guess ? ', chosen from your time zone' : ''}. Times are ${fmt(Date.now(), { timeZoneName: 'long' }).split(', ').pop()}.`;
   if (!events.length) return;
-  const list = order(), shown = list.filter(x => !off.has(x.e.type)), [lead, ...rest] = shown, side = rest.slice(0, 3), used = new Set([lead, ...side]), now = Date.now(), byDate = (a, b) => a.e.time - b.e.time;
-  const left = shown.filter(x => !used.has(x)), soon = left.filter(x => !x.away && x.e.here !== false && x.e.time < now + 35 * DAY).sort(byDate), later = left.filter((x, i) => !x.away && x.e.here && x.e.time >= now + 35 * DAY && left.findIndex(y => y.e.title === x.e.title && y.e.time >= now + 35 * DAY) === i).slice(0, 10).sort(byDate), far = left.filter(x => x.away && x.e.type === 'solar').sort(byDate);
-  const missed = list.find(x => off.has(x.e.type) && lead && x.score > lead.score);
-  const story = (x, big) => `<article class="${big ? 'lead' : 'side'}"><a class="pic" href="#${x.e.id}" tabindex="-1" aria-hidden="true">${big ? art(x.e, 1200, 560, x.away) : art(x.e, 480, 270, x.away)}</a>${big ? `<p class="cap">${caption(x.e, x.away)}</p>` : ''}<div class="say">${kicker(x)}<h2>${link(x.e, x.e.title)}</h2><p class="when">${line(x)}</p><p>${x.away ? path(x.e) || x.e.what : big ? `${x.e.what} ${x.e.why}` : x.e.why}</p>${big && !x.away && years(x.e) ? `<p>${years(x.e)}</p>` : ''}${!x.away && cloudAt(x.e.time) !== null ? `<p class="meta">${cloudText(cloudAt(x.e.time))}</p>` : ''}</div></article>`;
+  const list = order(), shown = list.filter(x => !x.off), [lead, ...rest] = shown, side = rest.slice(0, 3), used = new Set([lead, ...side]), now = Date.now(), byDate = (a, b) => a.e.time - b.e.time;
+  const left = shown.filter(x => !used.has(x)), soon = left.filter(x => !x.away && x.e.here !== false && x.e.time < now + 35 * DAY).sort(byDate), later = left.filter((x, i) => !x.away && x.e.here && x.e.time >= now + 35 * DAY && left.findIndex(y => y.e.title === x.e.title && y.e.time >= now + 35 * DAY) === i).slice(0, 10).sort(byDate), trips = left.filter(x => x.away).sort(byDate);
+  const missed = list.find(x => x.off && lead && x.score > lead.score);
+  const story = (x, big) => `<article class="${big ? 'lead' : 'side'}"><a class="pic" href="#${x.e.id}" tabindex="-1" aria-hidden="true">${big ? art(x.e, 1200, 560, x.away) : art(x.e, 480, 270, x.away)}</a>${big ? `<p class="cap">${caption(x.e, x.away)}</p>` : ''}<div class="say">${kicker(x)}<h2>${link(x.e, x.e.title)}</h2><p class="when">${line(x)}</p><p>${big ? `${x.e.what} ${x.e.why}${x.e.there ? ` ${trip(x.e)}` : ''}` : x.away ? trip(x.e) : x.e.why}</p>${big && !x.away && years(x.e) ? `<p>${years(x.e)}</p>` : ''}${!x.away && cloudAt(x.e.time) !== null ? `<p class="meta">${cloudText(cloudAt(x.e.time))}</p>` : ''}</div></article>`;
   const part = (title, xs, c = '') => xs.length ? `<section class="${c}"><h2>${title}</h2><ul class="rows">${xs.map(row).join('')}</ul></section>` : '';
   $('front').innerHTML = `<div class="top"><div class="main-col">${lead ? story(lead, true) : '<p class="empty">No kinds of event are switched on.</p>'}${part('The coming weeks', soon, 'wide')}</div><div class="sides">${side.map(x => story(x)).join('')}</div></div>
-<div class="bar"><button id="kindBtn" aria-haspopup="dialog">${off.size ? `Showing ${Object.keys(KINDS).length - off.size} of ${Object.keys(KINDS).length} kinds` : 'Choose what to show'}</button>${missed ? `<p>Not shown: ${link(missed.e, missed.e.title)}, ${date(missed.e.time)}</p>` : ''}</div>
-<div class="cols">${part('Further ahead', later, 'wide')}${part('Elsewhere in the world', far)}</div>`;
+<div class="bar"><button id="kindBtn" aria-haspopup="dialog">${off.size ? `Your front page: ${Object.keys(KINDS).length - off.size} of ${Object.keys(KINDS).length} kinds` : 'Your front page'}</button>${missed ? `<p>Not shown: ${link(missed.e, missed.e.title)}, ${date(missed.e.time)}</p>` : ''}</div>
+<div class="cols">${part('Further ahead', later, 'wide')}${part('If you travel', trips)}</div>`;
   $('kindBtn').onclick = kinds;
 }
 function drawTonight() {
@@ -67,7 +68,7 @@ async function show() {
   const c = cloudAt(e.time), away = e.type === 'solar' && !e.here, facts = [];
   if (e.here) facts.push(['Best time', when(e, true)], ['Where to look', `${cap(e.dir)}, ${rules.height(e.alt)}`]); else facts.push(['Greatest moment', `${when(e, true)}, in ${esc(place.name)} time`]);
   facts.push(['What you need', e.gear]); if (e.here) facts.push(['Clouds', c === null ? place.country === 'US' ? 'No forecast this far ahead' : 'No forecast for this location yet' : cloudText(c)]);
-  d.innerHTML = `<div class="pic">${art(e, 900, 420, away)}</div><p class="cap">${caption(e, away)}</p><p class="kick">${inDays(e.time)}</p><h2 id="eventH">${e.title}</h2><p>${e.what} ${e.why}</p>${path(e) ? `<p>${path(e)}</p>` : ''}${years(e) ? `<p>${years(e)}</p>` : ''}${e.warn ? `<p class="warn">${e.warn}</p>` : ''}
+  d.innerHTML = `<div class="pic">${art(e, 900, 420, away)}</div><p class="cap">${caption(e, away)}</p><p class="kick">${inDays(e.time)}</p><h2 id="eventH">${e.title}</h2><p>${e.what} ${e.why}</p>${e.there ? `<p>${trip(e)}</p>` : ''}${path(e) ? `<p>${path(e)}</p>` : ''}${years(e) ? `<p>${years(e)}</p>` : ''}${e.warn ? `<p class="warn">${e.warn}</p>` : ''}
 <dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div id="curve"></div>
 <div class="acts">${e.here && e.type !== 'aurora' ? '<button class="main" data-look>See it in the sky</button>' : ''}<button data-cal>Add to calendar</button><button data-close>Close</button></div>`;
   d.querySelector('[data-look]')?.addEventListener('click', ev => look(ev.currentTarget, e)); d.querySelector('[data-cal]').onclick = () => calendar(e);
@@ -128,17 +129,18 @@ async function aurora(me) {
     const hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t))), top = hrs.reduce((p, c) => c.kp > p.kp ? c : p, { kp: -1 });
     if (top.kp < 0) storm = { text: 'No dark sky in the forecast period' };
     else {
-      const p = 1 / (1 + Math.exp((need - top.kp) / .6)), word = p < .03 ? 'Very unlikely here' : p < .2 ? 'Unlikely here' : p < .5 ? 'Possible here' : 'Likely here', kp = Math.round(top.kp * 10) / 10;
-      storm = { text: need > 9.5 ? 'Out of reach at this latitude' : `${word} in the next three days` };
-      if (p >= .03 && need <= 9.5) storm.event = { id: 'aurora', type: 'aurora', time: top.t, here: true, alt: 10, dir: pole, sun: -18, wow: .9 * p, score: .9 * p, gear: 'Your eyes and a clear view to the ' + pole, title: `Aurora: ${word.replace(' here', '').toLowerCase()}`, what: `Storms from the Sun make the aurora reach farther from the poles.`, why: `The storm forecast peaks at Kp ${kp} on a scale of 0 to 9, and about ${Math.max(0, Math.round(need))} brings it to the ${pole}ern horizon here.` };
+      const p = rules.auroraChance(top.kp, need), word = p < .03 ? 'Very unlikely here' : p < .2 ? 'Unlikely here' : p < .5 ? 'Possible here' : 'Likely here', view = rules.auroraView(top.kp, need);
+      storm = { text: `${word} in the next three days` };
+      if (p >= .03 || view.there?.wow > .02) storm.event = { id: 'aurora', type: 'aurora', time: top.t, here: p >= .03, alt: 10, dir: pole, sun: -18, ...view, gear: `Your eyes and a clear view to the ${pole}`, title: `Aurora: ${word.replace(' here', p < .2 ? ' here' : '').toLowerCase()}`, what: 'Storms from the Sun make the aurora reach farther from the poles.', why: `The storm forecast peaks at Kp ${Math.round(top.kp * 10) / 10} on a scale of 0 to 9${need < 9.5 ? `, and about ${Math.max(0, Math.round(need))} brings it to the ${pole}ern horizon here` : ''}.` };
     }
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
   if (me === run) { draw(); drawTonight(); if (location.hash === '#aurora') show(); }
 }
 
 /* ---- what to show ---- */
-function kinds() { $('kinds').innerHTML = Object.entries(KINDS).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${off.has(k) ? '' : 'checked'}>${t}</label>`).join(''); $('kindDlg').showModal(); }
+function kinds() { $('reach').innerHTML = Object.entries(TRAVEL).map(([k, t]) => `<label><input type="radio" name="reach" value="${k}" ${k === reach ? 'checked' : ''}>${t}</label>`).join(''); $('kinds').innerHTML = Object.entries(KINDS).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${off.has(k) ? '' : 'checked'}>${t}</label>`).join(''); $('kindDlg').showModal(); }
 $('kinds').onchange = () => { off = new Set([...$('kinds').querySelectorAll('input:not(:checked)')].map(i => i.value)); store('skystalker.off', [...off]); draw(); };
+$('reach').onchange = ev => { reach = ev.target.value; store('skystalker.reach', reach); draw(); };
 
 /* ---- the place: a city anywhere, a US ZIP code, or where the visitor is ---- */
 let cities; const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

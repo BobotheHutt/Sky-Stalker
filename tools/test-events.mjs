@@ -5,7 +5,7 @@ import { vec, hor, turn } from '../site/sky.js';
 import { readFileSync } from 'node:fs';
 import { makeSky, faintest, localEvent, eventsFor, tonight } from '../site/events.js';
 import { record } from '../site/record.js';
-import { rank, auroraKp } from '../site/rank.js';
+import { rank, order, auroraKp, auroraView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, e)).filter(e => re.test(e.title)); };
 const near = (e, iso, min) => assert.ok(Math.abs(e.time - Date.parse(iso)) < min * 6e4, `${e.title}: ${new Date(e.time).toISOString()} is not ${iso}`);
 const world = JSON.parse(readFileSync(new URL('../site/data/events.json', import.meta.url)));
@@ -35,14 +35,22 @@ test('The published record: unique ids, years to spare, and every place gets a s
   assert.equal(new Set(world.events.map(e => e.id)).size, world.events.length); assert.ok(world.to > Date.now() + 5 * 365 * DAY, 'add years with tools/build-events.mjs');
   const a = Date.parse('2027-01-01'); for (const [la, lo] of [[71.3, -156.8], [0, 0], [-54, -68], [35.7, 139.7], [-89, 0], [51.5, 179.9]]) {
     const s = makeSky(la, lo), list = eventsFor(s, world, a, a + 420 * DAY); assert.ok(list.length > 60); assert.ok(tonight(s, a).up);
-    for (const e of list) { assert.ok([e.time, e.alt, e.wow, e.most, rank(e, a).score].every(Number.isFinite), `${la} ${e.title}`); assert.ok(e.wow >= 0 && e.wow <= 1); if (e.wow > .05) assert.ok(e.alt > 0, `${la} ${e.title} ${e.alt}`); assert.ok(e.here || e.wow === 0, e.title); }
+    for (const e of list) { assert.ok([e.time, e.alt, e.wow, rank(e, a).score].every(Number.isFinite), `${la} ${e.title}`); assert.ok(e.wow >= 0 && e.wow <= 1); if (e.wow > .05) assert.ok(e.alt > 0, `${la} ${e.title} ${e.alt}`); assert.ok(e.here || e.wow === 0, e.title); }
   }
 });
 test('The record in the file is the one the code makes', () => { const a = Date.parse('2027-01-01'), b = Date.parse('2027-07-01'), strip = e => { const { near, ...x } = e; return JSON.stringify(x); }; assert.deepEqual(world.events.filter(e => e.peak >= a && e.peak < b).map(strip), record(a, b).map(strip)); });
 test('Order: clouds and distance in time lower an event, and a total eclipse overhead beats everything', () => {
   const s = makeSky(25.69, 32.64), a = Date.parse('2027-07-20'), list = eventsFor(s, world, a, a + 60 * DAY), top = list.reduce((p, e) => rank(e, a).score > rank(p, a).score ? e : p); assert.equal(top.id, 'solar-eclipse-2027-08-02'); assert.equal(top.seen, 'total');
-  assert.ok(rank(top, a, 90).score < rank(top, a, 10).score); assert.ok(rank(top, a - 100 * DAY).score < rank(top, a).score);
+  assert.ok(rank(top, a, { cloud: 90 }).score < rank(top, a, { cloud: 10 }).score); assert.ok(rank(top, a - 100 * DAY).score < rank(top, a).score);
 });
+test('Every eclipse path lies inside the shadow', () => { for (const e of world.events.filter(e => e.path)) for (const i of [.2, .5, .8]) { const p = e.path[Math.floor(e.path.length * i)], l = A.SearchLocalSolarEclipse(new Date(e.peak - DAY / 2), new A.Observer(p[0], p[1], 0)); assert.notEqual(l.kind, 'partial', `${e.id} ${p}`); } });
+test('Order: distance, the willingness to travel and switches', () => {
+  const a = Date.parse('2027-06-01'), at = (la, lo) => eventsFor(makeSky(la, lo), world, a, a + 200 * DAY), ecl = (l, o) => order(l, a, o).find(x => x.e.id === 'solar-eclipse-2027-08-02'), madrid = at(40.4, -3.7), kc = at(39.1, -94.6);
+  assert.ok(ecl(madrid).score > 2 * ecl(kc).score); assert.ok(ecl(madrid).away && madrid.find(e => e.path).there.km > 300 && madrid.find(e => e.path).there.km < 450);
+  const by = ['home', 'near', 'country', 'world'].map(reach => ecl(kc, { reach }).score); assert.deepEqual(by, [...by].sort((x, y) => x - y)); assert.ok(by[3] > 2 * by[0]);
+  assert.ok(ecl(kc, { off: new Set(['solar']) }).off); assert.equal(ecl(at(36.7, -4.4)).away, false);
+});
+test('Aurora: a storm counts more the nearer it reaches, and a quiet night is not news far away', () => { assert.ok(auroraView(8, 6).wow > auroraView(6, 6).wow); assert.ok(auroraView(2, 7).there.wow < .01); assert.ok(auroraView(6.5, 7).there.wow > .1); });
 test('A full moon is shown on the evening nearest to it (January 22 2027)', () => { const [e] = get(39, -98, '2027-01-10', '2027-01-30', /moon/i).filter(e => e.type === 'moon'); near(e, '2027-01-23T00:30:00Z', 60); });
 test('The sky view and the list agree on where a star is, and north and east are the right way round', () => {
   const s = makeSky(39, -98), m = Date.parse('2027-01-10T04:00Z'), rot = A.Rotation_EQJ_HOR(A.MakeTime(new Date(m)), s.obs).rot;
