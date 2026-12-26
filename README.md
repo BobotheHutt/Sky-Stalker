@@ -15,7 +15,7 @@ A static site. The only build step writes the page of each event.
 | `site/app.js`, `site/core.js` | Starts the page; the settings, place, times, clouds and aurora every view shares |
 | `site/front.js`, `site/list.js`, `site/event.js` | The front page, all events, one event |
 | `site/worker.js` | Runs `events.js` away from the page |
-| `tools/build-pages.mjs` | Writes `site/events.html`, `site/sky.html` and `site/event/<id>.html` from `site/index.html` on every deploy. Run it first for a local copy; the server must add `.html` to addresses |
+| `tools/build-pages.mjs` | Makes the published site in `_site/` on every deploy: a page for the list, Sky view and each event, and a version on every file so old and new can never mix. For a local copy, run it and serve `_site/` with `.html` added to addresses |
 | `site/skyview.js`, `site/sky.js` | Sky view: the words, switches and cards, and the drawing. The stars load after the words |
 | `site/data/places.txt`, `zones.json` | Cities of 15,000 or more, loaded when the visitor searches, and the largest city of each time zone (GeoNames, CC BY 4.0). Made by `tools/build-places.mjs` |
 | `site/data/us-zip.txt` | US ZIP codes (GeoNames, CC BY 4.0) |

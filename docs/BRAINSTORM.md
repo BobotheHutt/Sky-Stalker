@@ -18,13 +18,13 @@ Last updated 2026-12-26.
 
 1. Event record and front page: built 2026-12-26.
 2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events, Sky view switches) is one record in the browser, ready to move into an account.
-3. **Sky view: built 2026-12-26 at `/sky`, waiting for the owner's reaction.** Tonight first, or the night of an event (`/sky?event=<id>`), a card for anything tapped, switches.
+3. **Sky view: built 2026-12-26 at `/sky`, waiting for the owner's reaction.** Changed the same day at the owner's request: the sky fills the tab, with a full screen option, and the night's events are listed over it like a game's loot feed: faint until up at the time shown, then solid; clicking goes to where a thing is, or to when it is first seen.
 4. Earth view.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
 
 ## How it works (plan)
 
-One record per event, read by every display. GitHub does heavy jobs, Cloudflare what must be fast and shared, the visitor's device the view from their spot. The predictable events turned out small enough to publish as one file to 2041, so no monthly job is needed.
+One record per event, read by every display. GitHub does heavy jobs, Cloudflare what must be fast and shared (the owner has R2 storage: for what changes between deploys, such as clouds and comets), the visitor's device the view from their spot. The predictable events turned out small enough to publish as one file to 2041, so no monthly job is needed.
 
 ## To settle or check
 
