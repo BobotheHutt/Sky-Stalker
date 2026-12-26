@@ -12,14 +12,14 @@ Last updated 2026-12-26.
 - **A tab with everything:** search, list and filters. "Almanac" is Claude's suggestion for its name.
 - **Location works as in WeatherWatcher, worldwide** (2026-12-26): one box with search, current location, five favorites and five recent places, shared by every tab. Suggestions while typing come from our own list; anything else is asked of OpenStreetMap when the visitor asks for it. One place is home, others are visited, with a button back.
 - The scroll wheel zooms the map in Sky view and Earth view.
-- **Accounts are optional** (2026-12-26). Everyone can change every setting; without an account the settings live only in that browser and can be lost, and the site says so. An account keeps them. No Google and no password: an email address, verified. Claude's proposal, not yet answered: a one-time code by email rather than a link, an optional display name in place of a required user name, on a Cloudflare Worker with D1 and Cloudflare's email sending (in beta; its price and reliability are unchecked), and email alerts driven by the same score as the front page.
+- **No accounts** (owner, 2026-12-26). Settings are saved in the browser only, and the site says that they can be lost. Reasons: Cloudflare's free plan does not send email to visitors, Firebase's free plan sends 5 sign-in emails a day, and the owner does not want Resend. Do not bring accounts up again unless the owner does.
 - The main page loads nothing heavy from the start.
 - Work goes directly on `main`.
 
 ## Order of work
 
 1. Event record and front page: built 2026-12-26.
-2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events, Sky view switches) is one record in the browser, ready to move into an account.
+2. Event pages and the list of all events: built 2026-12-26. The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events, Sky view switches) is one record in the browser.
 3. **Sky view: built 2026-12-26 at `/sky`, waiting for the owner's reaction.** Changed the same day at the owner's request: the sky fills the tab, with a full screen option, and the night's events are listed over it like a game's loot feed: faint until up at the time shown, then solid; clicking goes to where a thing is, or to when it is first seen.
 4. **Earth view: built 2026-12-26 at `/earth`, waiting for the owner's reaction.** Agreed with the owner: a globe; only events with a real place are always drawn, the others are shaded when picked; solid in the list means under way anywhere on Earth, with a pin when it can be seen from the visitor's place; one steady play speed (their WeatherWatcher rule), 1x to 4x, and the bar narrows to an event when it is picked; opens on this week with a button to the next big event; a click opens a popup with quick information and the option to add the place.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
@@ -31,8 +31,7 @@ Last updated 2026-12-26.
 - **Fixed data** (events, places, stars, land, lights) is cut into small files by `tools/build.mjs`, each with a fingerprint of its contents in its name. **Built, on GitHub Pages.** It may move to R2, where the time browsers keep files can be set.
 - **Live data** (worldwide clouds, comets, aurora) goes to R2: one writer per file, one small index naming the current files and written last, every file saying when it was made. Pages read it through Cloudflare's cache, never through a Worker. **Not built.**
 - **Archive:** a small daily summary of what was predicted and what happened. Old live files are deleted within days. **Not built.**
-- **Accounts:** D1. The settings are already one record. **Not built.**
-- Limits checked: GitHub Pages 100 GB a month and 1 GB of site; R2 10 GB, 1 million writes and 10 million reads a month. R2 charges beyond that, so extras must pause before a limit. The price of Cloudflare's email sending is unconfirmed. Firebase is left out.
+- Limits checked: GitHub Pages 100 GB a month and 1 GB of site; R2 10 GB, 1 million writes and 10 million reads a month. R2 charges beyond that, so extras must pause before a limit.
 - One record per event, read by every display. An event's id follows from what it is and its date, so files do not carry it. `later.json` holds only the later events striking enough to answer "when does one as good return".
 
 **Cloudflare's proxy is on (2026-12-26, checked on the live site):** encryption mode Full, and one cache rule: addresses that start with `/f/` are kept for a year by Cloudflare and browsers, errors are not kept. Pages keep GitHub's 10 minutes. Nothing without a fingerprint in its name may go in `/f/`, apart from the licenses and the versioned map library. Cloudflare's visitor statistics stay on (owner); the About page must say so when it is written.
