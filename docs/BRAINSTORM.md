@@ -48,6 +48,15 @@ Measured on real GFS runs:
 - **Agreement of the last four runs does not tell how sure a forecast is** (10 dates, held out): given the amount and the days ahead, it changed the error score of "clear" by less than 1%. "How sure" should come from the amount and the days ahead. The mean of the last four runs is a little better than the newest alone from day 2 on (day 7: off by 30 points, not 32).
 - All of this compares the model with itself. Its accuracy against the real sky outside the US is untested.
 
+**Tested against the real sky (2026-12-26):** night reports of 69 US airports and 22 elsewhere (Canada, Mexico, Central and South America, Hawaii, Alaska, Kenya, South and East Asia; none in Europe or most of Africa, whose reports do not say clear or cloudy plainly), 41 nights from December 2025 to December 2026, tuned on half the nights and scored on the other half. "Clear" is few clouds or none; automatic stations do not see cloud above 12,000 feet.
+- **In the US NOAA's blend (NBM) is clearly better than its global model (GFS).** Gain over the usual odds for the place and month: 1 day 34% against 25%, 3 days 30% against 15%, 5 days 22% against 9%, 7 days 8% against 2%, 10 days none for either. The difference is beyond chance at 1 to 7 days. The NBM was taken as the mean of about 12 km, straight from NOAA, not through WeatherWatcher.
+- **Elsewhere GFS gains 12% at 1 day, 5% at 3, 3% at 5 and nothing measurable from 7 on.**
+- **The usual odds for the place and month are worth having:** error score 0.217 against 0.249 for one number everywhere. They come from three years of each airport's reports; a source for every place on Earth is still to be found.
+- Chances made this way are honest: at 5 days, 30% said was 30% clear, 51% for 50%, 69% for 69%, 86% for 87%.
+- The NBM's own spread adds nothing either.
+
+**The owner on clouds (2026-12-26):** people who know that something is coming want the odds days in advance, not only tonight. They like one source such as NOAA for everything.
+
 **Next steps:** build clouds (needs a key with which GitHub can write to R2), then comets.
 
 **Ideas the owner likes, for later:** a real chance of clear skies from many forecast runs; meteor counts for the visitor's own town from light pollution data; where to go within reach; events that keep a log; a field mode that works with no signal; finished pages built once per area; positions as numbers in place of the astronomy code.
