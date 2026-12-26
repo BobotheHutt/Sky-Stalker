@@ -123,9 +123,15 @@ function among(x) {
 }
 
 /* ---- the card ---- */
-const tap = hit => { if (!hit) return close(); stop(); pick(hit.mark ? list.find(x => x.mark?.id === hit.mark.id) ?? hit.mark : hit.body ? list.find(x => x.id === hit.body) ?? { id: hit.body, body: hit.body, title: hit.body } : hit.con ? { id: hit.con.id, con: hit.con, title: hit.con.n } : { id: hit.star.n, star: hit.star, title: hit.star.n }); };
+const tap = (hit, at) => { if (!hit) return close(); stop(); pick(hit.mark ? list.find(x => x.mark?.id === hit.mark.id) ?? hit.mark : hit.body ? list.find(x => x.id === hit.body) ?? { id: hit.body, body: hit.body, title: hit.body } : hit.con ? { id: hit.con.id, con: hit.con, title: hit.con.n } : { id: hit.star.n, star: hit.star, title: hit.star.n }, at); };
 function close() { if (!$('card')) return; $('card').hidden = true; if (view?.picked) { view.picked = null; view.draw(); } }
-function pick(x) {
+// beside the point clicked, or beside the thing itself when it was picked from the list; always wholly inside the sky (on narrow screens the style puts it at the bottom)
+let aimed = null;
+function put(x, at) {
+  const card = $('card'), W = view.w, H = view.h, w = card.offsetWidth, h = card.offsetHeight, p = spotOf(x, view.t), [X, Y] = at ?? (aimed?.id === x.id ? aimed.at : p && view.where(p)) ?? [W / 2, H / 2];
+  card.style.left = `${clamp(X + 28 + w <= W - 12 ? X + 28 : X - 28 - w, 12, Math.max(12, W - w - 12))}px`; card.style.top = `${clamp(Y - 44, 12, Math.max(12, H - h - 12))}px`;
+}
+function pick(x, spot) {
   if (!x) return; const e = x.e, a = x.con?.n ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
   if (x.best && !night.day) facts.push(['Up', times(x)], ['Best', clock(x.best.m)]);
   if (p) facts.push(['Now at', p.alt > 0 ? `${cap(direction(p.az))}, ${height(p.alt)}` : 'Below the horizon']);
@@ -133,11 +139,11 @@ function pick(x) {
   if (x.con) { const inside = list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body); facts.push(['Kind', 'Constellation']); if (inside.length) facts.push(['In it tonight', [...new Set(inside)].join(', ')]); }
   if (x.star) facts.push(['Kind', 'Star']); if (e) facts.push(['What you need', e.gear]); if (c !== null && !x.con && !x.star) facts.push(['Clouds', cloudText(c)]);
   $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${e ? `<p>${e.type === 'meteor' ? `About ${count(x.rate)} an hour from a dark place this night.` : e.type === 'planet' ? e.what : e.why}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
-  $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw();
+  $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id ?? a.con }; view.draw();
 }
 
 /* ---- time and direction ---- */
-function aim(x) { const p = spotOf(x.e ? x : { ...x, body: x.body, radiant: x.radiant }, view.t); if (!p) return; const fov = x.radiant || x.pole ? 105 : night.day ? 45 : (x.e ?? x).type === 'pair' ? 50 : 80; view.look(p.az, Math.max(view.level(fov), Math.min(85, (x.pole ? 25 : p.alt) - 6)), fov); }
+function aim(x) { const p = spotOf(x.e ? x : { ...x, body: x.body, radiant: x.radiant }, view.t); if (!p) return; const fov = x.radiant || x.pole ? 105 : night.day ? 45 : (x.e ?? x).type === 'pair' ? 50 : 80; const alt = Math.max(view.level(fov), Math.min(85, (x.pole ? 25 : p.alt) - 6)); aimed = { id: x.id, at: view.where(p, { az: p.az, alt, fov }) }; view.look(p.az, alt, fov); }
 function say() { if (!night) return; $('when').textContent = `${fmt(view.t, { weekday: 'short', month: 'short', day: 'numeric' })}, ${clock(view.t)}`; $('canvas').setAttribute('aria-label', `The sky facing ${direction(view.az)}, ${$('when').textContent}. Drag, or use the arrow keys, to look around.`); }
 function at(t) { view.t = t; view.cover = cloudAt(t); $('time').value = t; $('time').setAttribute('aria-valuetext', clock(t)); view.draw(); say(); feed(); }
 function play() { close(); if (view.t > night.to - 3 * STEP) at(night.from); $('play').textContent = 'Stop'; let last = performance.now(); const go = n => { const t = view.t + Math.min(100, n - last) / 1000 * HOUR; last = n; if (t >= night.to) return stop(); at(t); playing = requestAnimationFrame(go); }; playing = requestAnimationFrame(go); }

@@ -13,7 +13,7 @@ Read `docs/BRAINSTORM.md` next. It says which step the project is on and what ha
 - Do not create pull requests unless asked.
 - After the owner finishes a step on their side (DNS, deploys, secrets), do not check at once. Wait for their go-ahead, or say a realistic wait.
 - Report what happened, including failures and skipped steps, in plain terms. The owner checks details.
-- Ask before changing the look or layout, with a picture.
+- Ask before changing the look or layout, with a picture. When a request leaves something open (such as where a button goes), ask before building; a small sketch in text is enough (owner, 2026-12-26: "we need more back and forth before you make decisions").
 - A test result that undercuts an owner decision goes back to the owner, stated plainly.
 - Use American English spelling.
 

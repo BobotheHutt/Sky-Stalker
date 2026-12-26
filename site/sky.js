@@ -47,6 +47,8 @@ export class SkyView {
 
   basis() { const a = this.az * RAD, e = this.alt * RAD, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e); return { f: [ce * ca, -ce * sa, se], r: [-sa, -ca, 0], u: [-se * ca, se * sa, ce], s: this.scale, x: this.w / 2, y: this.h / 2 }; }
   put(v, back = -.92) { const b = this.b, d = dot(b.f, v); if (d < back) return null; const k = 2 * b.s / (1 + d); return [b.x + k * dot(b.r, v), b.y - k * dot(b.u, v)]; }
+  // where a direction is on the screen, now or once the view has turned to where it is going
+  where({ az, alt }, to = {}) { const was = [this.az, this.alt, this.fov, this.b]; Object.assign(this, to); this.b = this.basis(); const p = this.put(hor(az, alt)); [this.az, this.alt, this.fov, this.b] = was; return p; }
   inside(p, m = 0) { return p && p[0] > -m && p[1] > -m && p[0] < this.w + m && p[1] < this.h + m; }
 
   // where things stand now: { name: { v, alt, az, ... } }
@@ -149,7 +151,7 @@ export class SkyView {
 
   tap(e) {                                                     // the nearest thing under the finger, events before planets before stars before constellations
     const b = this.c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, d = h => Math.hypot(h.p[0] - x, h.p[1] - y), wide = e.pointerType === 'touch' ? 10 : 0;
-    const under = (this.hits ?? []).filter(h => d(h) < h.r + wide).sort((p, q) => p.z - q.z || d(p) - d(q)); this.onTap?.(under[0] ?? null);
+    const under = (this.hits ?? []).filter(h => d(h) < h.r + wide).sort((p, q) => p.z - q.z || d(p) - d(q)); this.onTap?.(under[0] ?? null, [x, y]);
   }
   input() {
     const c = this.c, on = new Map(); let gap = 0, down = null;
