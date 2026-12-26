@@ -24,6 +24,15 @@ export async function aurora(env, now = Date.now()) {
   await env.DATA.put('live/aurora.json', JSON.stringify({ made, checked: now, source: 'NOAA Space Weather Prediction Center', kp }), { httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=120' } }); return 'written';
 }
 
+/* ---- the jobs at GitHub: its own schedule runs hours late or not at all, so they are started from here ---- */
+const REPO = 'https://api.github.com/repos/BobotheHutt/sky-stalker/actions/workflows';
+// clouds after each of NOAA's four runs, the satellite once an hour when its image is out
+export function due(t) { const d = new Date(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return [...(m === 45 ? ['satellite.yml'] : []), ...(h % 6 === 5 && m === 25 ? ['clouds.yml'] : [])]; }
+export async function start(env, file) {
+  if (!env.GH_TOKEN) return `${file}: no token`;
+  const r = await fetch(`${REPO}/${file}/dispatches`, { method: 'POST', headers: { authorization: `Bearer ${env.GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'SkyStalker', 'x-github-api-version': '2022-11-28' }, body: '{"ref":"main"}', signal: AbortSignal.timeout(15000) }); r.body?.cancel(); if (!r.ok) throw new Error(`${file}: GitHub answered ${r.status}`); return `${file} started`;
+}
+
 /* ---- names of places ---- */
 const cell = v => (Math.round(v * 50) / 50 + 0).toFixed(2);      // squares of 0.02 degrees, about 2 km: larger ones put towns on the coast into the sea
 export const nameKey = (lat, lon) => `names/${cell(lat)}_${cell(((lon + 540) % 360) - 180)}.json`;
@@ -54,7 +63,7 @@ async function place(url, request, env, ctx) {
 }
 
 export default {
-  async scheduled(event, env) { console.log('aurora:', await aurora(env)); },
+  async scheduled(event, env) { const jobs = [aurora(env), ...due(event.scheduledTime).map(f => start(env, f))], done = await Promise.allSettled(jobs); console.log('aurora, jobs:', ...done.map(d => d.value ?? d.reason?.message)); if (done[0].status === 'rejected') throw done[0].reason; },
   async fetch(request, env, ctx) {
     const url = new URL(request.url); if (request.method !== 'GET') return reply({ error: 'GET only' }, 405);
     try {

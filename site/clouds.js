@@ -13,7 +13,9 @@ export const through = e => e.type === 'planet' ? THROUGH[e.body] : e.type === '
 // the forecast at a place from its slice: hours (ms), cover (percent), thick (magnitudes)
 export class Clouds {
   constructor(hours, cover, thick, about) { Object.assign(this, { hours, cover, thick }, about); }
-  at(m) { const h = this.hours, n = h.length; if (!n || m < h[0] - HOUR || m > h[n - 1] + HOUR) return null; let i = 0; while (i < n - 2 && h[i + 1] < m) i++; const f = clamp((m - h[i]) / (h[i + 1] - h[i]), 0, 1), mix = a => a ? a[i] + (a[i + 1] - a[i]) * f : null; return { cover: mix(this.cover), thick: mix(this.thick) }; }
+  // for the hours that the newest satellite image reaches, its own; past them, the forecast
+  at(m) { const s = this.soon; return s && m >= s.hours[0] && m <= s.hours.at(-1) ? s.at(m) : this.from(m); }
+  from(m) { const h = this.hours, n = h.length; if (!n || m < h[0] - HOUR || m > h[n - 1] + HOUR) return null; let i = 0; while (i < n - 2 && h[i + 1] < m) i++; const f = clamp((m - h[i]) / (h[i + 1] - h[i]), 0, 1), mix = a => a ? a[i] + (a[i + 1] - a[i]) * f : null; return { cover: mix(this.cover), thick: mix(this.thick) }; }
   // the chance of seeing a thing at a moment: the part of the sky without cloud, and the high cloud that it shines through
   chance(m, share) { const c = this.at(m); return c && clamp(1 - c.cover / 100 * (1 - share * (1 - low(c.thick))), .02, .98); }
 }
@@ -30,10 +32,15 @@ async function slot(url, g, at) {
   const from = g.at + at.n * g.size, r = await fetch(url, { headers: { range: `bytes=${from}-${from + g.size - 1}` }, signal: AbortSignal.timeout(12000) }); if (r.status !== 206) { r.body?.cancel(); throw new Error(`clouds: ${r.status}`); }
   const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true); return n ? new Response(new Blob([new Uint8Array(b, 4, n)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : null;
 }
+// the coming hours outside the United States, with the clouds of the newest satellite image carried on (pipeline/satellite.py)
+async function soon(place, base, json) {
+  const all = await json(`${base}/live/now.json`), g = all.world, at = find(g, place.lat, place.lon); if (Date.now() - g.run > 6 * HOUR) return null;
+  const b = await slot(`${base}/live/now/${all.file}`, g, at), got = b && read(g, at, b); return got && new Clouds(g.hours.map(h => h * HOUR), ...got, {});
+}
 export async function load(place, base, json) {
   const all = await json(`${base}/live/clouds.json`);
   for (const key of ['us', 'world']) {
-    const g = all[key], at = find(g, place.lat, place.lon); if (!at) continue; const b = await slot(`${base}/live/clouds/${all.file}`, g, at), got = b && read(g, at, b); if (got) return new Clouds(g.hours.map(h => h * HOUR), ...got, { run: g.run });
+    const g = all[key], at = find(g, place.lat, place.lon); if (!at) continue; const b = await slot(`${base}/live/clouds/${all.file}`, g, at), got = b && read(g, at, b); if (got) return new Clouds(g.hours.map(h => h * HOUR), ...got, { run: g.run, soon: key === 'world' ? await soon(place, base, json).catch(() => null) : null });
   }
   throw new Error('no clouds for this place');
 }

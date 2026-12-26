@@ -23,9 +23,11 @@ GFS, NBM = 'https://noaa-gfs-bdp-pds.s3.amazonaws.com', 'https://noaa-nbm-grib2-
 # the usual share u and ud. Fitted only on airports whose reports mention high cloud; most of the world's do not
 AMOUNT = (.092, .497, .010, -.312, .146, -.096, .116, .384)
 AMOUNT_US = (.047, 1.115, .067, -.263, -.147, .186)
+DAY = (.18, .82)                                         # by daylight airports see more of the thin cloud: the share they report, from the share above
 DATA = 'https://data.skystalker.net/live'            # behind Cloudflare, which turns away Python's own name
 # ln(1 + optical depth): 1, low, middle, high cloud in percent, ln of the water (kg/m2) in the cloudy part, its square
 THICK = (4.0348, .0063, -.0006, -.0004, 1.0517, .0754)
+HALF = np.arange(90, -90.1, -.5), np.arange(0, 360, .5)            # the world's grid
 NAMES = {'t': ':TCDC:entire atmosphere:', 'l': ':LCDC:low cloud layer:', 'm': ':MCDC:middle cloud layer:', 'h': ':HCDC:high cloud layer:', 'w': ':CWAT:entire atmosphere'}
 
 
@@ -69,6 +71,15 @@ def amount(t, days, k, usual=None):
     x, d = t / 100, days / 7; y = k[0] + k[1] * x + k[2] * d + k[3] * x * d + k[4] * x * x + k[5] * x * x * d; return np.clip(100 * (y if usual is None else y + k[6] * usual + k[7] * usual * d), 0, 100)
 
 
+def light(t, lats, lons):
+    """0 at night (the Sun 6 degrees down or lower), 1 by day, for every latitude and longitude at a time (UTC)"""
+    n = t.timetuple().tm_yday + t.hour / 24; dec = np.radians(-23.44 * np.cos(2 * np.pi * (n + 10) / 365.25)); g = 2 * np.pi * (n - 81) / 365; eq = (9.87 * np.sin(2 * g) - 7.53 * np.cos(g) - 1.5 * np.sin(g)) / 60; h = np.radians(15 * (t.hour + t.minute / 60 + eq - 12) + lons)[None]; a = np.radians(lats)[:, None]
+    return np.clip(np.degrees(np.arcsin(np.sin(a) * np.sin(dec) + np.cos(a) * np.cos(dec) * np.cos(h))) / 6 + 1, 0, 1).astype(np.float32)
+
+
+def seen(A, t, lats, lons): f = light(t, lats, lons); return A * (1 - f) + f * (100 * DAY[0] + DAY[1] * A)
+
+
 def usual():
     """the usual amount for a time, every half degree: between the months' middles, and between the four times of the day"""
     import io; U = np.load(io.BytesIO(get(f"{DATA}/usual/{json.loads(get(f'{DATA}/usual.json'))['name']}.npz")))['amount'].astype(np.float32) / 200
@@ -89,7 +100,7 @@ def world(now):
     A, T = [], []
     for h, r in zip(leads, raw):
         f = {k: np.ma.filled(pygrib.fromstring(b).values, 0).astype(np.float32) for k, b in r.items()}; assert all(v.shape == (721, 1440) for v in f.values()) and 20 < f['t'].mean() < 95, f't at {h} h: {f["t"].mean()}'
-        A.append(amount(wide(f['t'])[::2, ::2], h / 24, AMOUNT, u(run + dt.timedelta(hours=h)))); T.append(wide(np.clip(thickness(f), 0, 12))[::2, ::2])
+        t = run + dt.timedelta(hours=h); A.append(seen(amount(wide(f['t'])[::2, ::2], h / 24, AMOUNT, u(t)), t, *HALF)); T.append(wide(np.clip(thickness(f), 0, 12))[::2, ::2])
     return run, leads, np.stack(A), np.stack(T)
 
 
@@ -102,7 +113,7 @@ def us(now):
         if at is None:
             import pyproj; la, lo = m.latlons(); p = pyproj.Proj(m.projparams); x0, y0 = p(lo[0, 0], la[0, 0]); dx, dy = p(lo[0, 1], la[0, 1])[0] - x0, p(lo[1, 0], la[1, 0])[1] - y0; X, Y = p(*np.meshgrid(lons, lats)); at = np.rint((Y - y0) / dy).astype(int), np.rint((X - x0) / dx).astype(int); ok = (at[0] >= 2) & (at[0] < v.shape[0] - 2) & (at[1] >= 2) & (at[1] < v.shape[1] - 2)
         c = np.pad(np.nan_to_num(v, nan=0), ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); n = np.pad(np.isfinite(v).astype(np.float32), ((1, 0), (1, 0))).cumsum(0, dtype=np.float64).cumsum(1); y, x = at[0][ok], at[1][ok]; box = lambda q: q[y + 3, x + 3] - q[y - 2, x + 3] - q[y + 3, x - 2] + q[y - 2, x - 2]; s, k = box(c), box(n); out[i][ok] = np.where(k > 12, s / np.maximum(k, 1), np.nan)
-    out[:, ~np.isfinite(out).all(0)] = np.nan; out = amount(out, np.array(leads)[:, None, None] / 24, AMOUNT_US); mean = np.nanmean(out); assert 15 < mean < 95, mean; return run, leads, lats, lons, out
+    out[:, ~np.isfinite(out).all(0)] = np.nan; out = amount(out, np.array(leads)[:, None, None] / 24, AMOUNT_US); out = np.stack([seen(a, run + dt.timedelta(hours=h), lats, lons) for a, h in zip(out, leads)]); mean = np.nanmean(out); assert 15 < mean < 95, mean; return run, leads, lats, lons, out
 
 
 def slots(A, T, side, wrap):
@@ -121,12 +132,17 @@ def main(out):
     y, x = (90 - lats) / .5, (lons % 360) / .5; j, i = np.floor(y).astype(int), np.floor(x).astype(int); a, b = (y - j)[:, None], (x - i)[None]
     for k, h in enumerate(hu): n = np.interp(h, lw, np.arange(len(lw))); g = Tw[int(n)] * (1 - n % 1) + Tw[min(int(n) + 1, len(lw) - 1)] * (n % 1); f = lambda p, q: g[np.minimum(j + p, 360)][:, (i + q) % 720]; Tu[k] = f(0, 0) * (1 - a) * (1 - b) + f(1, 0) * a * (1 - b) + f(0, 1) * (1 - a) * b + f(1, 1) * a * b
     print(f'us: run {ru}, {len(lu)} hours, covered {np.nanmean(Au):.0f}%, {time.time() - t0:.0f} s', flush=True)
-    hours = lambda r, l: [int((r - dt.datetime(1970, 1, 1)).total_seconds() // 3600) + h for h in l]; parts, at, index = [], 0, {'made': int(time.time() * 1000), 'file': '', 'source': 'NOAA'}
-    for key, r, l, A, T, side, wrap, grid in (('world', rw, lw, Aw, Tw, 5, True, {'north': 90, 'west': 0, 'step': .5}), ('us', ru, lu, Au, Tu, 10, False, {'north': 53, 'west': -130, 'step': .1})):
-        s = slots(A, T, side, wrap); size = max(len(z) for z in s if z) + 4; nx = A.shape[2] if wrap else A.shape[2] - 1
-        parts += [(len(z).to_bytes(4, 'little') + z if z else b'\0' * 4).ljust(size, b'\0') for z in s]; index[key] = {**grid, 'side': side, 'across': -(-nx // side), 'down': -(-(A.shape[1] - 1) // side), 'at': at, 'size': size, 'run': int(r.replace(tzinfo=dt.UTC).timestamp() * 1000), 'hours': hours(r, l)}; at += size * len(s)
-    data = b''.join(parts); index['file'] = f'{rw:%Y%m%d%H}-{hashlib.sha256(data).hexdigest()[:10]}.bin'      # a new name for new contents, so that caches never mix two files
-    os.makedirs(out, exist_ok=True); open(f'{out}/{index["file"]}', 'wb').write(data); json.dump(index, open(f'{out}/clouds.json', 'w'), separators=(',', ':')); print(f'{at / 1e6:.1f} MB; one place reads {index["world"]["size"] / 1024:.0f} KB (world), {index["us"]["size"] / 1024:.0f} KB (us); {time.time() - t0:.0f} s')
+    hours = lambda r, l: [int((r - dt.datetime(1970, 1, 1)).total_seconds() // 3600) + h for h in l]
+    grids = [(key, slots(A, T, side, wrap), {**grid, 'side': side, 'across': -(-(A.shape[2] if wrap else A.shape[2] - 1) // side), 'down': -(-(A.shape[1] - 1) // side), 'run': int(r.replace(tzinfo=dt.UTC).timestamp() * 1000), 'hours': hours(r, l)}) for key, r, l, A, T, side, wrap, grid in (('world', rw, lw, Aw, Tw, 5, True, {'north': 90, 'west': 0, 'step': .5}), ('us', ru, lu, Au, Tu, 10, False, {'north': 53, 'west': -130, 'step': .1}))]
+    print(save(out, 'clouds', grids), f'{time.time() - t0:.0f} s')
+
+
+def save(out, name, grids):
+    """the slots of the grids one after another in one file, and the index that finds them"""
+    parts, at, index = [], 0, {'made': int(time.time() * 1000), 'file': '', 'source': 'NOAA'}
+    for key, s, g in grids: size = max(len(z) for z in s if z) + 4; parts += [(len(z).to_bytes(4, 'little') + z if z else b'\0' * 4).ljust(size, b'\0') for z in s]; index[key] = {**g, 'at': at, 'size': size}; at += size * len(s)
+    data = b''.join(parts); index['file'] = f'{grids[0][2]["run"] // 1000}-{hashlib.sha256(data).hexdigest()[:10]}.bin'      # a new name for new contents, so that caches never mix two files
+    os.makedirs(out, exist_ok=True); open(f'{out}/{index["file"]}', 'wb').write(data); json.dump(index, open(f'{out}/{name}.json', 'w'), separators=(',', ':')); return f'{at / 1e6:.1f} MB; one place reads ' + ', '.join(f'{index[k]["size"] / 1024:.1f} KB ({k})' for k, *_ in grids) + ';'
 
 
 if __name__ == '__main__': main(sys.argv[1])

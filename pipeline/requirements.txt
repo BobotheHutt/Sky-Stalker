@@ -1,3 +1,5 @@
 numpy
 pygrib
 pyproj
+h5py
+opencv-python-headless

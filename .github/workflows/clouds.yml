@@ -3,12 +3,13 @@ name: Clouds
 # The cloud forecast for every place (pipeline/clouds.py), after each of NOAA's four runs a day, put in the R2 bucket skystalker-data, which
 # visitors read at data.skystalker.net. The index is replaced last, so a page never finds an index without its file; when anything fails, the
 # forecast before stays. A rule of the bucket deletes files a day old. Uses the Worker's secret CLOUDFLARE_API_TOKEN.
+# The Worker starts it (worker/index.js); GitHub's own schedule is only a slow reserve.
 on:
   schedule:
     - cron: '23 5,11,17,23 * * *'
   push:
     branches: [main]
-    paths: ['pipeline/**', '.github/workflows/clouds.yml']
+    paths: ['pipeline/clouds.py', '.github/workflows/clouds.yml']
   workflow_dispatch:
 
 permissions:

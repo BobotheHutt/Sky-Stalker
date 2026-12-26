@@ -34,7 +34,8 @@ def main(out):
     with cf.ProcessPoolExecutor(4) as ex: R = list(ex.map(part, range(4)))
     n = sum(r[1] for r in R); lost = sum(r[2] for r in R); S = sum(r[0] for r in R) / n[None, :, :, None, None]; print(f'{n.sum()} times, {n.min()} to {n.max()} for a month and time of day, {lost} lost, {time.time() - t0:.0f} s', flush=True); assert lost < 100
     S = (np.roll(S, 1, 1) + 2 * S + np.roll(S, -1, 1)) / 4; u = S[0]; P = np.zeros((2, *u.shape)); a, b, c, e, f, g, p, q = C.AMOUNT; d = 1 / 7      # a month leans on its neighbors
-    for k in range(2): w, wx, wxx = S[1 + 3 * k:4 + 3 * k]; P[k] = 1 - ((a + c * d + (p + q * d) * u) * w + (b + e * d) * wx + (f + g * d) * wxx)
+    F = np.stack([[C.light(dt.datetime(2025, m + 1, 15, 6 * h), *C.HALF) for h in range(4)] for m in range(12)]); sun = lambda w, s: s * (1 - F) + F * (C.DAY[0] * w + C.DAY[1] * s)      # as clouds.seen
+    for k in range(2): w, wx, wxx = S[1 + 3 * k:4 + 3 * k]; P[k] = 1 - sun(w, (a + c * d + (p + q * d) * u) * w + (b + e * d) * wx + (f + g * d) * wxx)
     P = np.rint(np.clip(P, .02, .98) * 100).astype(np.uint8); s = []
     for y in range(0, 360, SIDE):
         for x in range(0, 720, SIDE): s.append(gzip.compress(P[..., y:y + SIDE + 1, :][..., np.arange(x, x + SIDE + 1) % 720].tobytes(), 9, mtime=0))
