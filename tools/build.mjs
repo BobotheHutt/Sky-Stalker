@@ -61,7 +61,8 @@ page({ path: 'earth', view: 'earth', name: 'Earth view: SkyStalker', text: 'Wher
 page({ path: 'event/aurora', view: 'event', id: 'aurora', name: 'Aurora forecast: SkyStalker', text: 'How likely the aurora is from where you are in the next three days.' });
 for (const e of events) { const d = new Date(e.peak).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }); page({ path: `event/${e.id}`, view: 'event', id: e.id, name: `${title(e)}, ${d}: SkyStalker`, text: `${d}. ${what(e)}` }); }
 
-/* ---- the live version's code stays for pages that are open, or held by a cache, while this one goes out ---- */
-const live = process.argv[2]; let old = 0; writeFileSync(new URL('f/files.json', out), JSON.stringify(kept));
-if (live) try { const list = await (await fetch(`${live}/f/files.json`, { signal: AbortSignal.timeout(15000) })).json(); await Promise.all(list.filter(p => /^f\/[\w.-]+$/.test(p) && !existsSync(new URL(p, out))).map(async p => { const r = await fetch(`${live}/${p}`, { signal: AbortSignal.timeout(20000) }); if (r.ok) { writeFileSync(new URL(p, out), Buffer.from(await r.arrayBuffer())); old++; } })); } catch (e) { console.log('the live version could not be read:', e.message); }
+/* ---- everything in /f/ may be kept for good by browsers and Cloudflare, so the list of it stays outside.
+   the live version's code stays for pages that are open, or held by a cache, while this one goes out ---- */
+const live = process.argv[2]; let old = 0; writeFileSync(new URL('files.json', out), JSON.stringify(kept));
+if (live) try { const list = await (await fetch(`${live}/files.json`, { signal: AbortSignal.timeout(15000) })).json(); await Promise.all(list.filter(p => /^f\/[\w.-]+$/.test(p) && !existsSync(new URL(p, out))).map(async p => { const r = await fetch(`${live}/${p}`, { signal: AbortSignal.timeout(20000) }); if (r.ok) { writeFileSync(new URL(p, out), Buffer.from(await r.arrayBuffer())); old++; } })); } catch (e) { console.log('the live version could not be read:', e.message); }
 console.log(events.length + 5, 'pages,', readdirSync(new URL('f/', out)).length, 'files and folders in f/,', old, 'kept from the live version');
