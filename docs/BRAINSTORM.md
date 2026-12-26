@@ -16,8 +16,8 @@ Last updated 2026-12-26.
 
 ## Order of work
 
-1. **Event record and front page: built 2026-12-26, waiting for the owner's reaction.**
-2. Event pages and the full list.
+1. Event record and front page: built 2026-12-26.
+2. **Event pages and the list of all events: built 2026-12-26, waiting for the owner's reaction.** The tab is called "All events"; "Almanac" was only a suggestion. Every setting (place, kinds, travel, followed events) is one record in the browser, ready to move into an account.
 3. Sky view: tonight first, popups, switches. The present one is the older full-screen sky.
 4. Earth view.
 5. Comets, a Cloudflare Worker for clouds worldwide and live aurora, following events. Needs the owner's Cloudflare account.
@@ -34,6 +34,7 @@ One record per event, read by every display. GitHub does heavy jobs, Cloudflare 
 - **Aurora:** the Kp needed at a place is a simple estimate from magnetic latitude, and the chance curve around it is Claude's guess. Untested.
 - **Clouds** exist only for the US (National Weather Service). Outside it the page says there is no forecast. NOAA's GFS is the candidate for elsewhere; its accuracy there is untested.
 - **Comet brightness** records come mostly from amateur observers, against EarthTracker's rule of no personal reports. Claude suggests allowing organized, credited measurements. The owner has set this aside until the design is right.
+- **Past events:** the record starts in December 2026, so "Past" is nearly empty. Older eclipses could be added.
 - Not tried on a real phone.
 
 ## What was looked at

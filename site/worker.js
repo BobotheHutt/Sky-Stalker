@@ -1,6 +1,4 @@
-import { makeSky, eventsFor, tonight, nightCurve } from './events.js';
-let sky;
-onmessage = ({ data: { id, place, world, now, to, curve } }) => {
-  if (curve) return postMessage({ id, out: nightCurve(sky, curve) });
-  sky = makeSky(place.lat, place.lon); postMessage({ id, out: { tonight: tonight(sky, now), events: eventsFor(sky, world, now, to) } });
-};
+// Runs events.js away from the page. The first message sets the place; the others ask one question of it.
+import { localizer } from './events.js';
+let here;
+onmessage = ({ data: { id, set, ask, args } }) => { if (set) here = localizer(set.place, set.world); else postMessage({ id, out: here[ask](...args) }); };

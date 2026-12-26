@@ -10,22 +10,22 @@
 <meta property="og:description" content="Eclipses, meteor showers, planets, moons and aurora, in order of what matters most from where you are.">
 <meta property="og:url" content="https://skystalker.net/">
 <meta name="theme-color" content="#0a0f1d">
-<link rel="icon" href="favicon.svg">
-<link rel="preload" href="vendor/bricolage.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css">
+<link rel="icon" href="/favicon.svg">
+<link rel="preload" href="/vendor/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
 </head>
-<body>
+<body data-view="front">
 <header class="wrap">
   <div class="mast">
-    <a class="brand" href="./">SkyStalker</a>
-    <nav aria-label="Views"><a href="./" aria-current="page">Front page</a><button id="skyBtn">Sky view</button></nav>
+    <a class="brand" href="/">SkyStalker</a>
+    <nav aria-label="Views"><a href="/" aria-current="page">Front page</a><a href="/events">All events</a><button id="skyBtn">Sky view</button></nav>
     <button id="placeBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="placeName"></span></button>
   </div>
   <div id="tonight" aria-live="polite"></div>
 </header>
 <main class="wrap">
   <h1 class="hide">Events in the sky</h1>
-  <div id="front"></div>
+  <div id="view"></div>
 </main>
 <footer class="wrap">
   <p id="tzNote"></p>
@@ -43,7 +43,6 @@
 <dialog id="kindDlg" aria-labelledby="kindH">
   <form method="dialog"><h2 id="kindH">Your front page</h2><fieldset><legend>How far you would travel for something great</legend><div id="reach"></div></fieldset><fieldset><legend>Kinds of event</legend><div id="kinds"></div></fieldset><div class="acts"><button class="main">Done</button></div></form>
 </dialog>
-<dialog id="eventDlg" aria-labelledby="eventH"></dialog>
-<script type="module" src="app.js"></script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

@@ -8,7 +8,9 @@ const seeded = n => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2
 const TINT = { Mercury: '#d9cfc4', Venus: '#fff8dc', Mars: '#ff9d6c', Jupiter: '#ffe9c4', Saturn: '#f3d99c' };
 let uid = 0;
 
-const dot = (x, y, r, c) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 4.5)}" fill="${c}" opacity=".16"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 2.2)}" fill="${c}" opacity=".25"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c}"/>`;
+// a soft glow that fades to nothing
+const glow = (x, y, R, c, o) => { const id = `g${++uid}`; return `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".5" stop-color="${c}" stop-opacity="${o * .4}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="${f(x)}" cy="${f(y)}" r="${f(R)}" fill="url(#${id})"/>`; };
+const dot = (x, y, r, c) => `${glow(x, y, r * 6, c, .6)}<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c}"/>`;
 // a disc lit on one side; turn is the direction of the light, clockwise from straight up
 const lit = (x, y, R, part, turn, c, dark) => `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(turn - 90)})"><circle r="${f(R)}" fill="${dark}"/><path fill="${c}" d="M0 ${f(-R)}A${f(R)} ${f(R)} 0 0 1 0 ${f(R)}A${f(Math.abs(2 * part - 1) * R)} ${f(R)} 0 0 ${part < .5 ? 0 : 1} 0 ${f(-R)}z"/></g>`;
 const land = (W, H, r, h) => { let d = `M0 ${H}`, y; for (let i = 0; i <= 60; i++) { const x = i / 60; y = H - h * (.55 + .28 * Math.sin(x * 5 + r) + .14 * Math.sin(x * 13 + r * 2) + (i % 2 ? .1 : 0) * (Math.sin(x * 9 + r) > 0 ? 1 : 0)); d += `L${f(x * W)} ${f(y)}`; } return `<path d="${d}L${W} ${H}z" fill="#060a12"/>`; };
@@ -19,16 +21,16 @@ const DRAW = {
     const R = H * .27, x = W * .5, y = H * .47, z = away ? { sun: 1, moon: e.kind === 'annular' ? .94 : 1.03, d: 0, turn: 0 } : e.sizes, k = z.moon / z.sun, total = z.d < z.moon - z.sun, a = z.turn * RAD, q = z.d / z.sun * R;
     const rays = total ? Array.from({ length: 14 }, (_, i) => { const t = i / 14 * 6.283 + .2 * Math.sin(i * 5), l = R * (1.25 + .75 * Math.cos(t) ** 2 * (.7 + .3 * Math.sin(i * 2.7))), c = Math.cos(t), s = Math.sin(t), w = R * .28; return `M${f(x + c * R * .9 + s * w)} ${f(y + s * R * .9 - c * w)}Q${f(x + c * R * 1.2)} ${f(y + s * R * 1.2)} ${f(x + c * l)} ${f(y + s * l)}Q${f(x + c * R * 1.2)} ${f(y + s * R * 1.2)} ${f(x + c * R * .9 - s * w)} ${f(y + s * R * .9 + c * w)}z`; }).join('') : '';
     return `<filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${f(R * .05)}"/></filter><radialGradient id="${id}c"><stop offset=".45" stop-color="#eef3ff" stop-opacity=".85"/><stop offset="1" stop-color="#9fb4e6" stop-opacity="0"/></radialGradient><clipPath id="${id}s"><circle cx="${x}" cy="${y}" r="${f(R)}"/></clipPath>
-${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><path d="${rays}" fill="#e7eeff" opacity=".55" filter="url(#${id}b)"/><circle cx="${x}" cy="${y}" r="${f(R * k)}" fill="#05070d"/>` : `<circle cx="${x}" cy="${y}" r="${f(R * 1.12)}" fill="#ffb54a" opacity=".22"/><circle cx="${x}" cy="${y}" r="${f(R)}" fill="#ffc35c"/><circle cx="${f(x + Math.sin(a) * q)}" cy="${f(y - Math.cos(a) * q)}" r="${f(R * k)}" fill="#0a0d16" ${k < 1 ? '' : `clip-path="url(#${id}s)"`}/>`}`;
+${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><path d="${rays}" fill="#e7eeff" opacity=".55" filter="url(#${id}b)"/><circle cx="${x}" cy="${y}" r="${f(R * k)}" fill="#05070d"/>` : `${glow(x, y, R * 1.7, "#ffb54a", .55 * (1 - .7 * (e.cover ?? 1)))}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#ffc35c"/><circle cx="${f(x + Math.sin(a) * q)}" cy="${f(y - Math.cos(a) * q)}" r="${f(R * k)}" fill="#0a0d16" ${k < 1 ? '' : `clip-path="url(#${id}s)"`}/>`}`;
   },
   lunar(e, W, H, id, away) {
     const R = H * .29, x = W / 2, y = H * .46, d = away ? 1 : e.deep, c = e.kind === 'total' && d > .95 ? '#b8543a' : '#eee7d2', bite = e.kind === 'penumbral' ? 0 : d;
-    return `<clipPath id="${id}m"><circle cx="${x}" cy="${y}" r="${f(R)}"/></clipPath><circle cx="${x}" cy="${y}" r="${f(R * 1.35)}" fill="${c}" opacity=".1"/><circle cx="${x}" cy="${y}" r="${f(R)}" fill="${c}"/>${maria(x, y, R)}${bite && bite < .95 ? `<circle cx="${f(x - R * (3.6 - 2 * bite))}" cy="${f(y - R * .3)}" r="${f(R * 2.6)}" fill="#2a1512" opacity=".88" clip-path="url(#${id}m)"/>` : ''}`;
+    return `<clipPath id="${id}m"><circle cx="${x}" cy="${y}" r="${f(R)}"/></clipPath>${glow(x, y, R * 2.1, c, .5)}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="${c}"/>${maria(x, y, R)}${bite && bite < .95 ? `<circle cx="${f(x - R * (3.6 - 2 * bite))}" cy="${f(y - R * .3)}" r="${f(R * 2.6)}" fill="#2a1512" opacity=".88" clip-path="url(#${id}m)"/>` : ''}`;
   },
-  moon(e, W, H) { const R = H * .24, x = W * .56, y = H * .5; return `<circle cx="${x}" cy="${y}" r="${f(R * 1.7)}" fill="#ffdca0" opacity=".1"/><circle cx="${x}" cy="${y}" r="${f(R)}" fill="#f6dca6"/>${maria(x, y, R)}`; },
+  moon(e, W, H) { const R = H * .24, x = W * .56, y = H * .5; return `${glow(x, y, R * 2.4, "#ffdca0", .5)}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#f6dca6"/>${maria(x, y, R)}`; },
   pair(e, W, H) {
     const moon = e.x === 'Moon', a = e.turn * RAD, far = moon ? Math.max(e.apart, .45) : e.apart, R = moon ? clamp(H * .3 * .26 / far, H * .028, H * .2) : 0, s = moon ? R / .26 : Math.min(H * .5 / far, H * .9), dx = Math.sin(a) * far * s, dy = -Math.cos(a) * far * s, x = W / 2 - dx / 2, y = H * .44 - dy / 2, big = H * .02;
-    return `${moon ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * 1.9)}" fill="#eaf0ff" opacity=".1"/>${lit(x, y, R, e.lit, e.limb, '#f4eed9', '#273149')}` : dot(x, y, big, TINT[e.x])}${dot(x + dx, y + dy, big, TINT[e.y])}`;
+    return `${moon ? `${glow(x, y, R * 2.6, "#eaf0ff", .4 * e.lit)}${lit(x, y, R, e.lit, e.limb, '#f4eed9', '#273149')}` : dot(x, y, big, TINT[e.x])}${dot(x + dx, y + dy, big, TINT[e.y])}`;
   },
   planet(e, W, H, id) {
     const R = H * .27, x = W * .7, y = H * .37, t = e.tele, X = W * .3, Y = H * (.84 - .72 * clamp(e.alt, 4, 85) / 90), c = TINT[e.body], b = e.body, r = { Jupiter: R * .13, Saturn: R * .2, Mars: R * .22, Venus: R * .34, Mercury: R * .18 }[b], s = r;

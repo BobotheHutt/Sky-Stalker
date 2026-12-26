@@ -2,7 +2,7 @@
 
 Events in the sky, wherever you are, at skystalker.net: eclipses, meteor showers, planets, close pairs, full moons and aurora, in order of what matters most from the visitor's place.
 
-A static site with no build step.
+A static site. The only build step writes the page of each event.
 
 | Path | Contents |
 |---|---|
@@ -11,7 +11,11 @@ A static site with no build step.
 | `site/events.js` | What each event looks like from one latitude and longitude, how striking it is there, and the wait until one as good returns |
 | `site/rank.js` | The order of the front page, the aurora's reach, words for directions |
 | `site/art.js` | The pictures, drawn from each event's own numbers |
-| `site/app.js`, `site/worker.js` | The page, and the worker that runs `events.js` |
+| `site/names.js` | What each event is called and what it is, and the words a search looks through |
+| `site/app.js`, `site/core.js` | Starts the page; the settings, place, times, clouds and aurora every view shares |
+| `site/front.js`, `site/list.js`, `site/event.js` | The front page, all events, one event |
+| `site/worker.js` | Runs `events.js` away from the page |
+| `tools/build-pages.mjs` | Writes `site/events.html` and `site/event/<id>.html` from `site/index.html` on every deploy. Run it first for a local copy; the server must add `.html` to addresses |
 | `site/look.js`, `site/sky.js` | Sky view. Loaded with the stars when opened, never with the page |
 | `site/data/places.txt`, `zones.json` | Cities of 15,000 or more, loaded when the visitor searches, and the largest city of each time zone (GeoNames, CC BY 4.0). Made by `tools/build-places.mjs` |
 | `site/data/us-zip.txt` | US ZIP codes (GeoNames, CC BY 4.0) |

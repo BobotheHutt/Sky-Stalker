@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: 22
       - run: node tools/test-events.mjs
+      - run: node tools/build-pages.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           name: github-pages-${{ github.run_attempt }}

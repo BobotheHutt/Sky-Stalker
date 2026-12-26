@@ -44,5 +44,5 @@ addEventListener('popstate', () => { if (root && !root.hidden) close(); });
 export async function open(c, e) {
   ctx = c; back = document.activeElement; if (!root) build(); root.hidden = false; document.documentElement.classList.add('skyopen'); if (!history.state?.sky) history.pushState({ sky: 1 }, ''); view.sky = c.sky; view.size(); view.pad = root.querySelector('.skybar').offsetHeight;
   e ? event(e) : tonight(); $('canvas').focus({ preventScroll: true });
-  if (!stars) { try { const r = await fetch('data/stars.json'); if (!r.ok) throw 0; stars = await r.json(); view.setStars(stars); } catch { $('sub').textContent = 'The stars could not be loaded.'; } }
+  if (!stars) { try { const r = await fetch('/data/stars.json'); if (!r.ok) throw 0; stars = await r.json(); view.setStars(stars); } catch { $('sub').textContent = 'The stars could not be loaded.'; } }
 }
