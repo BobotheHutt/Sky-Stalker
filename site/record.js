@@ -6,17 +6,17 @@ const { Body } = A, DAY = 864e5, RAD = Math.PI / 180, PLANETS = [Body.Mercury, B
 const T = m => A.MakeTime(new Date(m)), ms = t => t.date.getTime(), r = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n, minute = m => Math.round(m / 6e4) * 6e4;
 
 // Peak as the Sun's ecliptic longitude (J2000), radiant, hourly rate under a perfect sky (ZHR), population index r, and how fast the
-// rate falls away from the peak (B, per degree).
+// rate falls away from the peak (B, per degree). All but B are from the International Meteor Organization's 2027 calendar, table 5.
 export const SHOWERS = {
   Quadrantid: { sun: 283.15, ra: 230, dec: 49, zhr: 80, r: 2.1, B: 2.5 },
   Lyrid: { sun: 32.32, ra: 271, dec: 34, zhr: 18, r: 2.1, B: 0.22 },
   'Eta Aquariid': { sun: 45.5, ra: 338, dec: -1, zhr: 50, r: 2.4, B: 0.08 },
   'Southern Delta Aquariid': { sun: 128, ra: 340, dec: -16, zhr: 25, r: 2.5, B: 0.091 },
-  Perseid: { sun: 140.0, ra: 48, dec: 58, zhr: 100, r: 2.2, B: 0.2 },
+  Perseid: { sun: 140.0, ra: 48, dec: 58, zhr: 110, r: 2.2, B: 0.2 },
   Orionid: { sun: 208, ra: 95, dec: 16, zhr: 20, r: 2.5, B: 0.12 },
-  Leonid: { sun: 235.27, ra: 152, dec: 22, zhr: 10, r: 2.5, B: 0.39 },
+  Leonid: { sun: 235.27, ra: 152, dec: 22, zhr: 15, r: 2.5, B: 0.39 },
   Geminid: { sun: 262.2, ra: 112, dec: 33, zhr: 150, r: 2.6, B: 0.39 },
-  Ursid: { sun: 270.7, ra: 217, dec: 76, zhr: 10, r: 3.0, B: 0.61 },
+  Ursid: { sun: 270.7, ra: 217, dec: 76, zhr: 10, r: 2.8, B: 0.61 },
 };
 const wrap180 = d => ((d + 540) % 360) - 180;
 function sunReaches(lon, m) {                                 // when the Sun next reaches a J2000 ecliptic longitude

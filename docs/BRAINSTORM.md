@@ -28,7 +28,7 @@ One record per event, read by every display. GitHub does heavy jobs, Cloudflare 
 ## To settle or check
 
 - **The order of the front page** (`site/rank.js`, and `wow` in `site/events.js`) is a first draft by Claude. The numbers are judgments, not measurements. Plan: rank about 30 real events with the owner and adjust.
-- **Meteor showers** (`SHOWERS` in `site/record.js`): dates, rates and radiants were entered from memory and must be checked against the International Meteor Organization's calendar.
+- **Meteor showers** (`SHOWERS` in `site/record.js`): checked 2026-12-26 against the International Meteor Organization's 2027 calendar and corrected. How fast each fades around its peak (`B`) is not in that calendar and is still unchecked. The calendar lists more showers of 5 or more an hour, for the full list. It also names possible extra Leonid activity on November 17 to 20, 2027.
 - **Meteor counts in twilight** look too low (Oslo in August gives about 20 an hour for the Perseids). The sky brightness formula in `faintest()` is untested.
 - **Aurora:** the Kp needed at a place is a simple estimate from magnetic latitude, and the chance curve around it is Claude's guess. Untested.
 - **Clouds** exist only for the US (National Weather Service). Outside it the page says there is no forecast. NOAA's GFS is the candidate for elsewhere; its accuracy there is untested.
