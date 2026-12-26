@@ -56,6 +56,8 @@ Measured on real GFS runs:
 - The NBM's own spread adds nothing either.
 - **WeatherWatcher's corrections for the global forecast (asked by the owner):** its hourly one (temperature, dew point, wind; from the errors at stations right now) reaches 12 hours and does not touch clouds. Its other ideas were tried on GFS with the same nights. The mean over about 110 km instead of the nearest point: US gain 28, 18 and 11% at 1, 3 and 5 days (from 25, 15, 9); elsewhere 7% at 3 days (from 5), otherwise the same. Adding older forecasts and each place's own lean: 1 or 2 points more. Nothing brings GFS near the NBM. Take the wider mean, which is free. What makes the NBM better is that it blends many models; a second global model (ECMWF's open data) is the thing to try if more is wanted elsewhere.
 
+- **WeatherWatcher also has a cloud method of its own (the owner's idea; missed at first):** the newest satellite image is carried along the clouds' motion and eased into GFS over 12 hours. Its tests, over water in the view of the American satellites: error 12 to 17 at 1 to 2 hours against 28 for GFS, 25 to 26 against 29 at 6 to 8. Over US land the NBM was better even at the present hour. For SkyStalker it is a candidate for the last hours before an event outside the US, where only GFS is there: untested on land there. Satellites: GOES for the Americas, Himawari for East Asia and Australia; access to Europe's Meteosat (Europe, Africa) is not checked.
+
 **The owner on clouds (2026-12-26):** people who know that something is coming want the odds days in advance, not only tonight. They like one source such as NOAA for everything.
 
 **Next steps:** build clouds (needs a key with which GitHub can write to R2), then comets.
