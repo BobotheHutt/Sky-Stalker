@@ -10,7 +10,7 @@ import { SkyView, horizonColor, vec, turn } from './sky.js';
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
-const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, site: 'dark' }, SWITCHES = { feed: 'Event cards', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
+const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Events', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
 const show = () => ({ ...START, ...settings.sky });
 let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
 
