@@ -7,7 +7,10 @@ def fit():
     sol={q[0]:(q[4],q[5],plane) for q in pickle.load(open('solved.pkl','rb')) if len(q)>4}
     for k,(s,c) in pickle.load(open('hard.pkl','rb')).items():
         if k!='Hya': sol[k]=(s,c,hard.st if s['wide'] else plane)
-    kk,c,A=pickle.load(open('hya.pkl','rb')); sol['Hya']=(dict(k=kk,A=A['equal area'],deg=3),c,eqa); return sol
+    kk,c,A=pickle.load(open('hya.pkl','rb')); sol['Hya']=(dict(k=kk,A=A['equal area'],deg=3),c,eqa)
+    if os.path.exists('refined.pkl'):
+        for k,(s,c,F) in pickle.load(open('refined.pkl','rb')).items(): sol[k]=(s,c,{'plane':plane,'st':hard.st,'eqa':eqa}[F])
+    return sol
 T=json.load(open(HERE+'tune.json'))
 def read(n,N): i=cv2.imread(f'full/{n}.jpg'); f=N/max(i.shape[:2]); return cv2.resize(i,None,fx=f,fy=f,interpolation=cv2.INTER_AREA).astype(np.float32)/255
 def one(a):
