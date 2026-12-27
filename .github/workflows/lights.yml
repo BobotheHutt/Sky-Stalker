@@ -1,0 +1,38 @@
+name: City lights
+
+# How bright city lights make the night sky, everywhere (pipeline/lights.py), into the R2 bucket. It is made again only when that file changes, for a
+# newer map; the map's year is in the name of the file, which never changes once it is there.
+on:
+  push:
+    branches: [main]
+    paths: ['pipeline/lights.py', '.github/workflows/lights.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lights
+  cancel-in-progress: false
+
+jobs:
+  lights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: pip install -q numpy rasterio
+      - run: python3 pipeline/lights.py out
+      - run: npm ci
+        working-directory: worker
+      - name: Publish
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler r2 object put skystalker-data/live/lights-2021.bin --remote -y --file ../out/lights-2021.bin --content-type application/octet-stream --cache-control 'public, max-age=31536000, immutable'
