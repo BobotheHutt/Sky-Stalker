@@ -1,0 +1,39 @@
+name: Rocket launches
+
+# The rocket launches of the next two weeks (pipeline/launches.py), every half hour, since their times keep changing, into the R2 bucket. When anything
+# fails, the last list stays. The Worker starts it (worker/index.js); GitHub's own schedule is only a slow reserve.
+on:
+  schedule:
+    - cron: '50 */3 * * *'
+  push:
+    branches: [main]
+    paths: ['pipeline/launches.py', '.github/workflows/launches.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launches
+  cancel-in-progress: false
+
+jobs:
+  launches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: python3 pipeline/launches.py out
+      - run: npm ci
+        working-directory: worker
+      - name: Publish
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler r2 object put skystalker-data/live/launches.json --remote -y --file ../out/launches.json --content-type application/json --cache-control 'public, max-age=300'

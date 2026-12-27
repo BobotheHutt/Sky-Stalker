@@ -1,8 +1,6 @@
-// api.skystalker.net (Cloudflare Worker). Its jobs:
+// api.skystalker.net (Cloudflare Worker). Two jobs:
 //  - every 5 minutes, NOAA's forecast of the planetary K index becomes one small file in R2 (live/aurora.json). Visitors read that file from
 //    data.skystalker.net through Cloudflare's cache, never through this Worker, so their number costs nothing here or at NOAA.
-//  - every half hour, the rocket launches of the next two weeks from Launch Library, the same way (live/launches.json). It asks to be copied like this
-//    and not called by visitors, and allows 15 questions an hour.
 //  - GET /place?lat=&lon= names a point on the Earth. A name is asked of OpenStreetMap once and kept in R2 for everyone after.
 // When a source fails, what was saved before stays, and it says when it was made.
 import { DurableObject } from 'cloudflare:workers';
@@ -26,28 +24,11 @@ export async function aurora(env, now = Date.now()) {
   await env.DATA.put('live/aurora.json', JSON.stringify({ made, checked: now, source: 'NOAA Space Weather Prediction Center', kp }), { httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=120' } }); return 'written';
 }
 
-/* ---- rocket launches ---- */
-const LAUNCHES = 'https://ll.thespacedevs.com/2.3.0/launches/upcoming/', HALF = HOUR / 2, SURE = { Second: 2, Minute: 2, Hour: 1 };
-// the ones whose time is known to the hour or better: when, what, from where; null when it is not the list that is expected
-export function readLaunches(j, now) {
-  if (!Array.isArray(j?.results)) return null; const out = [];
-  for (const x of j.results) {
-    const t = Date.parse(x?.net), lat = Number(x?.pad?.latitude), lon = Number(x?.pad?.longitude), sure = SURE[x?.net_precision?.name]; if (!x?.id || !sure || !Number.isFinite(t) || t < now - HOUR || !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || x.pad.latitude === null) continue;
-    out.push({ id: String(x.id), t, end: Date.parse(x.window_end) || t, sure, go: x.status?.abbrev === 'Go', rocket: x.rocket?.configuration?.name ?? 'rocket', mission: x.mission?.name ?? null, by: x.launch_service_provider?.name ?? null, site: x.pad.location?.name ?? null, cc: x.pad.country?.alpha_2_code ?? null, lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 });
-  }
-  return out.sort((a, b) => a.t - b.t);
-}
-export async function launches(env, now = Date.now()) {
-  const old = await env.DATA.head('live/launches.json'); if (old && now - old.uploaded.getTime() < HALF - 6e4) return 'launches: fresh';
-  const r = await fetch(`${LAUNCHES}?limit=20&mode=normal&hide_recent_previous=true&net__lte=${new Date(now + 14 * 24 * HOUR).toISOString().slice(0, 19)}Z`, { headers: { 'user-agent': 'launch-cache/1.0' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`Launch Library answered ${r.status}`);
-  const list = readLaunches(await r.json(), now); if (!list) throw new Error('Launch Library sent something other than launches');
-  await env.DATA.put('live/launches.json', JSON.stringify({ checked: now, source: 'Launch Library, The Space Devs', launches: list }), { httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=300' } }); return `launches: ${list.length}`;
-}
-
 /* ---- the jobs at GitHub: its own schedule runs hours late or not at all, so they are started from here ---- */
 const REPO = 'https://api.github.com/repos/BobotheHutt/sky-stalker/actions/workflows';
-// clouds after each of NOAA's four runs, the satellite once an hour when its image is out, the space station's path four times a day
-export function due(t) { const d = new Date(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return [...(m === 45 ? ['satellite.yml'] : []), ...(h % 6 === 5 && m === 25 ? ['clouds.yml'] : []), ...(h % 6 === 2 && m === 15 ? ['station.yml'] : [])]; }
+// clouds after each of NOAA's four runs, the satellite once an hour when its image is out, the space station's path four times a day,
+// rocket launches every half hour, since their times keep changing
+export function due(t) { const d = new Date(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return [...(m === 45 ? ['satellite.yml'] : []), ...(h % 6 === 5 && m === 25 ? ['clouds.yml'] : []), ...(h % 6 === 2 && m === 15 ? ['station.yml'] : []), ...(m === 5 || m === 35 ? ['launches.yml'] : [])]; }
 export async function start(env, file) {
   if (!env.GH_TOKEN) return `${file}: no token`;
   const r = await fetch(`${REPO}/${file}/dispatches`, { method: 'POST', headers: { authorization: `Bearer ${env.GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'SkyStalker', 'x-github-api-version': '2022-11-28' }, body: '{"ref":"main"}', signal: AbortSignal.timeout(15000) }); r.body?.cancel(); if (!r.ok) throw new Error(`${file}: GitHub answered ${r.status}`); return `${file} started`;
@@ -83,7 +64,7 @@ async function place(url, request, env, ctx) {
 }
 
 export default {
-  async scheduled(event, env) { const jobs = [aurora(env), launches(env), ...due(event.scheduledTime).map(f => start(env, f))], done = await Promise.allSettled(jobs); console.log('aurora, jobs:', ...done.map(d => d.value ?? d.reason?.message)); if (done[0].status === 'rejected') throw done[0].reason; },
+  async scheduled(event, env) { const jobs = [aurora(env), ...due(event.scheduledTime).map(f => start(env, f))], done = await Promise.allSettled(jobs); console.log('aurora, jobs:', ...done.map(d => d.value ?? d.reason?.message)); if (done[0].status === 'rejected') throw done[0].reason; },
   async fetch(request, env, ctx) {
     const url = new URL(request.url); if (request.method !== 'GET') return reply({ error: 'GET only' }, 405);
     try {
