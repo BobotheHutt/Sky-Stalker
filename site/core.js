@@ -55,12 +55,10 @@ export const lower = s => s.replace(/^(In|Today|Tomorrow|Yesterday)/, w => w.toL
 export const inPlace = () => /^Near /.test(place.name) ? `near ${esc(place.name.slice(5))}` : `in ${esc(place.name)}`;
 // follow an event, at the upper right of it wherever it is listed: an outline, and solid once followed. News of the coming days has nothing to follow
 export const star = e => e.live ? '' : `<button type="button" class="star" data-follow="${e.id}" aria-pressed="${follows(e.id)}" aria-label="Follow ${e.title}" title="${follows(e.id) ? 'Following' : 'Follow'}">${starIcon(follows(e.id))}</button>`;
-// where it can be seen, when that is not at the place but within the distance the visitor set
-export const reachSay = e => `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.`;
 // one event in a list: the date and words everyone gets, and under them, in gray, what is particular to the visitor's place
 export function row(e, { local: show = true, say = false } = {}) {
   const local = !show ? '' : e.here ? [`${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`, e.note, e.type === 'season' ? '' : skiesOf(e)].filter(Boolean).join('. ') + '.' : say && e.here === false && !e.reach ? `Not visible ${inPlace()}.` : '';
-  const off = show && e.reach ? reachSay(e) : '', meta = [local, off].filter(Boolean).join(' ');
+  const off = show && e.reach ? `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.` : '', meta = [local, off].filter(Boolean).join(' ');
   return `<li>${star(e)}<p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
 }
 export const rows = l => `<ul class="rows">${l.join('')}</ul>`;
@@ -184,7 +182,7 @@ async function launches(me) {
 const STATES = { CA: 'California', FL: 'Florida', TX: 'Texas', VA: 'Virginia', AK: 'Alaska' };
 // the launch site as one would say it: Vandenberg Space Force Base, California
 export const siteOf = l => { const p = (l.site ?? '').split(/,\s*/).filter(Boolean), name = (p[0] ?? '').replace(/ SFB$/, ' Space Force Base').replace(/ SFS$/, ' Space Force Station'); return l.cc === 'US' ? [name, STATES[p[1]]].filter(Boolean).join(', ') : [name, l.cc && country(l.cc)].filter((x, i, a) => x && a.indexOf(x) === i).join(', '); };
-export const ODDS = p => p >= .6 ? 'Good chance of seeing it if the sky is clear' : p >= .3 ? 'You might see it if the sky is clear' : 'Hard to see from that far';
+const ODDS = p => p >= .6 ? 'Good chance of seeing it if the sky is clear' : p >= .3 ? 'You might see it if the sky is clear' : 'Hard to see from that far';
 export const lift = (l, all = []) => ({ type: 'launch', live: true, title: title({ type: 'launch' }), what: what({ type: 'launch' }), gear: gear({ type: 'launch' }), here: null, ...l, id: 'rocket-launch', why: `${/^[AEIOU]/.test(l.rocket) ? 'An' : 'A'} ${esc(l.rocket)} rocket lifts off from ${esc(siteOf(l))}.`, time: l.t, from: l.t, to: l.t + 6e5, end: l.dir, start: l.dir, peak: l.t, w: { wow: l.here ? l.wow : .05, gap: 0 }, ...(l.here && { note: `About ${far(l.km)} to the ${l.dir}. ${ODDS(l.p)}` }), all });
 // the one to tell about: the most likely and striking of those that can be seen from the place, or else the next one anywhere
 export function liftoff() { const now = Date.now(), l = rockets?.list?.filter(x => x.t > now - 6e5) ?? [], mine = l.filter(x => x.here).map(x => lift(x, l)); return mine.length ? mine.map(e => [rules.pull(e.wow, (e.time - now) / DAY, 0, chanceOf(e)), e]).reduce((a, b) => b[0] > a[0] ? b : a)[1] : l.length ? lift(l[0], l) : null; }

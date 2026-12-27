@@ -1,5 +1,5 @@
 // The front page: the greatest events ahead for the whole world, then what can be seen from the visitor's place if one is set, then the rest.
-import { $, DAY, HOUR, settings, place, esc, cap, ODDS, reachSay, inPlace, follows, star, storm, flyby, liftoff, tail, ask, dayOf, inDaysOf, chanceOf, link, row, rows, tonight, range, rangeKm, unit } from './core.js';
+import { $, DAY, HOUR, settings, place, esc, inPlace, follows, star, storm, flyby, liftoff, tail, ask, dayOf, inDaysOf, chanceOf, link, row, rows, tonight, range, rangeKm, unit } from './core.js';
 import { sections } from './rank.js';
 import { art } from './art.js';
 import { hasPhoto, photo } from './photos.js';
@@ -12,9 +12,7 @@ export async function load(current) {
 export function draw() {
   if (!events.length) return; const now = Date.now(), me = ++run, list = [...events, ...[storm?.event, flyby(), liftoff(), tail()].filter(Boolean)].map(e => { const reach = e.type === 'aurora' ? e.off && e.off.km <= rangeKm() ? e.off : null : near.get(e.id); return reach ? { ...e, reach } : e; }).filter(e => Math.max(e.time, e.peak) > now - 2 * HOUR), { big, mine, rest } = sections(list, now, { chanceOf });
   const pic = (e, w, h) => { if (hasPhoto(e)) return photo(e, w, h, { base: FILES.photos, sizes: w > 600 ? '(max-width: 860px) 100vw, 62vw' : '(max-width: 860px) 120px, (max-width: 1200px) 48vw, 24vw', soon: w > 600, credit: true }); const l = e.live ? e : looks.get(e.id); return l ? art(l, w, h) : `<svg viewBox="0 0 ${w} ${h}"></svg>`; };
-  // what it is like at the visitor's place, in one line
-  const local = e => { const t = !place ? '' : e.reach ? reachSay(e) : e.here === false ? `Not visible ${inPlace()}.` : e.type === 'launch' && e.here ? `${ODDS(e.p).replace(' if ', ` ${inPlace()} if `).replace('from that far', inPlace())}.` : e.here && e.note ? `${cap(inPlace())}: ${e.note[0].toLowerCase()}${e.note.slice(1)}.` : ''; return t && `<p class="meta">${t}</p>`; };
-  const card = (e, lead) => `<article class="${lead ? 'lead' : 'side'}">${star(e)}<a class="pic" href="/event/${e.id}" tabindex="-1" aria-hidden="true">${lead ? pic(e, 1200, 560) : pic(e, 480, 270)}</a><div class="say"><p class="kick">${inDaysOf(e)}</p><h2>${link(e)}</h2><p class="when">${dayOf(e, true)}</p><p>${e.why}</p>${local(e)}</div></article>`;
+  const card = (e, lead) => `<article class="${lead ? 'lead' : 'side'}">${star(e)}<a class="pic" href="/event/${e.id}" tabindex="-1" aria-hidden="true">${lead ? pic(e, 1200, 560) : pic(e, 480, 270)}</a><div class="say"><p class="kick">${inDaysOf(e)}</p><h2>${link(e)}</h2><p class="when">${dayOf(e, true)}</p><p>${e.why}</p></div></article>`;
   const part = (name, body) => body ? `<section class="wide"><h2>${name}</h2>${body}</section>` : '';
   const mineToo = [...new Map([...followed, ...events].filter(e => follows(e.id)).map(e => [e.id, e])).values()].filter(e => Math.max(e.time, e.peak) > now - DAY).sort((a, b) => a.time - b.time);
   $('view').innerHTML = `<h1 class="hide">Events in the sky</h1><div class="big">${card(big[0], true)}<div class="four">${big.slice(1).map(e => card(e)).join('')}</div></div>
