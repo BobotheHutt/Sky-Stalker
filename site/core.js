@@ -12,7 +12,7 @@ export const $ = id => document.getElementById(id), DAY = 864e5, HOUR = 36e5, es
 
 /* ---- everything a visitor has chosen, in one record: kept in this browser ---- */
 const KEY = 'skystalker', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-export const settings = { place: null, off: [], follow: [], fav: [], recent: [], ...read() };
+export const settings = { place: null, follow: [], fav: [], recent: [], ...read() };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage off */ } };
 // how things are said and shown. Without a choice: the clock of the device, miles where the place uses them, dark
 const MILES = ['US', 'GB', 'LR'], miles = () => settings.units ? settings.units === 'mi' : MILES.includes(place?.country ?? navigator.language.split('-').pop());

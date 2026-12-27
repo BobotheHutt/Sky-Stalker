@@ -52,11 +52,11 @@ await test('The published record: unique ids, years to spare, and every place ge
 await test('The record in the file is the one the code makes', () => { const a = Date.parse('2027-01-01'), b = Date.parse('2027-07-01'), strip = e => { const { near, w, ...x } = e; return JSON.stringify(x); }; assert.deepEqual(world.events.filter(e => e.peak >= a && e.peak < b).map(strip), record(a, b).map(strip)); });
 await test('Order: clouds and distance in time lower an event, and what is rare counts for more', () => { assert.ok(pull(.5, 5, 1, .1) < pull(.5, 5, 1, .9)); assert.ok(pull(.5, 100, 1) < pull(.5, 5, 1)); assert.ok(pull(.5, 5, 9) > pull(.5, 5, 0)); });
 await test('Every eclipse path lies inside the shadow', () => { for (const e of world.events.filter(e => e.path)) for (const i of [.2, .5, .8]) { const p = e.path[Math.floor(e.path.length * i)], l = A.SearchLocalSolarEclipse(new Date(e.peak - DAY / 2), new A.Observer(p[0], p[1], 0)); assert.notEqual(l.kind, 'partial', `${e.id} ${p}`); } });
-await test('The front page: the same greatest events everywhere, a section only for a place, each kind of event once, and switches', () => {
-  const a = Date.parse('2026-12-27'), page = (place, o) => sections(localizer(place, world).range(a, a + 420 * DAY), a, o), all = page(null), la = page({ lat: 34.05, lon: -118.24 }), ids = l => l.map(e => e.id);
+await test('The front page: the same greatest events everywhere, a section only for a place, each kind of event once', () => {
+  const a = Date.parse('2026-12-27'), page = place => sections(localizer(place, world).range(a, a + 420 * DAY), a), all = page(null), la = page({ lat: 34.05, lon: -118.24 }), ids = l => l.map(e => e.id);
   assert.equal(all.big[0].id, 'solar-eclipse-2027-08-02'); assert.deepEqual(ids(all.big), ids(la.big)); assert.deepEqual(ids(all.big), ids(page({ lat: -33.9, lon: 151.2 }).big)); assert.equal(all.mine.length, 0); assert.ok(la.mine.length > 4 && la.mine.every(e => e.here && e.time < a + 60 * DAY));
   for (const s of [all, la]) { const t = [...s.big, ...s.rest].map(e => e.title); assert.equal(new Set(t).size, t.length); assert.ok(s.rest.every(e => !s.mine.some(m => m.title === e.title))); }
-  assert.ok(Object.values(page(null, { off: new Set(['solar']) })).flat().every(e => e.type !== 'solar'));
+
 });
 await test('One set of words for an event, whatever the place, and none of them about a place', () => {
   const a = Date.parse('2027-01-01'), of = p => new Map(localizer(p, world).range(a, a + 400 * DAY).map(e => [e.id, [e.title, e.what, e.why, e.gear, e.warn].join('|')])), none = of(null);
