@@ -10,6 +10,7 @@ import * as A from './vendor/astronomy.js';
 import { SHOWERS } from './record.js';
 import { direction, clamp, ease, count, UP } from './rank.js';
 import { title, what, say, gear, warn, nearness } from './names.js';
+import { darkness, spare, howSeen, enough, well, DARK, EYE, GLASS, LOW } from './see.js';
 
 const { Body } = A;
 const DAY = 86400000, MIN = 60000, RAD = Math.PI / 180;
@@ -41,23 +42,10 @@ export function makeSky(lat, lon) {
   return { obs, at, fixed, nightOf, sep, lat, lon };
 }
 
-// Faintest star visible overhead at a dark site, from the Moon's height and phase (sky brightness, then the usual limiting-magnitude formula)
-// site: how much brighter than a natural sky the place's own lights make it
-export const SITES = { dark: 1, suburb: 8, city: 40 };
-const moonMag = new Map();                                    // the Moon's brightness, asked for again and again at the same moments
-export function faintest(sky, m, site = 1) {
-  const moon = sky.at(Body.Moon, m), sun = sky.at(Body.Sun, m);
-  let glow = site;                                              // 1 = a natural dark sky, 21.8 mag per square arcsecond
-  if (moon.alt > 0) { let lit = moonMag.get(m); if (lit === undefined) { if (moonMag.size > 40000) moonMag.clear(); moonMag.set(m, lit = A.Illumination(Body.Moon, T(m)).mag); } glow += 32 * 10 ** (-0.4 * (lit + 12.7)) * Math.sin(moon.alt * RAD) ** 0.5; }
-  if (sun.alt > -18) glow += 10 ** ((sun.alt + 18) / 3.2) - 1;
-  const sb = 21.8 - 2.5 * Math.log10(glow);
-  return 7.93 - 5 * Math.log10(10 ** (4.316 - sb / 5) + 1);
-}
-
 export function meteorRate(sky, s, peak, m) {                  // meteors an hour for one person at a dark site
-  if (sky.at(Body.Sun, m).alt > -12) return 0;
+  if (sky.at(Body.Sun, m).alt > -8) return 0;
   const alt = sky.fixed(s.ra, s.dec, m).alt; if (alt <= 0) return 0;
-  return s.zhr * 10 ** (-s.B * Math.abs(m - peak) / DAY * .98565) * Math.sin(alt * RAD) * s.r ** (faintest(sky, m) - 6.5);
+  return s.zhr * 10 ** (-s.B * Math.abs(m - peak) / DAY * .98565) * Math.sin(alt * RAD) * s.r ** (darkness(sky, m) - DARK);
 }
 // Compass bearing in the sky from one body to another, in degrees clockwise from straight up
 function bearing(p, q) { const d = (q.az - p.az) * RAD, a = p.alt * RAD, b = q.alt * RAD; return Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / RAD; }
@@ -73,6 +61,13 @@ export function covered(s, m, d) {
   const a = Math.acos(clamp((d * d + s * s - m * m) / (2 * d * s), -1, 1)), b = Math.acos(clamp((d * d + m * m - s * s) / (2 * d * m), -1, 1)); return (s * s * (a - Math.sin(2 * a) / 2) + m * m * (b - Math.sin(2 * b) / 2)) / (Math.PI * s * s);
 }
 
+// how much a thing's height adds: low down there are houses and trees in the way
+const high = alt => ease(alt, -4, 24);
+// what makes it hard to see, for someone who is going to try
+function careful(sky, how, body, m) {
+  if (how === 'easy' || !how) return ''; const p = sky.at(body, m), dusk = sky.at(Body.Sun, m).alt > -14, why = dusk ? p.alt < 12 ? 'low in the twilight' : 'faint in the twilight' : p.alt < 12 ? 'low in the sky' : 'faint next to the bright Moon';
+  return how === 'look' ? `Look carefully. ${body} is ${why}` : `Bring binoculars. ${body} is ${why}`;
+}
 // how many meteors, as one would say it
 export const few = n => n < 1.5 ? 'You might see one or two in an hour' : n < 11 ? 'You would only see a few an hour' : `You could see about ${count(n)} an hour`;
 export const LOCAL = {
@@ -108,22 +103,26 @@ export const LOCAL = {
   planet(sky, e) {
     const b = e.body, inner = !!e.side, mid = sky.nightOf(e.peak); let time = null;
     if (!inner) { time = mid; for (let m = mid - 5 * 60 * MIN; m <= mid + 5 * 60 * MIN; m += 10 * MIN) if (sky.at(b, m).alt > sky.at(b, time).alt) time = m; }
-    else for (let k = 0; k <= 72 && time === null; k++) { const m = e.side === 'evening' ? mid - DAY / 2 + k * 10 * MIN : mid + DAY / 2 - k * 10 * MIN; if (sky.at(Body.Sun, m).alt < -6) time = m; }
-    const h = time === null ? -1 : sky.at(b, time).alt, most = { Mercury: .06, Venus: .15, Mars: clamp(.12 - .11 * (e.mag + 1.2), .1, .3), Jupiter: .14, Saturn: .13 }[b], t = time ?? mid;
+    else { let top = 0; for (let k = 0; k <= 72; k++) { const m = e.side === 'evening' ? mid - DAY / 2 + k * 10 * MIN : mid + DAY / 2 - k * 10 * MIN, p = sky.at(b, m); if (p.alt < LOW || sky.at(Body.Sun, m).alt > -1) continue; const v = well(spare(sky, b, m, p)) * high(p.alt); if (v > top) { top = v; time = m; } } }
+    const h = time === null ? -1 : sky.at(b, time).alt, s = h < LOW ? -9 : spare(sky, b, time), how = howSeen(s), here = !!how, most = { Mercury: .06, Venus: .15, Mars: clamp(.12 - .11 * (e.mag + 1.2), .1, .3), Jupiter: .14, Saturn: .13 }[b], t = time ?? mid;
     return {
-      body: b, time: t, here: h > 0, wow: h > 0 ? most * ease(h, -4, 28) : 0,
+      body: b, time: t, here, how, wow: here ? most * well(s) * high(h) : 0, note: here ? careful(sky, how, b, t) : '',
       ...(sky.quick ? {} : looks(b, t)),
     };
   },
   pair(sky, e) {
-    const moon = e.x === Body.Moon, span = moon ? 1 : 3, mid = sky.nightOf(e.peak); let d = 99, time = null;
-    const look = m => { if (sky.at(Body.Sun, m).alt > -5) return; const p = sky.at(e.x, m), q = sky.at(e.y, m); if (Math.min(p.alt, q.alt) < 4) return; const s = sky.sep(e.x, e.y, m); if (s < d) { d = s; time = m; } };
+    const moon = e.x === Body.Moon, span = moon ? 1 : 3, mid = sky.nightOf(e.peak); let d = 99, time = null, top = 0, least = -9, dim = e.y;
+    // the best moment is not when they are closest but when they make the best sight: how close, how well the fainter one shows, and how high they are
+    const look = m => {
+      if (sky.at(Body.Sun, m).alt > -2) return; const p = sky.at(e.x, m), q = sky.at(e.y, m), low = Math.min(p.alt, q.alt); if (low < LOW) return; const a = spare(sky, e.x, m, p), b = spare(sky, e.y, m, q), s = Math.min(a, b); if (s < GLASS) return;
+      const g = sky.sep(e.x, e.y, m), v = closeness(moon, g) * well(s) * high(low); if (v > top) { top = v; d = g; time = m; least = s; dim = a < b ? e.x : e.y; }
+    };
     for (let n = -span; n <= span; n++) for (let k = -36; k <= 36; k++) look(mid + n * DAY + k * 15 * MIN);
-    const faint = e.x === Body.Mercury || e.y === Body.Mercury ? .5 : 1, here = time !== null, w = d / .52;
+    const here = time !== null, how = here ? howSeen(least) : '';
     const t = time ?? e.peak, p = sky.at(e.x, t), q = sky.at(e.y, t);
     return {
-      body: e.y, time: t, here, wow: here ? faint * closeness(moon, d) * ease(q.alt, -6, 18) : 0,
-      apart: d, turn: bearing(p, q), ...(moon && { lit: A.Illumination(Body.Moon, T(t)).phase_fraction, limb: bearing(p, sky.at(Body.Sun, t)) }),
+      body: e.y, time: t, here, how, wow: top, note: here ? careful(sky, how, dim, t) : '',
+      apart: here ? d : sky.sep(e.x, e.y, t), turn: bearing(p, q), ...(moon && { lit: A.Illumination(Body.Moon, T(t)).phase_fraction, limb: bearing(p, sky.at(Body.Sun, t)) }),
     };
   },
   meteor(sky, e) {
@@ -136,8 +135,6 @@ export const LOCAL = {
     };
   },
 };
-// how well a star-like thing shows: its brightness less what the air takes from it low in the sky, and against moonlight and twilight
-export const shown = (sky, p, m) => p.mag + .2 * (1 / Math.sin(Math.max(3, p.alt) * RAD) - 1) + Math.max(0, 6.3 - faintest(sky, m));
 Object.assign(LOCAL, {
   // there is nothing to see: only how long the day is there
   season(sky, e) {
@@ -146,9 +143,9 @@ Object.assign(LOCAL, {
     const long = Math.round((ms(down) - ms(up)) / MIN), h = Math.floor(long / 60), m = long % 60; return { time: e.peak, here: true, wow: 0, rise: ms(up), set: ms(down), note: `${h} ${h === 1 ? 'hour' : 'hours'}${m ? ` and ${m} ${m === 1 ? 'minute' : 'minutes'}` : ''} of daylight` };
   },
   asteroid(sky, e) {
-    let best = 99, time = null, a = null, z = null; for (let m = e.peak - 21 * 60 * MIN; m <= e.peak + 12 * 60 * MIN; m += 10 * MIN) { const p = sky.at('Apophis', m); if (p.alt < 8 || p.mag > 8 || sky.at(Body.Sun, m).alt > -6) continue; const f = shown(sky, p, m); if (f < 6.3) { a ??= m; z = m; } if (f < best) { best = f; time = m; } }
-    const here = best < 6.3, t = time ?? e.peak; return { body: 'Apophis', time: t, here, wow: here ? .7 * ease(6.3 - best, 0, 3) : 0, ...(here && { mag: Math.round(sky.at('Apophis', t).mag * 10) / 10, window: [a, z] }),
-      note: !here ? '' : best < 4.2 ? 'You can see it move among the stars' : best < 5.3 ? 'You can see it if you are away from city lights' : 'Only just, and only from a very dark place' };
+    let best = 0, time = null, a = null, z = null; for (let m = e.peak - 21 * 60 * MIN; m <= e.peak + 12 * 60 * MIN; m += 10 * MIN) { const p = sky.at('Apophis', m); if (p.alt < LOW || p.mag > 8 || sky.at(Body.Sun, m).alt > -2) continue; const f = spare(sky, 'Apophis', m, p); if (f > 0) { a ??= m; z = m; } if (f > best) { best = f; time = m; } }
+    const here = time !== null, t = time ?? e.peak; return { body: 'Apophis', time: t, here, wow: here ? .7 * ease(best, 0, 3) : 0, ...(here && { mag: Math.round(sky.at('Apophis', t).mag * 10) / 10, window: [a, z] }),
+      note: !here ? '' : best > 2 ? 'You can see it move among the stars' : best > 1 ? 'You can see it if you are away from city lights' : 'Only just, and only from a very dark place' };
   },
 });
 // what a small telescope shows: the lit part, Saturn's rings and Jupiter's four large moons, all at the moment itself
@@ -211,6 +208,8 @@ function stages(sky, e) {
   const ring = l.kind === 'annular' ? 'Full ring' : 'Total cover'; const out = [['The Moon touches the Sun', l.partial_begin], l.total_begin && [`${ring} begins`, l.total_begin], ['Most covered', l.peak], l.total_end && [`${ring} ends`, l.total_end], ['The Moon leaves the Sun', l.partial_end]].filter(Boolean).map(([n, x]) => step(Body.Sun, n, ms(x.time)));
   return out.some(x => x.up) ? out : [];
 }
+// whether something is dark enough around it to be found by eye: the lists of what is up tonight, here and in Sky view, go by this
+export const shows = (sky, b, m, p = sky.at(b, m), need = EYE) => b === Body.Moon ? sky.at(Body.Sun, m).alt <= UP.sun : sky.at(Body.Sun, m).alt < -1 && spare(sky, b, m, p) >= need;
 // Tonight from this place: the Sun, and what is up in the dark
 // the middle of the night under way, or of the coming one when little or no dark is left in it: every view means this by tonight
 export function nightNow(sky, now) { const mid = sky.nightOf(now), dark = h => sky.at(Body.Sun, now + h * 60 * MIN).alt < -9; return now <= mid || (now < mid + 8 * 60 * MIN && (dark(0) || dark(.4))) ? mid : mid + DAY; }
@@ -218,7 +217,7 @@ export function tonight(sky, now) {
   const start = nightNow(sky, now), next = (d, alt, from) => { const q = A.SearchAltitude(Body.Sun, sky.obs, d, T(from), 1, alt); return q && ms(q); };
   const set = A.SearchRiseSet(Body.Sun, sky.obs, -1, T(start - DAY / 2), 1), rise = A.SearchRiseSet(Body.Sun, sky.obs, +1, T(start), 1), up = [];
   for (const b of [Body.Moon, Body.Venus, Body.Jupiter, Body.Mars, Body.Saturn]) {
-    let best = null; for (let m = UP.first(Math.max(start - 9 * 60 * MIN, now)); m <= start + 9 * 60 * MIN; m += UP.step) { if (sky.at(Body.Sun, m).alt > UP.sun) continue; const p = sky.at(b, m); if (p.alt >= UP.alt && (!best || p.alt > best.alt + .01)) best = { body: b, time: m, alt: p.alt, dir: direction(p.az), from: best?.from ?? m }; if (p.alt >= UP.alt && best) best.to = m; }
+    let best = null; for (let m = UP.first(Math.max(start - 9 * 60 * MIN, now)); m <= start + 9 * 60 * MIN; m += UP.step) { const p = sky.at(b, m); if (!shows(sky, b, m, p)) continue; if (p.alt >= UP.alt && (!best || p.alt > best.alt + .01)) best = { body: b, time: m, alt: p.alt, dir: direction(p.az), from: best?.from ?? m }; if (p.alt >= UP.alt && best) best.to = m; }
     if (best) up.push(best);
   }
   const dark = []; for (let m = now - now % (60 * MIN); m < now + 3 * DAY; m += 60 * MIN) if (sky.at(Body.Sun, m).alt < -10) dark.push(m);
@@ -228,6 +227,6 @@ export function tonight(sky, now) {
 // The night of an event for the strip: the Sun, the Moon and the thing itself every 15 minutes, from 9 hours before to 9 after local midnight
 export function nightCurve(sky, e) {
   const mid = e.day ? e.time : e.night, out = [];
-  for (let k = -36; k <= 36; k++) { const m = mid + k * 15 * MIN; out.push({ m, sun: sky.at(Body.Sun, m).alt, moon: sky.at(Body.Moon, m).alt, it: (e.radiant ? sky.fixed(...e.radiant, m) : sky.at(e.body, m)).alt }); }
+  for (let k = -36; k <= 36; k++) { const m = mid + k * 15 * MIN; out.push({ m, sun: sky.at(Body.Sun, m).alt, moon: sky.at(Body.Moon, m).alt, it: (e.radiant ? sky.fixed(...e.radiant, m) : sky.at(e.body, m)).alt, ok: e.how ? (e.x ? [e.x, e.y] : [e.body]).every(b => shows(sky, b, m, undefined, enough(e.how))) : sky.at(Body.Sun, m).alt < -5 }); }
   return out;
 }

@@ -1,7 +1,7 @@
 // The sky as you see it standing outside: horizon at the bottom, the real stars, Moon and planets for one place and moment.
 // Positions come from the same makeSky() as the list, so a picture and a line of text cannot disagree.
 import * as A from './vendor/astronomy.js';
-import { faintest, SITES } from './events.js';
+import { darkness, SITES } from './see.js';
 import { along } from './station.js';
 import { stand } from './comet.js';
 
@@ -82,7 +82,7 @@ export class SkyView {
   draw() { if (this.busy) return; this.busy = true; requestAnimationFrame(() => { this.busy = false; if (this.sky && this.w) this.paint(); }); }
   paint() {
     const { g, w, h } = this; this.b = this.basis(); this.labels = []; this.hits = []; this.segs = []; this.seat = {}; this.up = this.marks.filter(k => k.from <= this.t && this.t <= k.to);
-    const B = this.bodies(), sun = B.Sun.alt, time = A.MakeTime(new Date(this.t)), rot = A.Rotation_EQJ_HOR(time, this.sky.obs).rot, lim = faintest(this.sky, this.t, SITES[this.show.site]);
+    const B = this.bodies(), sun = B.Sun.alt, time = A.MakeTime(new Date(this.t)), rot = A.Rotation_EQJ_HOR(time, this.sky.obs).rot, lim = darkness(this.sky, this.t, SITES[this.show.site]);
     // the sky itself: darker overhead, lighter toward the horizon, warm where the Sun is close to it
     const [top, low] = skyColors(sun), floor = this.put(hor(this.az, 0)), up = this.put(hor(this.az, Math.min(89.9, this.alt + 40))) ?? [0, 0], gr = g.createLinearGradient(0, floor[1], 0, Math.min(up[1], floor[1] - 80));
     gr.addColorStop(0, `rgb(${low})`); gr.addColorStop(.45, `rgb(${low.map((x, i) => Math.round(x * .35 + top[i] * .65))})`); gr.addColorStop(1, `rgb(${top})`); g.fillStyle = gr; g.fillRect(0, 0, w, h);

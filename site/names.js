@@ -46,7 +46,7 @@ export const say = e => ({
   pair: () => e.x === 'Moon' ? what(e) : `Two planets, ${e.sep < .35 ? 'almost touching' : e.sep < 1.1 ? 'very close together' : 'close together'}.`, moon: () => what(e), asteroid: () => 'It looks like a star slowly crossing the sky.', aurora: () => e.why, station: () => 'A bright, steady light that crosses the sky in a few minutes.', launch: () => e.why ?? '', comet: () => e.why ?? '',
 })[e.type]();
 // what an event cannot be seen without, beyond your eyes
-export const needs = e => e.type === 'solar' ? 'Certified eclipse glasses' : e.type === 'comet' && e.kind === 'binoculars' ? 'Binoculars' : '';
+export const needs = e => e.type === 'solar' ? 'Certified eclipse glasses' : e.type === 'comet' && e.kind === 'binoculars' || e.how === 'binoculars' ? 'Binoculars' : '';
 export const gear = e => needs(e) || (({ meteor: 'Your eyes, and 30 minutes to get used to the dark', aurora: 'Your eyes, and a dark sky' })[e.type] ?? ({ Jupiter: 'Your eyes. Binoculars show up to four of its moons', Saturn: 'Your eyes. A small telescope shows the rings' })[e.type === 'planet' ? e.body : ''] ?? 'Just your eyes');
 export const warn = e => e.type === 'solar' ? 'Never look at the Sun without certified eclipse glasses.' : '';
 // a storm by its strength, in the names NOAA gives them

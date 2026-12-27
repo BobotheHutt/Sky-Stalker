@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as A from '../site/vendor/astronomy.js';
 import { vec, hor, turn } from '../site/sky.js';
 import { readFileSync } from 'node:fs';
-import { makeSky, faintest, localEvent, localizer, tonight, nightNow } from '../site/events.js';
+import { faintest, darkness, DARK } from '../site/see.js';
+import { makeSky, localEvent, localizer, tonight, nightNow } from '../site/events.js';
 import { record } from '../site/record.js';
 import { idOf, yearOf, bare, say, story } from '../site/names.js';
 import { Clouds, Usual, find, low, read } from '../site/clouds.js';
@@ -36,7 +37,19 @@ await test('Perseids fall on August 11-13; moonlight costs meteors (2025 bright 
   const [a] = get(39, -98, '2025-07-20', '2025-08-25', /Perseid/), [b] = get(39, -98, '2026-07-20', '2026-08-25', /Perseid/);
   for (const e of [a, b]) assert.ok([11, 12, 13].includes(new Date(e.time).getUTCDate())); assert.ok(b.rate > 2 * a.rate, `${a.rate} ${b.rate}`);
 });
-await test('Faintest star: about 6.5 with no Moon, far worse under a high full Moon', () => { const s = makeSky(39, -98); assert.ok(faintest(s, Date.parse('2026-08-13T08:00Z')) > 6.3); assert.ok(faintest(s, Date.parse('2027-12-14T06:30Z')) < 4.7); });
+await test('What the eye can see: as an independent program says, and as planets were recorded in twilight', () => {
+  const s = makeSky(39, -98); assert.ok(darkness(s, Date.parse('2026-08-13T08:00Z')) > 6 && Math.abs(DARK - darkness(s, Date.parse('2026-08-13T08:00Z'))) < .05); assert.ok(darkness(s, Date.parse('2027-01-22T07:00Z')) < 4.5);
+  // sight.json: 60 spots of the sky at random, mostly in twilight, by the Swiss Ephemeris (vis_limit_mag, asked 2026-12-27): place, time, planet, faintest magnitude there
+  const off = JSON.parse(readFileSync(new URL('./sight.json', import.meta.url))).map(([la, lo, t, b, lim]) => { const k = makeSky(la, lo); return faintest(k, t * 1000, k.at(b, t * 1000)) - lim; }); assert.ok(Math.sqrt(off.reduce((q, x) => q + x * x, 0) / off.length) < .8 && Math.max(...off.map(Math.abs)) < 1.8);
+  // the least distance above the Sun at which a planet shows at some moment: Babylonian records say 6.1 to 8.6 degrees for Venus and about 15 for Mars (de Jong 2012 and 2019)
+  const m = Date.parse('2027-01-08T07:00Z'), least = mag => { for (let g = 3; g < 30; g += .25) for (let h = 1; h < g; h += .25) if (faintest({ at: b => b === 'Sun' ? { alt: h - g, az: 90 } : { alt: -30, az: 0 } }, m, { alt: h, az: 90 }) >= mag) return g; };
+  assert.ok(least(-4) >= 6.1 && least(-4) <= 8.6, `Venus ${least(-4)}`); assert.ok(Math.abs(least(1.4) - 15) < 2, `Mars ${least(1.4)}`);
+});
+await test('Close pairs and planets low in twilight: told as they are', () => {
+  const at = (lat, lon, id) => localEvent(makeSky(lat, lon), world.events.find(e => e.id === id)), vm = at(40.7, -74, 'venus-mars-2027-11-25');
+  assert.equal(vm.how, 'binoculars'); assert.match(vm.note, /binoculars.*Mars.*twilight/); assert.ok(vm.wow < world.events.find(e => e.id === 'venus-mars-2027-11-25').w.wow * .6);
+  const me = at(40.7, -74, 'mercury-2027-02-03'); assert.ok(me.here && me.how !== 'binoculars', me.how); assert.equal(at(34, -118, 'jupiter-2027-02-11').how, 'easy');
+});
 await test('Aurora: how far it reaches agrees with NOAA\u2019s storm scale, and the south works like the north', () => {
   assert.ok(auroraKp(64.8, -147.7) < 1); assert.ok(auroraKp(42.7, -73.8) > 6 && auroraKp(42.7, -73.8) < 7.6, 'New York: seen from there at 6'); assert.ok(auroraKp(39.8, -89.6) > 7 && auroraKp(39.8, -89.6) < 8.7, 'Illinois: 7'); assert.ok(auroraKp(33.5, -86.8) > 8 && auroraKp(33.5, -86.8) < 10, 'Alabama: 8'); assert.ok(auroraKp(51.5, -.1) > 6);
   const h = auroraKp(-42.88, 147.3); assert.ok(h > 6 && h < 9, h); assert.equal(auroraAway(9, 64.8, -147.7), 0); const km = auroraAway(5, 46.2, -119.1); assert.ok(Math.abs(auroraKp(46.2 + km / 111, -119.1) - 5) < .4, km);

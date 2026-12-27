@@ -3,7 +3,8 @@
 import { $, DAY, HOUR, settings, change, place, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, comets, comet, tail, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM, LOCK, OPEN } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
-import { makeSky, meteorRate, nightNow, few } from './events.js';
+import { darkness, enough, LOW } from './see.js';
+import { makeSky, meteorRate, nightNow, few, shows } from './events.js';
 import { SHOWERS } from './record.js';
 import { needs } from './names.js';
 import { along } from './station.js';
@@ -76,9 +77,10 @@ async function open(mid, t, e, keep) {
 }
 function home() { const p = list.filter(x => x.from <= view.t && view.t <= x.to).map(x => spotOf(x, view.t)).find(p => p && p.alt > 8); view.look(p ? p.az : place.lat < 0 ? 0 : 180, view.level(100), 100, false); }
 
-// the time a thing is well up in a dark enough sky: from, to and best
-function uptime(where, floor = UP.alt, dark = UP.sun) {
-  let best = null, from = null, to = null; for (let m = UP.first(night.from); m <= night.to; m += STEP) { if (sky.at('Sun', m).alt > dark) continue; const p = where(m); if (p.alt < floor) continue; from ??= m; to = m; if (!best || p.alt > best.alt + .01) best = { ...p, m }; }
+// the time a thing is well up and can be seen: from, to and best. by: whether every one of these can be found by eye then, or in binoculars where it takes them
+const by = (l, how) => m => l.every(b => shows(sky, b, m, undefined, enough(how)));
+function uptime(where, floor = UP.alt, seen = m => darkness(sky, m) > 3.5) {
+  let best = null, from = null, to = null; for (let m = UP.first(night.from); m <= night.to; m += STEP) { if (sky.at('Sun', m).alt > -1) continue; const p = where(m); if (p.alt < floor || !seen(m)) continue; from ??= m; to = m; if (!best || p.alt > best.alt + .01) best = { ...p, m }; }
   return best && { from, to, best };
 }
 // the stars, packed as numbers by tools/build.mjs: positions, brightness and color in columns, then the names and the constellations
@@ -92,12 +94,12 @@ function marks() {
   for (const e of around) {
     if ((e.path || e.days) && e.live) continue;                            // the space station comes from its own list, below
     const mine = e.id === came?.id; let k = null;
-    if (e.type === 'meteor') { const d = SHOWERS[e.name]; let top = 0, best = 0; for (let m = night.from; m <= night.to; m += 3 * STEP) { const r = meteorRate(sky, d, e.peak, m); if (r > top) { top = r; best = m; } } if (top < 3 && !mine) continue; const u = uptime(m => sky.fixed(d.ra, d.dec, m), 0, -10); if (u) k = { radiant: e.radiant, ...u, best: { ...sky.fixed(d.ra, d.dec, best || u.best.m), m: best || u.best.m }, rate: top, label: `${e.name}s` }; }
+    if (e.type === 'meteor') { const d = SHOWERS[e.name]; let top = 0, best = 0; for (let m = night.from; m <= night.to; m += 3 * STEP) { const r = meteorRate(sky, d, e.peak, m); if (r > top) { top = r; best = m; } } if (top < 3 && !mine) continue; const u = uptime(m => sky.fixed(d.ra, d.dec, m), 0); if (u) k = { radiant: e.radiant, ...u, best: { ...sky.fixed(d.ra, d.dec, best || u.best.m), m: best || u.best.m }, rate: top, label: `${e.name}s` }; }
     else if (e.type === 'solar') { if (night.day && same(e)) k = { bodies: ['Moon', 'Sun'], body: 'Sun', from: night.from, to: night.to, best: { ...sky.at('Sun', e.time), m: e.time }, label: e.title }; }
     else if (night.day) continue;
-    else if (e.type === 'planet') { if (Math.abs(e.night - night.mid) > 21 * DAY && !mine) continue; const u = uptime(m => sky.at(e.body, m), 4); if (u) k = { bodies: [e.body], body: e.body, ...u, label: `${e.body}, at its best` }; }
+    else if (e.type === 'planet') { if (Math.abs(e.night - night.mid) > 21 * DAY && !mine) continue; const u = uptime(m => sky.at(e.body, m), LOW, by([e.body], e.how)); if (u) k = { bodies: [e.body], body: e.body, ...u, label: `${e.body}, at its best` }; }
     else if (e.type === 'asteroid') { if (same(e) && e.window) k = { bodies: ['Apophis'], body: 'Apophis', from: e.window[0], to: e.window[1], best: { ...sky.at('Apophis', e.time), m: e.time }, label: 'Apophis' }; }      // while it is bright enough for the eye
-    else if (same(e)) { const b = e.type === 'pair' ? [e.x, e.y] : ['Moon'], u = uptime(m => { const p = b.map(x => sky.at(x, m)); return p.reduce((a, q) => q.alt < a.alt ? q : a); }, 2, -4); if (u) k = { bodies: b, body: b[b.length - 1], ...u, best: { ...sky.at(b[b.length - 1], e.time), m: e.time }, label: e.title }; }
+    else if (same(e)) { const b = e.type === 'pair' ? [e.x, e.y] : ['Moon'], u = uptime(m => { const p = b.map(x => sky.at(x, m)); return p.reduce((a, q) => q.alt < a.alt ? q : a); }, LOW, e.type === 'pair' ? by(b, e.how) : m => sky.at('Sun', m).alt <= UP.sun); if (u) k = { bodies: b, body: b[b.length - 1], ...u, best: { ...sky.at(b[b.length - 1], e.time), m: e.time }, label: e.title }; }
     if (k && same(e) && !night.day) Object.assign(k, { from: Math.min(k.from, e.time), to: Math.max(k.to, e.time), best: { alt: e.alt, az: e.az, m: e.time }, ...(e.rate && { rate: e.rate }) });      // on its own night the event's own time and numbers, as on its page
     if (k && e.type === 'lunar') { const h = (e.half[1] || e.half[0]) * MIN; k.from = Math.max(k.from, e.peak - h); k.to = Math.min(k.to, e.peak + h); }      // the eclipse, not the whole night of the Moon
     if (k) out.push({ id: e.id, e, title: e.title, ...k });
@@ -105,12 +107,12 @@ function marks() {
   if (!night.day && storm?.event?.here && storm.news && storm.event.time > night.from - HOUR && storm.event.time < night.to) out.push({ id: 'aurora', e: storm.event, title: storm.event.title, pole: storm.event.dir, strength: storm.event.wow, from: night.from, to: night.to, best: { az: storm.event.dir === 'south' ? 180 : 0, alt: storm.event.alt, m: storm.event.time }, label: storm.event.title });
   if (!night.day) (station?.passes ?? []).filter(p => p.to > night.from && p.from < night.to).forEach((p, i) => { const e = flight(p), mine = came?.id === e.id ? p.from === came.from : !i; out.push({ id: mine ? e.id : `${e.id}-${i}`, e, title: e.title, path: p.path, from: p.from, to: p.to, best: { az: p.az, alt: p.alt, m: p.time }, label: 'Space station' }); });
   // comets that can be looked for this night
-  if (!night.day) (comets?.list ?? []).filter(c => c.here && night.mid > c.first - DAY && night.mid < c.last + DAY).forEach((c, i) => { const e = comet(c), u = uptime(m => spotOf(c, m), 8, -9); if (u) out.push({ id: came?.code === c.id || !came && !i ? 'comet' : `comet-${i}`, e, title: e.title, days: c.days, from0: c.from, kind: c.kind, ...u, label: e.title }); });
+  if (!night.day) (comets?.list ?? []).filter(c => c.here && night.mid > c.first - DAY && night.mid < c.last + DAY).forEach((c, i) => { const e = comet(c), u = uptime(m => spotOf(c, m), 8); if (u) out.push({ id: came?.code === c.id || !came && !i ? 'comet' : `comet-${i}`, e, title: e.title, days: c.days, from0: c.from, kind: c.kind, ...u, label: e.title }); });
   // rocket launches in view in this night, by the direction of the launch site
   if (!night.day) (rockets?.list ?? []).filter(l => l.here && l.path && l.sun < -4 && l.t > night.from && l.t < night.to).forEach((l, i) => { const e = lift(l), mine = came?.id === e.id ? l.t === came.t : !i, p = l.path; out.push({ id: mine ? e.id : `${e.id}-${i}`, e, title: e.title, path: p, from: p[0].m, to: p.at(-1).m, best: { az: l.az, alt: l.alt, m: l.top }, label: 'Rocket launch' }); });
   // one thing in the sky carries one mark: the rarer event on it wins, and the other stays in the list
   out.sort((a, b) => b.e.wow - a.e.wow); view.marks = out.filter(k => { if (!k.bodies) return true; if (k.bodies.some(b => taken.has(b))) return false; k.bodies.forEach(b => taken.add(b)); return true; });
-  list = out.map(k => ({ ...k, mark: k })); if (!night.day) for (const b of ['Moon', 'Venus', 'Jupiter', 'Saturn', 'Mars', 'Mercury']) if (!out.some(k => k.bodies?.includes(b) && k.e.type !== 'pair')) { const u = uptime(m => sky.at(b, m), b === 'Mercury' ? 4 : UP.alt); if (u) list.push({ id: b, body: b, title: b, ...u }); }
+  list = out.map(k => ({ ...k, mark: k })); if (!night.day) for (const b of ['Moon', 'Venus', 'Jupiter', 'Saturn', 'Mars', 'Mercury']) if (!out.some(k => k.bodies?.includes(b) && k.e.type !== 'pair')) { const u = uptime(m => sky.at(b, m), b === 'Mercury' ? LOW : UP.alt, by([b])); if (u) list.push({ id: b, body: b, title: b, ...u }); }
   list.sort((a, b) => a.from - b.from || a.best.m - b.best.m);
 }
 
@@ -119,8 +121,8 @@ const times = x => { if (x.path) return `${clock(x.from)} to ${clock(x.to)}`; co
 function words() {
   const now = isTonight(), ahead = Math.round((night.mid - tonightMid()) / DAY), dark = []; for (let m = Math.max(night.from, now ? Date.now() : 0); m < night.to; m += HOUR) if (sky.at('Sun', m).alt < -9) dark.push(m);
   $('skyH').textContent = came?.here ? came.title : now ? 'Tonight' : ahead === 1 ? 'Tomorrow night' : ahead > 1 && ahead < 7 ? `${fmt(evening(night.mid), { weekday: 'long' })} night` : 'The night sky';
-  const c = dark.map(m => ({ m, v: cloudAt(m)?.cover ?? null })).filter(x => x.v !== null), lit = Math.round(A.Illumination('Moon', new Date(night.mid)).phase_fraction * 100), moon = !night.day && uptime(m => sky.at('Moon', m)), parts = [];
-  if (!night.day && !uptime(m => ({ alt: 90 }), 0, -9)) parts.push('It does not get fully dark.');
+  const c = dark.map(m => ({ m, v: cloudAt(m)?.cover ?? null })).filter(x => x.v !== null), lit = Math.round(A.Illumination('Moon', new Date(night.mid)).phase_fraction * 100), moon = !night.day && uptime(m => sky.at('Moon', m), UP.alt, by(['Moon'])), parts = [];
+  if (!night.day && !uptime(() => ({ alt: 90 }), 0, m => sky.at('Sun', m).alt < -9)) parts.push('It does not get fully dark.');
   if (c.length) { const low = c.reduce((a, b) => b.v < a.v ? b : a), high = c.reduce((a, b) => b.v > a.v ? b : a); const word = v => v < 35 ? 'Clear skies' : v < 65 ? 'Some clouds' : 'Cloudy'; parts.push(high.v - low.v < 25 || word(low.v) === word(high.v) ? `${word((low.v + high.v) / 2)} all night.` : `${word(low.v)} around ${fmt(low.m, { hour: 'numeric' })}, ${word(high.v).toLowerCase()} around ${fmt(high.m, { hour: 'numeric' })}.`);
     if (low.v > 50) { const other = [1, 2, 3, 4, 5].map(n => night.mid + n * DAY).map(m => ({ m, v: Math.min(...[-3, -1, 1, 3].map(h => cloudAt(m + h * HOUR)?.cover ?? 101)) })).filter(x => x.v < low.v - 20)[0]; if (other) parts.push(`${fmt(evening(other.m), { weekday: 'long' })} night looks clearer.`); } }
   else if (now || clouds) parts.push(clouds === null ? 'Loading the cloud forecast.' : (t => t === 'Too early to tell' ? 'It is too early to know about clouds.' : `${t}.`)(noClouds(night.mid)));

@@ -2,6 +2,7 @@
 // magnitudes run too faint for the great ones, so they only sort comets into two kinds, and no page shows them: EYES might be seen by eye, the rest need binoculars
 import { Body } from './vendor/astronomy.js';
 import { direction, ease } from './rank.js';
+import { faintest, DARK, LOW } from './see.js';
 
 const DAY = 864e5, MIN = 6e4, EYES = 7.6;
 export const kindOf = c => c.best <= EYES ? 'eyes' : 'binoculars';
@@ -13,7 +14,7 @@ export function watch(sky, c, now) {
   const nights = []; if (!sky) return { ...base(c), here: null, time: c.top };
   for (let d = 0; d < c.days.length; d++) {
     const mid = sky.nightOf(c.from + d * DAY); if (mid < now - DAY / 2) continue; let top = null;
-    for (let k = -30; k <= 30; k++) { const m = mid + k * 20 * MIN, s = stand(c, m); const sun = s ? sky.at(Body.Sun, m).alt : 0; if (sun > -7) continue; const p = sky.fixed(s.ra, s.dec, m); if (p.alt < 5) continue; const eff = s.mag + .25 * (1 / Math.sin(p.alt * Math.PI / 180) - 1) + .3 * Math.max(0, sun + 14); if (!top || eff < top.eff) top = { m, eff, sun, alt: p.alt, az: p.az, ra: s.ra, dec: s.dec }; }
+    for (let k = -30; k <= 30; k++) { const m = mid + k * 20 * MIN, s = stand(c, m); const sun = s ? sky.at(Body.Sun, m).alt : 0; if (sun > -5) continue; const p = sky.fixed(s.ra, s.dec, m); if (p.alt < LOW) continue; const eff = s.mag + DARK - faintest(sky, m, p); if (!top || eff < top.eff) top = { m, eff, sun, alt: p.alt, az: p.az, ra: s.ra, dec: s.dec }; }
     if (top) nights.push(top);
   }
   if (!nights.length) return { ...base(c), here: false, time: c.top }; const best = nights.reduce((a, b) => b.eff < a.eff ? b : a), good = nights.filter(n => n.eff < best.eff + 1.5), lost = best.eff - c.best, here = lost < 4.5, kind = kindOf(c) === 'eyes' && lost < 2.5 ? 'eyes' : 'binoculars';      // where it is dimmer, binoculars

@@ -13,11 +13,11 @@ export function enter(url, which) { id = which; live = { aurora: 'aurora', 'spac
 export const wait = () => { got = curve = null; done = false; if (!$('view').firstElementChild) $('view').innerHTML = '<p class="empty">Loading\u2026</p>'; };
 export async function load(current) {
   if (live) { document.title = nameOf({ type: live }); return; } const g = await ask('page', id); if (!current()) return; got = g; done = true; if (g) document.title = nameOf(g.e);
-  if (g?.e.here && g.e.type !== 'season') { const e = g.e, c = await ask('curve', { day: e.day, time: e.time, night: e.night, radiant: e.radiant, body: e.body }); if (current()) curve = c; }
+  if (g?.e.here && g.e.type !== 'season') { const e = g.e, c = await ask('curve', { day: e.day, time: e.time, night: e.night, radiant: e.radiant, body: e.body, x: e.x, y: e.y, how: e.how }); if (current()) curve = c; }
 }
 // from when to when it can be seen: the time around the best one that it is up, in a dark enough sky, and going on
 function span(e, stages) {
-  if (!curve) return null; const [a, b] = e.window ?? (e.type === 'solar' || e.type === 'lunar' ? stages.length ? [stages[0].m, stages.at(-1).m] : [0, 9e15] : [0, 9e15]), low = e.type === 'meteor' ? 10 : 4, ok = p => p.m >= a - 9e5 && p.m <= b + 9e5 && p.it > (e.day ? 0 : low) && (e.day || p.sun < -5);
+  if (!curve) return null; const [a, b] = e.window ?? (e.type === 'solar' || e.type === 'lunar' ? stages.length ? [stages[0].m, stages.at(-1).m] : [0, 9e15] : [0, 9e15]), low = e.type === 'meteor' ? 10 : 4, ok = p => p.m >= a - 9e5 && p.m <= b + 9e5 && p.it > (e.day ? 0 : low) && (e.day || p.ok);
   let i = curve.reduce((k, p, n) => Math.abs(p.m - e.time) < Math.abs(curve[k].m - e.time) ? n : k, 0), j = i; if (!ok(curve[i])) return null; while (i > 0 && ok(curve[i - 1])) i--; while (j < curve.length - 1 && ok(curve[j + 1])) j++;
   const from = Math.max(curve[i].m, a), to = Math.min(curve[j].m, b); return to - from > HOUR / 2 ? [from, to] : null;
 }
