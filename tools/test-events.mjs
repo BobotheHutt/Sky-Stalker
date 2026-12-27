@@ -12,6 +12,7 @@ import { PAGES, routeOf } from '../site/pages.js';
 import { viewOf, span, everything } from '../site/world.js';
 import { passes, track, along } from '../site/station.js';
 import { facts } from '../site/facts.js';
+import { clip } from '../site/clips.js';
 import { sight, reach } from '../site/launch.js';
 import { pull, sections, auroraKp, auroraAway, auroraView, stormView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, { ...e, w: { rate: 0 } })).filter(e => re.test(e.title)); };
@@ -55,7 +56,7 @@ await test('Order: clouds and distance in time lower an event, and what is rare 
 await test('Every eclipse path lies inside the shadow', () => { for (const e of world.events.filter(e => e.path)) for (const i of [.2, .5, .8]) { const p = e.path[Math.floor(e.path.length * i)], l = A.SearchLocalSolarEclipse(new Date(e.peak - DAY / 2), new A.Observer(p[0], p[1], 0)); assert.notEqual(l.kind, 'partial', `${e.id} ${p}`); } });
 await test('The front page: the same greatest events everywhere, a section only for a place, each kind of event once', () => {
   const a = Date.parse('2026-12-27'), page = place => sections(localizer(place, world).range(a, a + 420 * DAY), a), all = page(null), la = page({ lat: 34.05, lon: -118.24 }), ids = l => l.map(e => e.id);
-  assert.equal(all.big[0].id, 'solar-eclipse-2027-08-02'); assert.deepEqual(ids(all.big), ids(la.big)); assert.deepEqual(ids(all.big), ids(page({ lat: -33.9, lon: 151.2 }).big)); assert.equal(all.mine.length, 0); assert.ok(la.mine.length > 4 && la.mine.every(e => e.here && e.time < a + 60 * DAY));
+  assert.equal(all.big[0].id, 'solar-eclipse-2027-02-06'); assert.deepEqual(ids(all.big), ids(la.big)); assert.deepEqual(ids(all.big), ids(page({ lat: -33.9, lon: 151.2 }).big)); assert.equal(all.mine.length, 0); assert.ok(la.mine.length > 4 && la.mine.every(e => e.here && e.time < a + 60 * DAY));
   for (const s of [all, la]) { const t = [...s.big, ...s.rest].map(e => e.title); assert.equal(new Set(t).size, t.length); assert.ok(s.rest.every(e => !s.mine.some(m => m.title === e.title))); }
 
 });
@@ -135,6 +136,12 @@ await test('The seasons: at the right moment, and the opposite one south of the 
   assert.equal(at(34.05, -118.24, dec).title, 'First day of winter'); assert.equal(at(-33.9, 151.2, dec).title, 'First day of summer'); assert.equal(at(-33.9, 151.2, mar).title, 'First day of fall');
   assert.match(at(34.05, -118.24, dec).note, /^9 hours and 5\d minutes of daylight/); assert.match(at(-33.9, 151.2, dec).note, /^14 hours and 2\d minutes/); assert.match(at(51.5, -.13, mar).note, /^12 hours and (9|10|11) minutes/);
   assert.match(at(69.65, 18.96, dec).note, /does not rise/); assert.match(at(69.65, 18.96, 'june-solstice-2027-06-21').note, /does not set/); assert.match(say(l[0]), /shortest.*north.*longest in the south/);
+});
+await test('Top stories: a clip for every event, the same wherever one is, and an order that moves with time', () => {
+  const live = [{ type: 'aurora', why: 'Quiet.' }, { type: 'launch', why: 'A rocket lifts off.' }, { type: 'comet', why: 'It might.' }]; for (const e of [...world.events, ...live]) for (const km of [false, true]) { const c = clip(e, km); assert.ok(c.length > 40 && c.length < 260, `${e.id} ${c}`); assert.doesNotMatch(c, /undefined|NaN|\bhere\b|away from you/); if (e.type !== 'pair') assert.doesNotMatch(c, km ? /\bmiles?\b|football/ : /kilomet|\bmeters\b/, c); }
+  const a = Date.parse('2027-01-01'), la = localizer({ lat: 34, lon: -118 }, world).range(a, a + 300 * DAY); for (const e of la) if (e.type !== 'season') assert.equal(clip(e), clip(world.events.find(x => x.id === e.id)));
+  const lead = d => { const now = Date.parse(d); return sections(localizer(null, world).range(now, now + 420 * DAY), now).big[0].id; };
+  assert.equal(lead('2026-12-27'), 'solar-eclipse-2027-02-06'); assert.equal(lead('2027-07-25'), 'solar-eclipse-2027-08-02'); assert.equal(lead('2027-08-05'), 'perseids-2027-08-13'); assert.equal(new Set(['2026-12-27', '2027-05-01', '2027-08-05', '2027-12-10', '2028-12-20', '2029-04-08'].map(lead)).size >= 4, true);
 });
 await test('Every event has facts of its own, in both kinds of measure, with where they are from', () => {
   const all = JSON.parse(readFileSync(new URL('../site/data/events.json', import.meta.url))).events, seen = new Set();
