@@ -55,12 +55,15 @@ export const lower = s => s.replace(/^(In|Today|Tomorrow|Yesterday)/, w => w.toL
 export const inPlace = () => /^Near /.test(place.name) ? `near ${esc(place.name.slice(5))}` : `in ${esc(place.name)}`;
 // follow an event, at the upper right of it wherever it is listed: an outline, and solid once followed. News of the coming days has nothing to follow
 export const star = e => e.live ? '' : `<button type="button" class="star" data-follow="${e.id}" aria-pressed="${follows(e.id)}" aria-label="Follow ${e.title}" title="${follows(e.id) ? 'Following' : 'Follow'}">${starIcon(follows(e.id))}</button>`;
+const reachSay = e => `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.`;
 // one event in a list: the date and words everyone gets, and under them, in gray, what is particular to the visitor's place
 export function row(e, { local: show = true, say = false } = {}) {
   const local = !show ? '' : e.here ? [`${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`, e.note, e.type === 'season' ? '' : skiesOf(e)].filter(Boolean).join('. ') + '.' : say && e.here === false && !e.reach ? `Not visible ${inPlace()}.` : '';
-  const off = show && e.reach ? `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.` : '', meta = [local, off].filter(Boolean).join(' ');
+  const off = show && e.reach ? reachSay(e) : '', meta = [local, off].filter(Boolean).join(' ');
   return `<li>${star(e)}<p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
 }
+// when to look at it from the place, in gray, for a story on the front page
+export const localLine = e => { const t = e.here ? [`${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`, e.note, e.type === 'season' ? '' : skiesOf(e)].filter(Boolean).join('. ') + '.' : e.reach ? reachSay(e) : ''; return t && `<p class="meta">${t}</p>`; };
 export const rows = l => `<ul class="rows">${l.join('')}</ul>`;
 
 // the coming or present night at the place, in a few sentences
