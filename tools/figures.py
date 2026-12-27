@@ -11,7 +11,7 @@ from skimage.morphology import skeletonize
 
 SRC, OUT = sys.argv[1], os.path.join(os.path.dirname(__file__), '..', 'site', 'data', 'figures')
 PAD, WORK = 1 / 8, 1536          # room around the figure for its glow, as a part of the drawing; and the size worked at
-KEEP = 'Ant Cae Car Cir For Hor Men Mic Nor Oct Pic Pyx Ret Scl Tel TrA'.split()        # Carina is the whole ship
+KEEP = 'Ant Cae Cir For Hor Men Mic Nor Oct Pic Pyx Ret Scl Tel TrA'.split()
 soft = lambda x, s: cv2.GaussianBlur(x.astype(np.float32), (0, 0), s)
 disk = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
 

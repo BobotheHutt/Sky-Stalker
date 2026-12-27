@@ -1,10 +1,12 @@
-The pictures in this folder have two sources.
+The pictures in this folder have three sources.
 
-1. All but those named under 2: engravings by Johannes Hevelius (Uranographia, 1690), taken out of NOIRLab's "88 Constellations" pictures and
+1. All but those named under 2 and 3: engravings by Johannes Hevelius (Uranographia, 1690), taken out of NOIRLab's "88 Constellations" pictures and
    adapted (tools/engravings says how). Credit: E. Slawik/NOIRLab/NSF/AURA/M. Zamani/J. Hevelius/NASA Universe of Learning/USNO/STScI
    (https://noirlab.edu/public/education/constellations/), CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
-2. Ant, Cae, Car, Cir, For, Hor, Men, Mic, Nor, Oct, Pic, Pyx, Ret, Scl, Tel, TrA: changed versions of the drawings by Johan Meuris for Stellarium
+2. Ant, Cae, Cir, For, Hor, Men, Mic, Nor, Oct, Pic, Pyx, Ret, Scl, Tel, TrA: changed versions of the drawings by Johan Meuris for Stellarium
    (https://stellarium.org/), from the npm package @found-in-space/stellarium-skycultures-western 0.3.0. tools/figures.py says how they were changed.
    Copyleft: like the originals they are free works, under the Free Art License: https://artlibre.org/licence/lal/en/
    Their places in where.json come from Stellarium's sky culture "western", CC BY-SA: https://creativecommons.org/licenses/by-sa/4.0/
+
+3. Car: Hevelius's ship from the atlas itself, public domain, scanned by the Polona digital library, Poland; adapted by tools/engravings/ship.py.

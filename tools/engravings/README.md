@@ -13,4 +13,6 @@ In an empty folder, with opencv-python-headless and numpy:
 3. `python3 make.py` writes the pictures and `where.json` in `site/data/figures/`. `tune.json` cuts away parts of neighbors.
 
 Hydra is in two pieces, since one flat picture cannot hold a third of the way around the sky. The head of the snake that Ophiuchus holds comes from
-the picture of Serpens. Not used: the ship (Carina), which is cut off by the edge of its photo. The rest are made by `tools/figures.py`.
+the picture of Serpens. NOIRLab's photo of the ship (Carina) cuts it off, so `ship.py` takes it from the page of the atlas: public domain, scanned by Polona,
+https://commons.wikimedia.org/wiki/File:Argo_Navis_-_Prodromus_astronomiae_1690_(436433).jpg, made 2,000 pixels wide.
+The rest are made by `tools/figures.py`.
