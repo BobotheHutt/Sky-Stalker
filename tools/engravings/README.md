@@ -16,5 +16,6 @@ Hydra is in two pieces, since one flat picture cannot hold a third of the way ar
 the picture of Serpens. NOIRLab's photo of the ship (Carina) cuts it off, so `ship.py` takes it from the page of the atlas: public domain, scanned by Polona,
 https://commons.wikimedia.org/wiki/File:Argo_Navis_-_Prodromus_astronomiae_1690_(436433).jpg, made 2,000 pixels wide.
 
-The 15 Hevelius did not draw are thin outlines traced from Bode's Uranographia (1801): `python3 bode.py` draws them from `bode.json`, which holds the
-traced lines and the fit of each page to the sky, so no scans are needed. The pages are XV, XVII, XVIII, XIX and XX, and a close-up of Microscopium.
+The 15 Hevelius did not draw are traced from Bode's Uranographia (1801): `python3 bode.py` draws them from `bode.json`, which holds the
+traced lines, how dark Bode made each part, and the fit of each page to the sky, so no scans are needed. The strokes of the shading
+are drawn anew: they start at the outline, thin out inward, and are longest where Bode was darkest. Needs scipy too. The pages are XV, XVII, XVIII, XIX and XX, and a close-up of Microscopium.

@@ -4,7 +4,7 @@ The pictures in this folder have three sources.
    adapted (tools/engravings says how). Credit: E. Slawik/NOIRLab/NSF/AURA/M. Zamani/J. Hevelius/NASA Universe of Learning/USNO/STScI
    (https://noirlab.edu/public/education/constellations/), CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
-2. Ant, Cae, Cir, For, Hor, Men, Mic, Nor, Oct, Pic, Pyx, Ret, Scl, Tel, TrA: outlines traced for this site from Johann Elert Bode's Uranographia
+2. Ant, Cae, Cir, For, Hor, Men, Mic, Nor, Oct, Pic, Pyx, Ret, Scl, Tel, TrA: traced and shaded for this site from Johann Elert Bode's Uranographia
    (1801), public domain, scanned by e-rara (https://www.e-rara.ch/). Mic is traced from a close-up by Chermundy
    (https://commons.wikimedia.org/wiki/File:Microscopium_Bode.jpg), CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
    and is shared under the same license.
