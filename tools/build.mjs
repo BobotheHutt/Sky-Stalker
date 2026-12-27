@@ -53,6 +53,8 @@ const VIEW = { front: 'front.js', list: 'list.js', event: 'event.js', sky: 'skyv
 function page({ path, name, text, view, id, body }) {
   let s = shells[view] ??= shell(view); if (name) { s = swap(s, /<title>.*?<\/title>/, `<title>${esc(name)}</title>`); s = swap(s, /(?<=<meta name="description" content=").*?(?=")/, esc(text)); s = swap(s, /(?<=property="og:title" content=").*?(?=")/, esc(name)); s = swap(s, /(?<=property="og:description" content=").*?(?=")/, esc(text));
     s = swap(s, /(?<=rel="canonical" href="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, /(?<=property="og:url" content="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, / data-view="front"/, ` data-view="${view}"${id ? ` data-id="${id}"` : ''}`); s = swap(s, / aria-current="page"/, ''); }
+  // the picture that goes with a shared link (tools/share.mjs)
+  if (id) s = swap(s, /(?<=property="og:image" content="https:\/\/data\.skystalker\.net\/share\/1\/)home(?=\.jpg")/, id);
   if (body) s = swap(s, /(?<=<div id="view" tabindex="-1">)(?=<\/div>)/, body);
   if (['events', 'sky', 'earth'].includes(path)) s = swap(s, new RegExp(`<a href="/${path}">`), `<a href="/${path}" aria-current="page">`); writeFileSync(new URL(`${path}.html`, out), s);
 }
