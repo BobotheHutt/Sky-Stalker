@@ -1,7 +1,7 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
 import { $, DAY, HOUR, settings, change, place, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, comets, comet, tail, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
-import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM } from './icons.js';
+import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM, LOCK, OPEN } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow, few } from './events.js';
 import { SHOWERS } from './record.js';
@@ -13,7 +13,7 @@ import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
-const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
+const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
 const show = () => ({ ...START, ...settings.sky });
 let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
 
@@ -27,22 +27,26 @@ export async function load(current) {
   try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
 // after a switch, the clouds or the aurora change
-export function draw() { if (!night) return; const s = show(); view.show = s; const b = $('bright'); b.innerHTML = s.real ? DIM : BRIGHT; b.setAttribute('aria-pressed', !s.real); b.setAttribute('aria-label', 'Enhanced brightness'); b.title = s.real ? 'Realistic brightness. Switch to enhanced' : 'Enhanced brightness. Switch to realistic'; view.cover = cloudAt(view.t); marks(); words(); say(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
+export function draw() { if (!night) return; const s = show(); view.show = s; const b = $('bright'); b.innerHTML = s.real ? DIM : BRIGHT; b.setAttribute('aria-pressed', !s.real); b.setAttribute('aria-label', 'Enhanced brightness'); b.title = s.real ? 'Realistic brightness. Switch to enhanced' : 'Enhanced brightness. Switch to realistic'; $('lock').innerHTML = s.north ? LOCK : OPEN; $('lock').setAttribute('aria-pressed', !!s.north); $('lock').setAttribute('aria-label', 'Keep north at the top'); $('lock').title = s.north ? 'North stays at the top. Unlock to turn the compass with the view' : 'The compass turns with the view. Lock north at the top'; view.cover = cloudAt(view.t); marks(); words(); say(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
 
 // the browser's own full screen where it has one, and the whole window where it does not (iPhones)
 const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
 document.addEventListener('fullscreenchange', () => { if ($('skyBox') && !document.fullscreenElement) full(false); });
 addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key !== 'Escape') return; if (!$('card').hidden) close(); else if (!$('switches').hidden) $('layers').click(); else if (document.documentElement.classList.contains('skyfull')) $('fill').click(); });
 
-// the compass at the lower right: the dial turns with the view, the pointer at its top stays, and in the middle is the way one is looking
-const DIAL = `<svg id="dial" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48"/><g>${Array.from({ length: 24 }, (_, i) => `<path d="M0 -47V${i % 6 ? -43 : -40}" transform="rotate(${i * 15})"/>`).join('')}${['N', 'E', 'S', 'W'].map((n, i) => `<g transform="rotate(${i * 90}) translate(0 -32)"><text class="${n}">${n}</text></g>`).join('')}</g><path class="tip" d="M-6 -50H6L0 -41z"/><text class="way"></text></svg>`;
+// the compass at the lower right, with the way one is looking in the middle. Locked, north stays at the top and the pointer goes around; unlocked, the
+// pointer stays at the top and the dial turns
+const DIAL = `<div id="dialBox"><svg id="dial" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48"/><g>${Array.from({ length: 24 }, (_, i) => `<path d="M0 -47V${i % 6 ? -43 : -40}" transform="rotate(${i * 15})"/>`).join('')}${['N', 'E', 'S', 'W'].map((n, i) => `<g transform="rotate(${i * 90}) translate(0 -32)"><text class="${n}">${n}</text></g>`).join('')}</g><path class="tip" d="M-6 -50H6L0 -41z"/><text class="way"></text></svg><button id="lock"></button></div>`;
 function build() {
   $('view').innerHTML = `<div class="skymap" id="skyBox"><canvas id="canvas" tabindex="0" role="img"></canvas><div class="skysay"><h1 id="skyH">Tonight</h1>${dateBox('Night')}<p id="say" role="status"></p><p id="note"></p></div>
 <div class="skytools"><button id="cloudy" hidden></button><button id="bright"></button><button id="layers" aria-label="Show or hide" title="Show or hide" aria-expanded="false" aria-controls="switches">${SLIDERS}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="Selected" hidden></div>
 <div class="skybar">${DIAL}<button id="upBtn" aria-expanded="false" aria-controls="up"></button><ol id="up" aria-label="In the sky this night"></ol>${timeBar('Time of night')}</div></div>`;
-  view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show(), [ring, ...letters] = $('dial').querySelectorAll('g'); view.turned = (az, way) => { ring.setAttribute('transform', `rotate(${-az})`); for (const l of letters) l.firstChild.setAttribute('transform', `rotate(${az - 90 * letters.indexOf(l)})`); $('dial').lastChild.textContent = way; };
+  view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show(), [ring, ...letters] = $('dial').querySelectorAll('g'); view.turned = (az, way) => {
+    const turn = show().north ? 0 : az; ring.setAttribute('transform', `rotate(${-turn})`); for (const l of letters) l.firstChild.setAttribute('transform', `rotate(${turn - 90 * letters.indexOf(l)})`); $('dial').querySelector('.tip').setAttribute('transform', `rotate(${az - turn})`); $('dial').lastChild.textContent = way;
+  };
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
+  $('lock').onclick = () => change({ sky: { ...settings.sky, north: !show().north } });
   $('bright').onclick = () => change({ sky: { ...settings.sky, real: !show().real } });
   $('cloudy').onclick = () => change({ sky: { ...settings.sky, clouds: !show().clouds } });
   $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) close(); };

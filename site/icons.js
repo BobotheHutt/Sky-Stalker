@@ -6,3 +6,4 @@ export const CLOUD = icon('<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.8 5.8 0 0 0 6
 export const BRIGHT = icon('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>'), DIM = icon('<circle cx="12" cy="12" r="4"/><path d="M12 5v.1M12 18.9v.1M5 12h.1M18.9 12h.1M7.1 7.1h.1M16.9 16.9h.1M16.9 7.1h.1M7.1 16.9h.1"/>');
 export const PLAY = icon('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'), PAUSE = icon('<path d="M8.5 6v12M15.5 6v12" stroke-width="3.4"/>');
 export const SLIDERS = icon('<path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.6"/><circle cx="9" cy="16" r="2.6"/>');
+export const LOCK = icon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'), OPEN = icon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/>');
