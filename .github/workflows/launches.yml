@@ -36,4 +36,4 @@ jobs:
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx wrangler r2 object put skystalker-data/live/launches.json --remote -y --file ../out/launches.json --content-type application/json --cache-control 'public, max-age=300'
+        run: test ! -f ../out/launches.json || npx wrangler r2 object put skystalker-data/live/launches.json --remote -y --file ../out/launches.json --content-type application/json --cache-control 'public, max-age=300'

@@ -32,6 +32,8 @@ if __name__ == '__main__':
     now = time.time(); url = URL + datetime.fromtimestamp(now + 14 * 86400, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={'user-agent': 'launch-cache/1.0'}), timeout=60) as r: answer = json.load(r)
-    except urllib.error.HTTPError as e: raise SystemExit(f'Launch Library answered {e.code}: {e.read()[:200]}')
+    except urllib.error.HTTPError as e:
+        if e.code == 429: print('asked too often from this address; the last list stays'); sys.exit()
+        raise SystemExit(f'Launch Library answered {e.code}: {e.read()[:200]}')
     l = read(answer, now * 1000); out = Path(sys.argv[1]); out.mkdir(exist_ok=True); (out / 'launches.json').write_text(json.dumps({'checked': round(now * 1000), 'source': 'Launch Library, The Space Devs', 'launches': l}))
     for x in l: print(datetime.fromtimestamp(x['t'] / 1000, timezone.utc), x['rocket'], '|', x['mission'], '|', x['site'], x['cc'])

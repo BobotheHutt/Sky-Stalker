@@ -10,6 +10,7 @@ import { Clouds, Usual, find, low, read } from '../site/clouds.js';
 import { PAGES, routeOf } from '../site/pages.js';
 import { viewOf, span, everything } from '../site/world.js';
 import { passes, track, along } from '../site/station.js';
+import { sight, reach } from '../site/launch.js';
 import { pull, sections, auroraKp, auroraAway, auroraView, stormView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, { ...e, w: { rate: 0 } })).filter(e => re.test(e.title)); };
 const near = (e, iso, min) => assert.ok(Math.abs(e.time - Date.parse(iso)) < min * 6e4, `${e.title}: ${new Date(e.time).toISOString()} is not ${iso}`);
@@ -113,6 +114,11 @@ await test('Earth view: the shading and the path agree with the exact calculatio
 });
 await test('An eclipse at sunrise or sunset is given for a moment when the Sun is up', () => { const e = world.events.find(e => e.id === 'solar-eclipse-2027-08-02'); for (const [la, lo] of [[45, -30], [30, -25], [-5, 95], [10, 95], [50, -20]]) { const o = localEvent(makeSky(la, lo), e); if (o.here) assert.ok(o.alt > -.6 && o.cover > 0 && o.cover <= 1, `${la} ${lo} ${o.alt} ${o.cover}`); } });
 await test('A full moon is shown on the evening nearest to it (January 22 2027)', () => { const [e] = get(39, -98, '2027-01-10', '2027-01-30', /moon/i).filter(e => e.type === 'moon'); near(e, '2027-01-23T00:30:00Z', 60); });
+await test('A rocket launch: likelier the nearer it is, seen farthest at dusk, and by day only from near by', () => {
+  const pad = { lat: 34.632, lon: -120.611 }, dusk = Date.UTC(2026, 11, 30, 1, 20), noon = Date.UTC(2026, 11, 30, 20), night = Date.UTC(2026, 11, 30, 8), at = (lat, lon, t) => sight(makeSky(lat, lon), { ...pad, t });
+  assert.ok(reach(-8) > reach(-20) && reach(-20) > reach(5)); const la = at(34.05, -118.24, dusk); assert.ok(la.dusk && la.p > .8 && la.here); assert.equal(la.dir, 'west'); assert.ok(Math.abs(la.km - 227) < 5, la.km); assert.ok(la.path.length > 5 && la.path.every((x, i, a) => !i || x.alt >= a[i - 1].alt) && la.alt < 40);
+  assert.ok(!at(34.05, -118.24, noon).here); assert.ok(at(34.7, -120.4, noon).here, 'from the next town, also by day'); const n = at(34.05, -118.24, night).p; assert.ok(n > .3 && n < la.p); assert.ok(at(36.17, -115.14, dusk).p < la.p && at(36.17, -115.14, dusk).p > 0, 'Las Vegas'); assert.ok(!at(51.5, 0, dusk).here); assert.equal(at(51.5, 0, dusk).path, null);
+});
 await test('The space station: its path is kept closely, and a pass is only told of when it can be seen', () => {
   // a round orbit of its height and tilt, packed as pipeline/station.py does
   const r = 6795, w = Math.sqrt(398600.4418 / r ** 3), tilt = 51.6 * Math.PI / 180, step = 720, n = 1680, from = Date.UTC(2026, 5, 1), raw = Buffer.alloc(n * 12), spot = t => { const a = w * t; return [r * Math.cos(a), r * Math.sin(a) * Math.cos(tilt), r * Math.sin(a) * Math.sin(tilt)]; }, fast = t => { const a = w * t; return [-r * w * Math.sin(a), r * w * Math.cos(a) * Math.cos(tilt), r * w * Math.cos(a) * Math.sin(tilt)]; };

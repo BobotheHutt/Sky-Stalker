@@ -21,7 +21,7 @@ export const far = km => { const x = miles() ? km / 1.609 : km, n = 10 ** Math.m
 export function change(o) { Object.assign(settings, o); store(); redraw(); }
 export const follows = id => settings.follow.includes(id);
 
-export let place = null, night = null, clouds = null, storm = null, station = null, flown = null; let usual = null, view = null, run = 0;
+export let place = null, night = null, clouds = null, storm = null, station = null, rockets = null, flown = null; let usual = null, view = null, run = 0;
 
 /* ---- words for times: in the place's own time zone, or by the visitor's clock when no place is set, and the visitor's own 12 or 24 hours ---- */
 export const zone = () => place?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -87,9 +87,9 @@ export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const 
 /* ---- the place and the view. What belongs to the place (the worker, the night, clouds, aurora) stays when the view changes ---- */
 let turn = 0, shown = -1, ready = null, since = 0; const redraw = () => { if (shown === turn) view.draw(); };
 function settle() {
-  const me = ++run; night = clouds = usual = storm = station = null; since = Date.now(); around(); begin();
+  const me = ++run; night = clouds = usual = storm = station = rockets = null; since = Date.now(); around(); begin();
   ready = (async () => { const t = place && await ask('tonight', Date.now()); if (me === run) night = t; })();
-  ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {}); flown = flights(me);
+  ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {}); flown = Promise.all([flights(me), launches(me)]);
 }
 async function open(y = null) {
   const me = ++turn, current = () => me === turn; shown = -1; if (!place && view.NEEDS) { view.leave?.(); return askPlace(); }
@@ -161,7 +161,7 @@ async function aurora(me) {
 
 /* ---- the space station: NASA's path of it for the coming days, kept by us as one small file; the passes over the place are worked out in the worker ---- */
 async function flights(me) {
-  let got; try { const path = await load1(`${DATA}/live/station.json`); if (me !== run) return; got = { passes: await ask('station', path, Date.now()) }; } catch { got = { failed: true }; }
+  let got; try { const path = await load1(`${DATA}/live/station.json`, 15000); if (me !== run) return; got = { passes: await ask('station', path, Date.now()) }; } catch { got = { failed: true }; }
   if (me === run) { station = got; redraw(); }
 }
 const HEIGHT = a => a < 35 ? 'Low in the sky' : a < 60 ? 'About halfway up the sky' : a < 78 ? 'High in the sky' : 'Straight overhead';
@@ -171,6 +171,19 @@ export const course = p => `${HEIGHT(p.alt)}, ${p.start === p.end ? `in the ${p.
 export const flight = (p, others = [p]) => ({ id: 'space-station', type: 'station', live: true, title: title({ type: 'station' }), what: what({ type: 'station' }), why: line({ type: 'station' }), gear: gear({ type: 'station' }), ...p, top: p.time, time: p.from, peak: p.from, dir: p.start, here: true, w: { wow: p.wow, gap: 0 }, note: course(p), passes: others });
 // the one to tell about: of those still ahead, by how high it goes, how soon it is and how likely the sky is clear, as on the front page
 export function flyby() { const now = Date.now(), l = station?.passes?.filter(p => p.to > now) ?? []; return l.length ? l.map(p => flight(p, l)).map(e => [rules.pull(e.wow, (e.time - now) / DAY, 0, chanceOf(e)), e]).reduce((a, b) => b[0] > a[0] ? b : a)[1] : null; }
+
+/* ---- rocket launches: the list of the next two weeks, kept by the Worker; how likely each is to be seen from the place is worked out in the worker ---- */
+async function launches(me) {
+  let got; try { const d = await load1(`${DATA}/live/launches.json`, 15000); if (me !== run) return; got = { list: await ask('launches', d.launches) ?? d.launches }; } catch { got = { failed: true }; }
+  if (me === run) { rockets = got; redraw(); }
+}
+const STATES = { CA: 'California', FL: 'Florida', TX: 'Texas', VA: 'Virginia', AK: 'Alaska' };
+// the launch site as one would say it: Vandenberg Space Force Base, California
+export const siteOf = l => { const p = (l.site ?? '').split(/,\s*/).filter(Boolean), name = (p[0] ?? '').replace(/ SFB$/, ' Space Force Base').replace(/ SFS$/, ' Space Force Station'); return l.cc === 'US' ? [name, STATES[p[1]]].filter(Boolean).join(', ') : [name, l.cc && country(l.cc)].filter((x, i, a) => x && a.indexOf(x) === i).join(', '); };
+const ODDS = p => p >= .6 ? 'Good chance of seeing it if the sky is clear' : p >= .3 ? 'You might see it if the sky is clear' : 'Hard to see from that far';
+export const lift = (l, all = []) => ({ type: 'launch', live: true, title: title({ type: 'launch' }), what: what({ type: 'launch' }), gear: gear({ type: 'launch' }), here: null, ...l, id: 'rocket-launch', why: `${/^[AEIOU]/.test(l.rocket) ? 'An' : 'A'} ${esc(l.rocket)} rocket lifts off from ${esc(siteOf(l))}.`, time: l.t, from: l.t, to: l.t + 6e5, end: l.dir, start: l.dir, peak: l.t, w: { wow: l.here ? l.wow : .05, gap: 0 }, ...(l.here && { note: `About ${far(l.km)} to the ${l.dir}. ${ODDS(l.p)}` }), all });
+// the one to tell about: the most likely and striking of those that can be seen from the place, or else the next one anywhere
+export function liftoff() { const now = Date.now(), l = rockets?.list?.filter(x => x.t > now - 6e5) ?? [], mine = l.filter(x => x.here).map(x => lift(x, l)); return mine.length ? mine.map(e => [rules.pull(e.wow, (e.time - now) / DAY, 0, chanceOf(e)), e]).reduce((a, b) => b[0] > a[0] ? b : a)[1] : l.length ? lift(l[0], l) : null; }
 
 /* ---- the site's settings: a small menu under the gear, one row for each, in force as soon as it is changed ---- */
 const CHOICES = () => [

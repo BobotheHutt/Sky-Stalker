@@ -5,7 +5,7 @@ import { clamp } from './rank.js';
 const HOUR = 36e5;
 // How much of the high, thin cloud a thing shines through, 0 to 1 (a judgment). Low and middle cloud hides everything. Its share of all cloud, by the
 // forecast thickness, is what airports reported at night (docs/BRAINSTORM.md); pipeline/usual.py has the same numbers
-const THROUGH = { solar: 1, lunar: 1, moon: 1, meteor: 0, aurora: .1, station: .8, star: .1, Moon: 1, Sun: 1, Venus: 1, Jupiter: .8, Mars: .55, Saturn: .45, Mercury: .4 };
+const THROUGH = { solar: 1, lunar: 1, moon: 1, meteor: 0, aurora: .1, station: .8, launch: .3, star: .1, Moon: 1, Sun: 1, Venus: 1, Jupiter: .8, Mars: .55, Saturn: .45, Mercury: .4 };
 const LOW = [[.7, .36], [1.25, .55], [2, .63], [5, .68], [9, .76], [12, .9]];
 export const low = t => { if (t === null) return .68; const i = LOW.findIndex(p => t < p[0]); if (i < 1) return LOW.at(i)[1]; const [a, b] = [LOW[i - 1], LOW[i]]; return b[1] + (a[1] - b[1]) * (b[0] - t) / (b[0] - a[0]); };
 export const through = e => e.type === 'planet' ? THROUGH[e.body] : e.type === 'pair' ? Math.min(THROUGH[e.x], THROUGH[e.y]) : THROUGH[e.type] ?? THROUGH[e.body] ?? THROUGH.star;

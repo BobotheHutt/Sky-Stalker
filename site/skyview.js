@@ -1,6 +1,6 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, station, flown, flyby, flight, course, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow, few } from './events.js';
@@ -21,7 +21,7 @@ export function enter(url) { wanted = url.get('event'); }
 export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
-  sky = makeSky(place.lat, place.lon); view.sky = sky; if (wanted === 'space-station') await flown; came = wanted === 'space-station' ? flyby() : wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
+  sky = makeSky(place.lat, place.lon); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.top ?? came.time, came); else await tonight();
   try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
@@ -96,6 +96,8 @@ function marks() {
   }
   if (!night.day && storm?.event?.here && storm.news && storm.event.time > night.from - HOUR && storm.event.time < night.to) out.push({ id: 'aurora', e: storm.event, title: storm.event.title, pole: storm.event.dir, strength: storm.event.wow, from: night.from, to: night.to, best: { az: storm.event.dir === 'south' ? 180 : 0, alt: storm.event.alt, m: storm.event.time }, label: storm.event.title });
   if (!night.day) (station?.passes ?? []).filter(p => p.to > night.from && p.from < night.to).forEach((p, i) => { const e = flight(p), mine = came?.id === e.id ? p.from === came.from : !i; out.push({ id: mine ? e.id : `${e.id}-${i}`, e, title: e.title, path: p.path, from: p.from, to: p.to, best: { az: p.az, alt: p.alt, m: p.time }, label: 'Space station' }); });
+  // rocket launches in view in this night, by the direction of the launch site
+  if (!night.day) (rockets?.list ?? []).filter(l => l.here && l.path && l.sun < -4 && l.t > night.from && l.t < night.to).forEach((l, i) => { const e = lift(l), mine = came?.id === e.id ? l.t === came.t : !i, p = l.path; out.push({ id: mine ? e.id : `${e.id}-${i}`, e, title: e.title, path: p, from: p[0].m, to: p.at(-1).m, best: { az: l.az, alt: l.alt, m: l.top }, label: 'Rocket launch' }); });
   // one thing in the sky carries one mark: the rarer event on it wins, and the other stays in the list
   out.sort((a, b) => b.e.wow - a.e.wow); view.marks = out.filter(k => { if (!k.bodies) return true; if (k.bodies.some(b => taken.has(b))) return false; k.bodies.forEach(b => taken.add(b)); return true; });
   list = out.map(k => ({ ...k, mark: k })); if (!night.day) for (const b of ['Moon', 'Venus', 'Jupiter', 'Saturn', 'Mars', 'Mercury']) if (!out.some(k => k.bodies?.includes(b) && k.e.type !== 'pair')) { const u = uptime(m => sky.at(b, m), b === 'Mercury' ? 4 : UP.alt); if (u) list.push({ id: b, body: b, title: b, ...u }); }
