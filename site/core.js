@@ -39,7 +39,7 @@ export const when = (e, long) => `${date(e.time, long)}, ${clock(e.time)}`;
 const own = e => e.here || e.live ? {} : { timeZone: 'UTC' }, moment = e => e.here ? e.time : e.peak;
 export const dayOf = (e, long, year) => fmt(moment(e), { weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', ...((year || Math.abs(e.peak - Date.now()) > 300 * DAY) && { year: 'numeric' }), ...own(e) });
 export const inDaysOf = e => ahead((e.here || e.live ? dayNo(moment(e)) : Math.floor(e.peak / DAY)) - dayNo(Date.now()));
-export const monthOf = (e, o) => fmt(moment(e), { ...o, ...own(e) }), peakOf = e => fmt(e.peak, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', ...own(e) });
+export const monthOf = (e, o) => fmt(moment(e), { ...o, ...own(e) }), peakOf = e => fmt(e.peak, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', ...own(e) }) + (place && !e.here && !e.live ? `, or ${fmt(e.peak, { ...(new Date(e.peak).toISOString().slice(8, 10) !== fmt(e.peak, { day: '2-digit' }) && { weekday: 'long' }), hour: 'numeric', minute: '2-digit' })} ${inPlace()}` : '');
 export const cloudAt = m => clouds?.at?.(m) ?? null;      // clouds: null while loading, false when there are none
 // the chance of seeing an event through the clouds at its best time, and the words for it, or for why there is none yet
 // from the forecast while it reaches that far, and from then on what is usual here in that month

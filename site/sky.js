@@ -195,7 +195,8 @@ export class SkyView {
     for (let i = 0; i <= 1440; i++) { const p = this.put(hor(i / 4, LAND[i]), -.99999) ?? [this.b.x, -1e6]; i ? g.lineTo(...p) : g.moveTo(...p); }
     g.closePath(); g.fillStyle = `rgb(${[5, 9, 14].map((x, i) => Math.round(x + [32, 48, 34][i] * day))})`; g.fill('evenodd');
   }
-  compass() { const { g } = this; g.textAlign = 'center'; for (let i = 0; i < 8; i++) { const p = this.put(hor(i * 45, -2.4)); if (!this.inside(p, 20)) continue; g.font = `${i % 2 ? 400 : 700} ${i % 2 ? 14 : 17}px system-ui, sans-serif`; g.fillStyle = i % 2 ? '#a9b4c9' : '#ffd467'; g.fillText(WINDS[i], p[0], Math.min(p[1], this.h - this.pad - 14)); } g.textAlign = 'left'; }
+  // the directions along the horizon, but not where the list lies over them
+  compass() { const { g } = this, q = this.g.canvas.getBoundingClientRect(), l = document.getElementById('up')?.getBoundingClientRect(), under = (x, y) => l?.height && x + q.left > l.left - 16 && x + q.left < l.right + 16 && y + q.top > l.top - 4 && y + q.top < l.bottom + 16; g.textAlign = 'center'; for (let i = 0; i < 8; i++) { const p = this.put(hor(i * 45, -2.4)); if (!this.inside(p, 20)) continue; const y = Math.min(p[1], this.h - this.pad - 14); if (under(p[0], y)) continue; g.font = `${i % 2 ? 400 : 700} ${i % 2 ? 14 : 17}px system-ui, sans-serif`; g.fillStyle = i % 2 ? '#a9b4c9' : '#ffd467'; g.fillText(WINDS[i], p[0], y); } g.textAlign = 'left'; }
 
   tap(e) {                                                     // the nearest thing under the finger, events before planets before stars before constellations
     const b = this.c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, d = h => Math.hypot(h.p[0] - x, h.p[1] - y), wide = e.pointerType === 'touch' ? 10 : 0;
