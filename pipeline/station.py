@@ -43,6 +43,6 @@ def pack(made, rows, now):
 
 
 if __name__ == '__main__':
-    with urllib.request.urlopen(urllib.request.Request(URL, headers={'user-agent': 'SkyStalker'}), timeout=60) as r: text = r.read().decode()
+    with urllib.request.urlopen(urllib.request.Request(URL, headers={'user-agent': 'station-cache/1.0'}), timeout=60) as r: text = r.read().decode()
     d = pack(*read(text), time.time()); out = Path(sys.argv[1]); out.mkdir(exist_ok=True); (out / 'station.json').write_text(json.dumps(d))
     print('made', datetime.fromtimestamp(d['made'] / 1000, timezone.utc), '| to', datetime.fromtimestamp((d['from'] + d['step'] * (len(base64.b64decode(d['state'])) // 12 - 1)) / 1000, timezone.utc), '|', len(d['state']) // 1024, 'KB')
