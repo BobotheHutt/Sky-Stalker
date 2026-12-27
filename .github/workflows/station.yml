@@ -1,0 +1,39 @@
+name: Space station
+
+# NASA's path of the space station for the next days (pipeline/station.py), four times a day, into the R2 bucket. When anything fails, the last file stays:
+# it reaches about two weeks ahead. The Worker starts it (worker/index.js); GitHub's own schedule is only a slow reserve.
+on:
+  schedule:
+    - cron: '20 14 * * *'
+  push:
+    branches: [main]
+    paths: ['pipeline/station.py', '.github/workflows/station.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: station
+  cancel-in-progress: false
+
+jobs:
+  station:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: python3 pipeline/station.py out
+      - run: npm ci
+        working-directory: worker
+      - name: Publish
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler r2 object put skystalker-data/live/station.json --remote -y --file ../out/station.json --content-type application/json --cache-control 'public, max-age=900'
