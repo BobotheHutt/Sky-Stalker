@@ -2,6 +2,7 @@
 // its name: a file that did not change keeps its name, so a browser never fetches it twice, and one that did change can never be mistaken for the
 // old one. The record of events is cut into a file a year, the places into small files by name and by position. Every event gets its own page, with its words in it.
 //   npm ci && node tools/build.mjs [address of the live site]     with the address, the live version's files are kept too, for pages open now
+import { hasPhoto, photo, photoCaption } from '../site/photos.js';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -32,6 +33,7 @@ const FILES = {
   events: folder('events', Object.entries(years).map(([y, l]) => [`${y}.json`, JSON.stringify(l)])), years: [first, last],
   places: folder('places', text(letters)), near: folder('near', text(squares)), zip: folder('zip', text(zips)), zones: file('zones.json', read('data/zones.json')),
   stars: file('stars.bin', gzipSync(Buffer.concat([b, Buffer.from(JSON.stringify({ names: s.stars.map((x, i) => x[4] && [i, x[4]]).filter(Boolean), lines: s.lines, cons: s.cons }))]), { level: 9 })),
+  photos: folder('photos', readdirSync(new URL('data/photos/', src)).sort().map(f => [f, read(`data/photos/${f}`)])),
   land: file('land.png', read('data/land.png')), lights: file('lights.webp', read('data/lights.webp')), globe: '/f/maplibre-6.23.1',
 };
 cpSync(new URL('vendor/maplibre-6.23.1/', src), new URL('f/maplibre-6.23.1/', out), { recursive: true });
@@ -64,7 +66,7 @@ page({ path: 'event/space-station', view: 'event', id: 'space-station', name: na
 page({ path: 'event/aurora', view: 'event', id: 'aurora', name: nameOf({ type: 'aurora' }), text: 'How likely the aurora is from where you are in the next three days.' });
 for (const e of events) {
   const say = o => new Date(e.peak).toLocaleString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', ...o }), d = say();
-  page({ path: `event/${e.id}`, view: 'event', id: e.id, name: nameOf(e), text: `${d}. ${story(e)}`, body: sheet(e, { on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
+  page({ path: `event/${e.id}`, view: 'event', id: e.id, name: nameOf(e), text: `${d}. ${story(e)}`, body: sheet(e, { ...(hasPhoto(e) && { pic: photo(e, 1200, 560, { base: FILES.photos, sizes: '(max-width: 1240px) 100vw, 1192px', soon: true }), cap: photoCaption(e) }), on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
 }
 // for search engines: every page there is
 const all = ['', 'events', 'earth', 'sky', 'about', 'event/aurora', 'event/space-station', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);

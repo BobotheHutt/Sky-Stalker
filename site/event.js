@@ -2,6 +2,7 @@
 import { $, HOUR, follows, place, inPlace, storm, station, flyby, course, ask, cap, fmt, clock, dayOf, inDaysOf, peakOf, date, cloudAt, chanceOf, usualOf, skies, row, rows, calendar, far } from './core.js';
 import { percent } from './clouds.js';
 import { art, caption, spot } from './art.js';
+import { hasPhoto, photo, photoCaption } from './photos.js';
 import { few } from './events.js';
 import { gear } from './names.js';
 import { sheet, list } from './sheet.js';
@@ -51,7 +52,7 @@ export function draw() {
   if (e.sep !== undefined) more.push(['Distance in the sky', `${e.sep.toFixed(1)}\u00b0`]); if (e.kp !== undefined) more.push(['Storm strength (Kp)', `${e.kp} on a scale of 0 to 9`]); if (e.mag !== undefined) more.push(['Brightness', `Magnitude ${e.mag}`]); if (e.km) more.push(['Distance of the Moon', far(e.km)]);
   if (e.here && chanceOf(e) !== null) more.push([cloudAt(e.time) ? 'Chance through the clouds' : 'Usual chance through the clouds', percent(chanceOf(e))]);
   const steps = stages.length ? `<section><h2>Step by step</h2><ol class="steps">${stages.map(x => `<li class="${x.up ? '' : 'dim'}"><b>${clock(x.m)}</b>${x.name}${x.up ? '' : ', not visible'}</li>`).join('')}</ol></section>` : '', open = $('view').querySelector('.numbers')?.open;
-  $('view').innerHTML = sheet(e, { ...(live === 'station' && !e.here ? { on: '', peak: 'Different for every place' } : { on: dayOf(e, true, true), peak: peakOf(e), soon: inDaysOf(e) }), pic: art(look, 1200, 460), cap: caption(look), local, more, after: `${steps}${next.length ? `<section class="wide"><h2>The next ones</h2>${rows(next.map(x => row(x, { say: true })))}</section>` : ''}`,
+  $('view').innerHTML = sheet(e, { ...(live === 'station' && !e.here ? { on: '', peak: 'Different for every place' } : { on: dayOf(e, true, true), peak: peakOf(e), soon: inDaysOf(e) }), ...(hasPhoto(e) ? { pic: photo(e, 1200, 560, { base: FILES.photos, sizes: '(max-width: 1240px) 100vw, 1192px', soon: true }), cap: photoCaption(e) } : { pic: art(look, 1200, 460), cap: caption(look) }), local, more, after: `${steps}${next.length ? `<section class="wide"><h2>The next ones</h2>${rows(next.map(x => row(x, { say: true })))}</section>` : ''}`,
     acts: live === 'station' && !e.here ? '' : `${live ? '' : `<button class="main" data-follow="${e.id}" aria-pressed="${follows(e.id)}">${follows(e.id) ? 'Following' : 'Follow'}</button>`}${e.here && !aurora ? `<a class="btn" href="/sky?event=${e.id}">Sky view</a>` : ''}${live === 'station' ? '' : `<a class="btn" href="/earth?event=${e.id}">Earth view</a>`}<button data-cal>Add to calendar</button>` });
   if (open) $('view').querySelector('.numbers').open = true; const keep = $('view').querySelector('[data-cal]'); if (keep) keep.onclick = () => calendar(e); if ($('ask')) $('ask').onclick = () => $('placeBtn').click();
 }
