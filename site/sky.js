@@ -4,7 +4,7 @@ import * as A from './vendor/astronomy.js';
 import { darkness, DARKSITE } from './see.js';
 import { along } from './station.js';
 import { stand } from './comet.js';
-import { figures } from './figures.js';
+import { figures, skyColor } from './figures.js';
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const vec = (ra, dec) => [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)];
@@ -93,7 +93,7 @@ export class SkyView {
     if (sun > -16 && sun < 8) { const p = this.put(hor(B.Sun.az, 0)); if (p) { const R = this.b.s * 1.1, a = .55 * (1 - Math.abs(sun + 3) / 13), s = g.createRadialGradient(...p, 0, ...p, R); s.addColorStop(0, `rgba(255,170,104,${clamp(a, 0, 1)})`); s.addColorStop(1, 'rgba(255,150,110,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); } }
     const town = .34 * this.haze(); if (town && sun < -4) { const q = g.createLinearGradient(0, floor[1], 0, floor[1] - this.b.s * 1.2); q.addColorStop(0, `rgba(214,170,120,${town})`); q.addColorStop(1, `rgba(120,110,120,${town * .35})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
     this.sheet = null; if (this.show.clouds && this.cover && this.cover.cover >= 3) { const c = this.cover.cover / 100, thick = this.cover.thick ?? 6, w = clamp((4 - thick) / 2.5, 0, 1); this.sheet = { cover: c, thick, wispy: w, drift: this.t / 36e5 % 200 * .9, soft: .09 + .07 * w, level: [0, 1].map(k => LEVEL[k][Math.min(3999, Math.floor(c * 4000))]) }; }
-    if (this.data) this.milkyWay(rot, lim); if (this.sheet) this.sheetPaint(sun, { ...B.Moon, lit: A.Illumination('Moon', time).phase_fraction }); if (this.data) this.stars(rot, lim);
+    this.tint(rot, lim); if (this.data) this.milkyWay(rot, lim); if (this.sheet) this.sheetPaint(sun, { ...B.Moon, lit: A.Illumination('Moon', time).phase_fraction }); if (this.data) this.stars(rot, lim);
     for (const k of this.up) if (k.pole) this.aurora(k); else if (k.radiant) this.radiant(k);
     for (const k of this.marks) if (k.path) this.pass(k); else if (k.body === 'Apophis') this.rock(k); else if (k.days) this.comet(k, B.Sun);
     this.wanderers(B, sun, time); this.pairs(); this.spot(); this.names(); this.land(sun); this.compass(); this.turned?.(this.az, WINDS[Math.round(this.az / 45) % 8]);
@@ -102,9 +102,15 @@ export class SkyView {
     const a = clamp((lim - 4.9) / 1.5, 0, 1); if (!a) return; const { g } = this; this.gal ??= Array.from({ length: 180 }, (_, i) => { const l = i * 2, b = 3 * Math.sin(i * 2.4), m = A.Rotation_GAL_EQJ().rot, near = Math.cos(l * RAD); return { v: turn(m, vec(l, b)), k: .5 + .5 * Math.max(0, near) + .12 * Math.sin(i * 1.7), r: 7 + 5 * Math.max(0, near) }; });
     for (const s of this.gal) { const v = turn(rot, s.v); if (v[2] < -.1) continue; const p = this.put(v), R = s.r * RAD * this.b.s; if (!this.inside(p, R)) continue; const q = g.createRadialGradient(...p, 0, ...p, R); q.addColorStop(0, `rgba(176,190,226,${.085 * a * s.k})`); q.addColorStop(1, 'rgba(176,190,226,0)'); g.fillStyle = q; g.fillRect(p[0] - R, p[1] - R, 2 * R, 2 * R); }
   }
+  sight(rot) { return { w: this.w, h: this.h, d: this.c.width / this.w, basis: this.b, turn: rot }; }
+  // soft color behind the stars, for looks; it fades with them in twilight, moonlight and city lights
+  tint(rot, lim) {
+    const a = clamp((lim - 3.5) / 2.5, 0, 1), c = a && this.show.color && !this.show.real && skyColor(this.sight(rot), A.Rotation_EQJ_GAL().rot); if (!c) return;
+    const { g } = this; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.imageSmoothingQuality = 'high'; g.drawImage(...c, 0, 0, this.w, this.h); g.restore();
+  }
   stars(rot, lim) {
     const { g, data } = this, shape = clamp((lim - 1.5) / 3, 0, 1);
-    const hot = this.picked?.con, art = shape > 0 && figures({ w: this.w, h: this.h, d: this.c.width / this.w, basis: this.b, turn: rot, picked: hot, all: this.show.all, glow: this.show.glow, redraw: () => this.draw() });
+    const hot = this.picked?.con, art = shape > 0 && figures(this.sight(rot), { picked: hot, all: this.show.all, glow: this.show.glow, redraw: () => this.draw() });
     if (art) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = shape; g.drawImage(art, 0, 0, this.w, this.h); g.restore(); }
     if (shape > 0 && (this.show.lines || hot)) for (const on of [false, true]) {
       g.strokeStyle = on ? 'rgba(255,212,103,.75)' : `rgba(150,176,226,${.36 * shape})`; g.lineWidth = on ? 1.8 : 1; g.beginPath();

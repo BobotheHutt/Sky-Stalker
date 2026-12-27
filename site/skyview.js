@@ -14,7 +14,7 @@ import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
-const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, all: false, glow: true, stars: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', all: 'All constellations', glow: 'Constellation glow', stars: 'Star names' };
+const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, all: false, glow: true, stars: true, color: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', all: 'All constellations', glow: 'Constellation glow', stars: 'Star names', color: 'Background color' };
 const show = () => { const s = { ...START, ...settings.sky }; return { ...s, site: s.site === 'dark' || glow === undefined ? 'dark' : 'here' }; };
 let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
 
@@ -33,7 +33,7 @@ export function draw() { if (!night) return; const s = show(); view.show = s; co
 // the browser's own full screen where it has one, and the whole window where it does not (iPhones)
 const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
 document.addEventListener('fullscreenchange', () => { if ($('skyBox') && !document.fullscreenElement) full(false); });
-addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key !== 'Escape') return; if (!$('card').hidden) close(); else if (!$('switches').hidden) $('layers').click(); else if (document.documentElement.classList.contains('skyfull')) $('fill').click(); });
+addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key !== 'Escape') return; if (!$('card').hidden) hush(); else if (!$('switches').hidden) $('layers').click(); else if (document.documentElement.classList.contains('skyfull')) $('fill').click(); });
 
 // the compass at the lower right, with the way one is looking in the middle. Locked, north stays at the top and the pointer goes around; unlocked, the
 // pointer stays at the top and the dial turns
@@ -50,7 +50,7 @@ function build() {
   $('lock').onclick = () => change({ sky: { ...settings.sky, north: !show().north } });
   $('bright').onclick = () => change({ sky: { ...settings.sky, real: !show().real } });
   $('cloudy').onclick = () => change({ sky: { ...settings.sky, clouds: !show().clouds } });
-  $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) $('card').hidden = true; };      // what is picked stays lit, to see what a choice does to it
+  $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) hush(); };
   $('fill').onclick = async () => { const on = !document.documentElement.classList.contains('skyfull'); full(on); try { if (on) await $('skyBox').requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* the whole window is what there is */ } };
   $('zin').onclick = () => view.zoom(.75); $('zout').onclick = () => view.zoom(1.33); $('up').onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) go(list[+b.dataset.i]); }; $('time').oninput = () => { stop(); at(+$('time').value); };
   speeds(SPEEDS, () => speed, x => { speed = x; }); $('time').step = STEP; const shown = () => dayNo((night.day ? night.mid : evening(night.mid))); dates(() => [shown(), 1], d => step(d - dayNo(evening(sky.nightOf(night.mid)))));
@@ -158,7 +158,9 @@ function among(x) {
 // NOIRLab's guide has a page for each of the 88: the name as one word, but for these
 const SPELT = { 'Corona Austrina': 'coronaaustralis', 'Piscis Austrinus': 'piscis-austrinus', 'Triangulum Australe': 'triangulum-australe', 'Ursa Major': 'ursa-major', 'Ursa Minor': 'ursa-minor' };
 const guide = n => `https://noirlab.edu/public/education/constellations/${SPELT[n] ?? n.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase()}/`;
-const tap = (hit, at) => { if (!hit) return close(); stop(); pick(hit.mark ? list.find(x => x.mark?.id === hit.mark.id) ?? hit.mark : hit.body ? list.find(x => x.id === hit.body) ?? { id: hit.body, body: hit.body, title: hit.body } : hit.con ? { id: hit.con.id, con: hit.con, title: hit.con.n } : { id: hit.star.n, star: hit.star, title: hit.star.n }, at); };
+const tap = (hit, at) => { if (!hit) return $('card').hidden ? close() : hush(); stop(); pick(hit.mark ? list.find(x => x.mark?.id === hit.mark.id) ?? hit.mark : hit.body ? list.find(x => x.id === hit.body) ?? { id: hit.body, body: hit.body, title: hit.body } : hit.con ? { id: hit.con.id, con: hit.con, title: hit.con.n } : { id: hit.star.n, star: hit.star, title: hit.star.n }, at); };
+// puts the card away, and what is picked stays lit; close() lets go of both
+function hush() { $('card').hidden = true; }
 function close() { if (!$('card')) return; $('card').hidden = true; if (view?.picked) { view.picked = null; view.draw(); } }
 // beside the point clicked, or beside the thing itself when it was picked from the list; always wholly inside the sky (on narrow screens the style puts it at the bottom)
 let aimed = null;
@@ -174,7 +176,7 @@ function pick(x, spot) {
   if (e && needs(e)) facts.push(['You need', needs(e)]); if (c && !x.con && p?.alt > 0) facts.push(['Clouds', skies(chanceOf(e ?? { body: x.body }, view.t))]);
   const about = x.con ? `A constellation.${inside.length ? ` ${cap(inside.length < 2 ? inside[0] : `${inside.slice(0, -1).join(', ')} and ${inside.at(-1)}`)} ${inside.length > 1 ? 'are' : 'is'} in it ${isTonight() ? 'tonight' : 'that night'}.` : ''}` : x.star ? `A star${a.name ? ` in the constellation ${a.name}` : ''}.` : e ? e.type === 'meteor' ? `${x.note ?? `${few(x.dark)} under a dark sky`}.` : e.why : a.name ? `In the constellation ${a.name}.` : '';
   $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${about ? `<p>${about}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${figure ? `<a class="btn" href="${guide(figure)}" target="_blank" rel="noopener">More about ${figure}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
-  card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); light(x);
+  card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = hush; $('card').scrollTop = 0; put(x, spot); light(x);
 }
 function light(x) { view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id }; view.draw(); }
 
@@ -187,5 +189,5 @@ function aim(x) { const p = spotOf(x.e ? x : { ...x, body: x.body, radiant: x.ra
 function say() { if (!night) return; $('canvas').setAttribute('aria-label', `The sky facing ${direction(view.az)}, ${date(view.t)}, ${clock(view.t)}. Drag, or use the arrow keys, to look around.`); }
 function at(t) { view.t = t; view.cover = cloudAt(t); clockAt(t, clock(t)); view.draw(); say(); feed(); }
 // at 1x a quarter of an hour goes by each second, so a night takes about a minute
-function play() { close(); if (view.t > night.to - 3 * STEP) at(night.from); face(true); let last = performance.now(); const go = n => { const t = view.t + Math.min(100, n - last) / 1000 * HOUR / 4 * speed; last = n; if (t >= night.to) return stop(); at(t); playing = requestAnimationFrame(go); }; playing = requestAnimationFrame(go); }
+function play() { hush(); if (view.t > night.to - 3 * STEP) at(night.from); face(true); let last = performance.now(); const go = n => { const t = view.t + Math.min(100, n - last) / 1000 * HOUR / 4 * speed; last = n; if (t >= night.to) return stop(); at(t); playing = requestAnimationFrame(go); }; playing = requestAnimationFrame(go); }
 function stop() { cancelAnimationFrame(playing); playing = 0; face(false); }
