@@ -41,7 +41,7 @@ export const across = e => { const l = e.w?.lands ?? []; return !l.length ? 'ove
 export const say = e => ({
   solar: () => e.kind === 'total' ? `The Moon completely covers the Sun along a narrow path ${across(e)}.` : e.kind === 'annular' ? `A ring of Sun shows around the Moon along a narrow path ${across(e)}.` : 'The Moon covers part of the Sun.',
   season: () => e.turn % 2 === 0 ? 'Day and night are about the same length.' : e.south === undefined ? `The ${e.turn === 1 ? 'longest' : 'shortest'} day of the year in the north, and the ${e.turn === 1 ? 'shortest' : 'longest'} in the south.` : `The ${seasonOf(e) === 'summer' ? 'longest' : 'shortest'} day of the year.`,
-  lunar: () => what(e), meteor: () => `Up to ${count(e.w.rate)} an hour, away from city lights.`,
+  lunar: () => what(e), meteor: () => `Up to ${count(e.w.rate)} an hour under a dark sky.`,
   planet: () => ({ Mercury: 'It stays low, so find a spot with nothing in the way.', Venus: 'It outshines every star and planet. The weeks on either side are nearly as good.', Mars: 'A steady orange light. Mars comes around like this only about every 26 months.', Jupiter: 'It is brighter than any star. The weeks on either side are nearly as good.', Saturn: 'A steady yellow light. The weeks on either side are nearly as good.' })[e.body],
   pair: () => e.x === 'Moon' ? what(e) : `Two planets, ${e.sep < .35 ? 'almost touching' : e.sep < 1.1 ? 'very close together' : 'close together'}.`, moon: () => what(e), asteroid: () => 'It looks like a star slowly crossing the sky.', aurora: () => e.why, station: () => 'A bright, steady light that crosses the sky in a few minutes.', launch: () => e.why ?? '', comet: () => e.why ?? '',
 })[e.type]();

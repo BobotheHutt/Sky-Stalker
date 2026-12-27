@@ -1,9 +1,9 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, comets, comet, tail, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
+import { $, DAY, HOUR, settings, change, place, glow, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, comets, comet, tail, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM, LOCK, OPEN } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
-import { darkness, enough, LOW } from './see.js';
+import { darkness, enough, DARKSITE, LOW } from './see.js';
 import { makeSky, meteorRate, nightNow, few, shows } from './events.js';
 import { SHOWERS } from './record.js';
 import { needs } from './names.js';
@@ -14,8 +14,8 @@ import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
-const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' }, SITES = { dark: 'Dark sky', suburb: 'Suburb', city: 'City' };
-const show = () => ({ ...START, ...settings.sky });
+const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' };
+const show = () => { const s = { ...START, ...settings.sky }; return { ...s, site: s.site === 'dark' || glow === undefined ? 'dark' : 'here' }; };
 let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
 
 export const NEEDS = { title: 'Sky view', why: 'The sky is different from every place on Earth, so Sky view needs a location.' };
@@ -23,12 +23,12 @@ export function enter(url) { wanted = url.get('event'); }
 export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
-  sky = makeSky(place.lat, place.lon); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff, comet: () => tail(9999) }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted])).find(e => e.type !== 'season') ?? null : null; if (!current()) return;
+  sky = makeSky(place.lat, place.lon, glow); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff, comet: () => tail(9999) }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted])).find(e => e.type !== 'season') ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.top ?? came.time, came); else await tonight();
   try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
 // after a switch, the clouds or the aurora change
-export function draw() { if (!night) return; const s = show(); view.show = s; const b = $('bright'); b.innerHTML = s.real ? DIM : BRIGHT; b.setAttribute('aria-pressed', !s.real); b.setAttribute('aria-label', 'Enhanced brightness'); b.title = s.real ? 'Realistic brightness. Switch to enhanced' : 'Enhanced brightness. Switch to realistic'; $('lock').innerHTML = s.north ? LOCK : OPEN; $('lock').setAttribute('aria-pressed', !!s.north); $('lock').setAttribute('aria-label', 'Keep north at the top'); $('lock').title = s.north ? 'North stays at the top. Unlock to turn the compass with the view' : 'The compass turns with the view. Lock north at the top'; view.cover = cloudAt(view.t); marks(); words(); say(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
+export function draw() { if (!night) return; const s = show(); view.show = s; const b = $('bright'); b.innerHTML = s.real ? DIM : BRIGHT; b.setAttribute('aria-pressed', !s.real); b.setAttribute('aria-label', 'Enhanced brightness'); b.title = s.real ? 'Realistic brightness. Switch to enhanced' : 'Enhanced brightness. Switch to realistic'; $('site').hidden = glow === undefined; $('site').querySelector('span').textContent = place.name; for (const i of $('site').querySelectorAll('input')) i.checked = i.value === s.site; $('lock').innerHTML = s.north ? LOCK : OPEN; $('lock').setAttribute('aria-pressed', !!s.north); $('lock').setAttribute('aria-label', 'Keep north at the top'); $('lock').title = s.north ? 'North stays at the top. Unlock to turn the compass with the view' : 'The compass turns with the view. Lock north at the top'; view.cover = cloudAt(view.t); marks(); words(); say(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
 
 // the browser's own full screen where it has one, and the whole window where it does not (iPhones)
 const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
@@ -45,7 +45,7 @@ function build() {
   view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show(), [ring, ...letters] = $('dial').querySelectorAll('g'); view.turned = (az, way) => {
     const turn = show().north ? 0 : az; ring.setAttribute('transform', `rotate(${-turn})`); for (const l of letters) l.firstChild.setAttribute('transform', `rotate(${turn - 90 * letters.indexOf(l)})`); $('dial').querySelector('.tip').setAttribute('transform', `rotate(${az - turn})`); $('dial').lastChild.textContent = way;
   };
-  $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
+  $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset id="site"><legend>Lights around you</legend><label><input type="radio" name="site" value="dark">Dark sky</label><label><input type="radio" name="site" value="here"><span></span></label></fieldset>`;
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
   $('lock').onclick = () => change({ sky: { ...settings.sky, north: !show().north } });
   $('bright').onclick = () => change({ sky: { ...settings.sky, real: !show().real } });
@@ -79,7 +79,7 @@ function home() { const p = list.filter(x => x.from <= view.t && view.t <= x.to)
 
 // the time a thing is well up and can be seen: from, to and best. by: whether every one of these can be found by eye then, or in binoculars where it takes them
 const by = (l, how) => m => l.every(b => shows(sky, b, m, undefined, enough(how)));
-function uptime(where, floor = UP.alt, seen = m => darkness(sky, m) > 3.5) {
+function uptime(where, floor = UP.alt, seen = m => darkness(sky, m, DARKSITE) > 3.5) {
   let best = null, from = null, to = null; for (let m = UP.first(night.from); m <= night.to; m += STEP) { if (sky.at('Sun', m).alt > -1) continue; const p = where(m); if (p.alt < floor || !seen(m)) continue; from ??= m; to = m; if (!best || p.alt > best.alt + .01) best = { ...p, m }; }
   return best && { from, to, best };
 }
@@ -94,13 +94,13 @@ function marks() {
   for (const e of around) {
     if ((e.path || e.days) && e.live) continue;                            // the space station comes from its own list, below
     const mine = e.id === came?.id; let k = null;
-    if (e.type === 'meteor') { const d = SHOWERS[e.name]; let top = 0, best = 0; for (let m = night.from; m <= night.to; m += 3 * STEP) { const r = meteorRate(sky, d, e.peak, m); if (r > top) { top = r; best = m; } } if (top < 3 && !mine) continue; const u = uptime(m => sky.fixed(d.ra, d.dec, m), 0); if (u) k = { radiant: e.radiant, ...u, best: { ...sky.fixed(d.ra, d.dec, best || u.best.m), m: best || u.best.m }, rate: top, label: `${e.name}s` }; }
+    if (e.type === 'meteor') { const d = SHOWERS[e.name]; let top = 0, best = 0; for (let m = night.from; m <= night.to; m += 3 * STEP) { const r = meteorRate(sky, d, e.peak, m, DARKSITE); if (r > top) { top = r; best = m; } } if (top < 3 && !mine) continue; const u = uptime(m => sky.fixed(d.ra, d.dec, m), 0); if (u) k = { radiant: e.radiant, ...u, best: { ...sky.fixed(d.ra, d.dec, best || u.best.m), m: best || u.best.m }, rate: show().site === 'dark' ? top : meteorRate(sky, d, e.peak, best || u.best.m), dark: top, label: `${e.name}s` }; }
     else if (e.type === 'solar') { if (night.day && same(e)) k = { bodies: ['Moon', 'Sun'], body: 'Sun', from: night.from, to: night.to, best: { ...sky.at('Sun', e.time), m: e.time }, label: e.title }; }
     else if (night.day) continue;
     else if (e.type === 'planet') { if (Math.abs(e.night - night.mid) > 21 * DAY && !mine) continue; const u = uptime(m => sky.at(e.body, m), LOW, by([e.body], e.how)); if (u) k = { bodies: [e.body], body: e.body, ...u, label: `${e.body}, at its best` }; }
     else if (e.type === 'asteroid') { if (same(e) && e.window) k = { bodies: ['Apophis'], body: 'Apophis', from: e.window[0], to: e.window[1], best: { ...sky.at('Apophis', e.time), m: e.time }, label: 'Apophis' }; }      // while it is bright enough for the eye
     else if (same(e)) { const b = e.type === 'pair' ? [e.x, e.y] : ['Moon'], u = uptime(m => { const p = b.map(x => sky.at(x, m)); return p.reduce((a, q) => q.alt < a.alt ? q : a); }, LOW, e.type === 'pair' ? by(b, e.how) : m => sky.at('Sun', m).alt <= UP.sun); if (u) k = { bodies: b, body: b[b.length - 1], ...u, best: { ...sky.at(b[b.length - 1], e.time), m: e.time }, label: e.title }; }
-    if (k && same(e) && !night.day) Object.assign(k, { from: Math.min(k.from, e.time), to: Math.max(k.to, e.time), best: { alt: e.alt, az: e.az, m: e.time }, ...(e.rate && { rate: e.rate }) });      // on its own night the event's own time and numbers, as on its page
+    if (k && same(e) && !night.day) Object.assign(k, { from: Math.min(k.from, e.time), to: Math.max(k.to, e.time), best: { alt: e.alt, az: e.az, m: e.time }, ...(e.rate && { rate: show().site === 'dark' ? e.dark : e.rate, note: e.note }) });      // on its own night the event's own time and numbers, as on its page
     if (k && e.type === 'lunar') { const h = (e.half[1] || e.half[0]) * MIN; k.from = Math.max(k.from, e.peak - h); k.to = Math.min(k.to, e.peak + h); }      // the eclipse, not the whole night of the Moon
     if (k) out.push({ id: e.id, e, title: e.title, ...k });
   }
@@ -172,7 +172,7 @@ function pick(x, spot) {
   if (p) facts.push(['Where', x.path ? course(e) : p.alt > 0 ? `Face ${direction(p.az)}` : x.from > view.t ? 'Not up yet' : 'Not up any more']); if (a.from && p?.alt > 0 && !x.radiant) facts.push(['Find it', a.from]);
   const inside = x.con ? [...new Set(list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body === 'Moon' ? 'the Moon' : y.body))] : [];
   if (e && needs(e)) facts.push(['You need', needs(e)]); if (c && !x.con && p?.alt > 0) facts.push(['Clouds', skies(chanceOf(e ?? { body: x.body }, view.t))]);
-  const about = x.con ? `A constellation.${inside.length ? ` ${cap(inside.length < 2 ? inside[0] : `${inside.slice(0, -1).join(', ')} and ${inside.at(-1)}`)} ${inside.length > 1 ? 'are' : 'is'} in it ${isTonight() ? 'tonight' : 'that night'}.` : ''}` : x.star ? `A star${a.name ? ` in the constellation ${a.name}` : ''}.` : e ? e.type === 'meteor' ? `${few(x.rate)}, away from city lights.` : e.why : a.name ? `In the constellation ${a.name}.` : '';
+  const about = x.con ? `A constellation.${inside.length ? ` ${cap(inside.length < 2 ? inside[0] : `${inside.slice(0, -1).join(', ')} and ${inside.at(-1)}`)} ${inside.length > 1 ? 'are' : 'is'} in it ${isTonight() ? 'tonight' : 'that night'}.` : ''}` : x.star ? `A star${a.name ? ` in the constellation ${a.name}` : ''}.` : e ? e.type === 'meteor' ? `${x.note ?? `${few(x.dark)} under a dark sky`}.` : e.why : a.name ? `In the constellation ${a.name}.` : '';
   $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${about ? `<p>${about}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${e ? `<a class="btn main" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${figure ? `<a class="btn" href="${guide(figure)}" target="_blank" rel="noopener">More about ${figure}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}`;
   card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = close; $('card').scrollTop = 0; put(x, spot); light(x);
 }

@@ -10,7 +10,7 @@ import * as A from './vendor/astronomy.js';
 import { SHOWERS } from './record.js';
 import { direction, clamp, ease, count, UP } from './rank.js';
 import { title, what, say, gear, warn, nearness } from './names.js';
-import { darkness, spare, howSeen, enough, well, DARK, EYE, GLASS, LOW } from './see.js';
+import { darkness, spare, howSeen, enough, well, DARK, DARKSITE, EYE, GLASS, LOW } from './see.js';
 
 const { Body } = A;
 const DAY = 86400000, MIN = 60000, RAD = Math.PI / 180;
@@ -18,7 +18,8 @@ const DAY = 86400000, MIN = 60000, RAD = Math.PI / 180;
 const T = ms => A.MakeTime(new Date(ms));
 const ms = t => t.date.getTime();
 
-export function makeSky(lat, lon) {
+// glow: how much brighter the city lights make the sky there, when it is known (lights.js)
+export function makeSky(lat, lon, glow) {
   const obs = new A.Observer(lat, lon, 0);
   const memo = new Map();
   const spot = (body, t) => {                               // where a body stands, with refraction
@@ -39,13 +40,13 @@ export function makeSky(lat, lon) {
   // local solar midnight nearest a moment, so a "night" means the same thing everywhere, also where the Sun does not set
   const nightOf = m => { const off = -lon / 360 * DAY; return Math.round((m - off) / DAY) * DAY + off; };
   const sep = (a, b, m) => A.AngleBetween(at(a, m).vec, at(b, m).vec);
-  return { obs, at, fixed, nightOf, sep, lat, lon };
+  return { obs, at, fixed, nightOf, sep, lat, lon, glow };
 }
 
-export function meteorRate(sky, s, peak, m) {                  // meteors an hour for one person at a dark site
+export function meteorRate(sky, s, peak, m, site) {            // meteors an hour for one person, with the city lights of the place, or of the site given
   if (sky.at(Body.Sun, m).alt > -8) return 0;
   const alt = sky.fixed(s.ra, s.dec, m).alt; if (alt <= 0) return 0;
-  return s.zhr * 10 ** (-s.B * Math.abs(m - peak) / DAY * .98565) * Math.sin(alt * RAD) * s.r ** (darkness(sky, m) - DARK);
+  return s.zhr * 10 ** (-s.B * Math.abs(m - peak) / DAY * .98565) * Math.sin(alt * RAD) * s.r ** (darkness(sky, m, site) - DARK);
 }
 // Compass bearing in the sky from one body to another, in degrees clockwise from straight up
 function bearing(p, q) { const d = (q.az - p.az) * RAD, a = p.alt * RAD, b = q.alt * RAD; return Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / RAD; }
@@ -61,11 +62,16 @@ export function covered(s, m, d) {
   const a = Math.acos(clamp((d * d + s * s - m * m) / (2 * d * s), -1, 1)), b = Math.acos(clamp((d * d + m * m - s * s) / (2 * d * m), -1, 1)); return (s * s * (a - Math.sin(2 * a) / 2) + m * m * (b - Math.sin(2 * b) / 2)) / (Math.PI * s * s);
 }
 
+// the same for a place with its city lights and for a dark sky, when the two differ enough to matter
+export function both(rate, dark, known) {
+  const far = dark < 1.5 ? 'one or two' : dark < 11 ? 'a few' : `about ${count(dark).replace(/ meteors?/, '')}`;
+  return !known ? `${few(dark)} under a dark sky` : dark < rate * 1.3 || few(dark) === few(rate) ? few(rate) : `${few(rate)} with the city lights, or ${far} under a dark sky`;
+}
 // how much a thing's height adds: low down there are houses and trees in the way
 const high = alt => ease(alt, -4, 24);
 // what makes it hard to see, for someone who is going to try
 function careful(sky, how, body, m) {
-  if (how === 'easy' || !how) return ''; const p = sky.at(body, m), dusk = sky.at(Body.Sun, m).alt > -14, why = dusk ? p.alt < 12 ? 'low in the twilight' : 'faint in the twilight' : p.alt < 12 ? 'low in the sky' : 'faint next to the bright Moon';
+  if (how === 'easy' || !how) return ''; const p = sky.at(body, m), dusk = sky.at(Body.Sun, m).alt > -14, why = howSeen(spare(sky, body, m, p, DARKSITE)) === 'easy' ? 'faint in the city lights' : dusk ? p.alt < 12 ? 'low in the twilight' : 'faint in the twilight' : p.alt < 12 ? 'low in the sky' : 'faint next to the bright Moon';
   return how === 'look' ? `Look carefully. ${body} is ${why}` : `Bring binoculars. ${body} is ${why}`;
 }
 // how many meteors, as one would say it
@@ -127,11 +133,11 @@ export const LOCAL = {
   },
   meteor(sky, e) {
     const s = SHOWERS[e.name]; let top = 0, time = sky.nightOf(e.peak); const c = time;
-    for (let n = -2; n <= 2; n++) for (let k = -36; k <= 36; k++) { const m = c + n * DAY + k * 15 * MIN, r = meteorRate(sky, s, e.peak, m); if (r > top) { top = r; time = m; } }
-    const h = sky.fixed(s.ra, s.dec, time), moon = sky.at(Body.Moon, time), lit = Math.round(A.Illumination(Body.Moon, T(time)).phase_fraction * 100), here = top > .5;
+    for (let n = -2; n <= 2; n++) for (let k = -36; k <= 36; k++) { const m = c + n * DAY + k * 15 * MIN, r = meteorRate(sky, s, e.peak, m, DARKSITE); if (r > top) { top = r; time = m; } }      // the best time is that of a dark sky; both numbers are for it
+    const h = sky.fixed(s.ra, s.dec, time), moon = sky.at(Body.Moon, time), lit = Math.round(A.Illumination(Body.Moon, T(time)).phase_fraction * 100), dark = top, rate = dark && meteorRate(sky, s, e.peak, time), here = dark > .5;
     return {
-      time, here, rate: top, radiant: [s.ra, s.dec], alt: h.alt, az: h.az, wow: here ? .5 * (1 - Math.exp(-top / 55)) : 0,
-      note: here ? `${few(top)}${moon.alt > 0 && lit > 25 ? '. The bright Moon hides many' : ''}` : '',
+      time, here, rate, dark, radiant: [s.ra, s.dec], alt: h.alt, az: h.az, wow: here ? .5 * (1 - Math.exp(-rate / 55)) : 0,
+      note: here ? `${both(rate, dark, sky.glow !== undefined)}${moon.alt > 0 && lit > 25 ? '. The bright Moon hides many' : ''}` : '',
     };
   },
 };
@@ -143,9 +149,9 @@ Object.assign(LOCAL, {
     const long = Math.round((ms(down) - ms(up)) / MIN), h = Math.floor(long / 60), m = long % 60; return { time: e.peak, here: true, wow: 0, rise: ms(up), set: ms(down), note: `${h} ${h === 1 ? 'hour' : 'hours'}${m ? ` and ${m} ${m === 1 ? 'minute' : 'minutes'}` : ''} of daylight` };
   },
   asteroid(sky, e) {
-    let best = 0, time = null, a = null, z = null; for (let m = e.peak - 21 * 60 * MIN; m <= e.peak + 12 * 60 * MIN; m += 10 * MIN) { const p = sky.at('Apophis', m); if (p.alt < LOW || p.mag > 8 || sky.at(Body.Sun, m).alt > -2) continue; const f = spare(sky, 'Apophis', m, p); if (f > 0) { a ??= m; z = m; } if (f > best) { best = f; time = m; } }
+    let best = 0, time = null, a = null, z = null; for (let m = e.peak - 21 * 60 * MIN; m <= e.peak + 12 * 60 * MIN; m += 10 * MIN) { const p = sky.at('Apophis', m); if (p.alt < LOW || p.mag > 8 || sky.at(Body.Sun, m).alt > -2) continue; const f = spare(sky, 'Apophis', m, p, DARKSITE); if (f > 0) { a ??= m; z = m; } if (f > best) { best = f; time = m; } }
     const here = time !== null, t = time ?? e.peak; return { body: 'Apophis', time: t, here, wow: here ? .7 * ease(best, 0, 3) : 0, ...(here && { mag: Math.round(sky.at('Apophis', t).mag * 10) / 10, window: [a, z] }),
-      note: !here ? '' : best > 2 ? 'You can see it move among the stars' : best > 1 ? 'You can see it if you are away from city lights' : 'Only just, and only from a very dark place' };
+      note: !here ? '' : spare(sky, 'Apophis', t) > 1.5 ? 'You can see it move among the stars' : best > 1 ? 'You can see it if you are away from city lights' : 'Only just, and only from a very dark place' };
   },
 });
 // what a small telescope shows: the lit part, Saturn's rings and Jupiter's four large moons, all at the moment itself
@@ -166,7 +172,7 @@ export function localEvent(sky, e) {
 }
 // The record as everyone sees it (place null) or from one place. An event is worked out when it is asked for and kept; events can be added as their files come.
 export function localizer(place, world) {
-  const sky = place && makeSky(place.lat, place.lon), memo = new Map(), byId = new Map(), kin = {}, like = e => e.type === 'meteor' ? e.name : e.type === 'planet' ? e.body : e.type === 'pair' ? e.x + e.y : e.type;
+  const sky = place && makeSky(place.lat, place.lon, place.glow), memo = new Map(), byId = new Map(), kin = {}, like = e => e.type === 'meteor' ? e.name : e.type === 'planet' ? e.body : e.type === 'pair' ? e.x + e.y : e.type;
   const add = l => { for (const e of l) if (!byId.has(e.id)) { byId.set(e.id, e); (kin[like(e)] ??= []).push(e); } for (const k of Object.values(kin)) k.sort((a, b) => a.peak - b.peak); }; if (world) add(world.events);
   const local = e => { let o = memo.get(e.id); if (!o) memo.set(e.id, o = sky ? localEvent(sky, e) : { ...words(e), time: e.peak, here: null, wow: e.w.wow }); return o; };
   return {
@@ -197,7 +203,7 @@ const toward = ({ lat, lon }, [a, b]) => { const p = lat * RAD, q = a * RAD, d =
 const away = ({ lat, lon }, az, km) => { const d = km / 6371, a = lat * RAD, z = az * RAD, s = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(z)); return [s / RAD, ((lon + Math.atan2(Math.sin(z) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(s)) / RAD + 540) % 360) - 180]; };
 // the nights around a shower's peak: the most meteors in an hour on each, and when
 function nights(sky, e) {
-  const s = SHOWERS[e.name], best = sky.nightOf(local0(sky, e)); return [-2, -1, 0, 1, 2].map(n => { let rate = 0, time = best + n * DAY; for (let k = -36; k <= 36; k++) { const m = best + n * DAY + k * 15 * MIN, r = meteorRate(sky, s, e.peak, m); if (r > rate) { rate = r; time = m; } } return { time, rate }; });
+  const s = SHOWERS[e.name], best = sky.nightOf(local0(sky, e)); return [-2, -1, 0, 1, 2].map(n => { let dark = 0, time = best + n * DAY; for (let k = -36; k <= 36; k++) { const m = best + n * DAY + k * 15 * MIN, r = meteorRate(sky, s, e.peak, m, DARKSITE); if (r > dark) { dark = r; time = m; } } return { time, rate: dark && meteorRate(sky, s, e.peak, time), dark }; });
 }
 const local0 = (sky, e) => LOCAL.meteor(sky, e).time;
 // the steps of an eclipse in order, each with whether the Sun or Moon is up here. Those of a solar eclipse differ from place to place

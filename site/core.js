@@ -4,6 +4,7 @@ import { plain, bare, title, what, say as line, gear, stormSay } from './names.j
 import * as rules from './rank.js';
 import { PAGES, routeOf } from './pages.js';
 import { GEAR } from './icons.js';
+import { glowAt } from './lights.js';
 import { Clouds, load as loadClouds, loadUsual, percent, through } from './clouds.js';
 
 // FILES is written in by tools/build.mjs: where each data file is, with the fingerprint of its contents in its name
@@ -81,18 +82,20 @@ export function calendar(e) {
 }
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */
 let worker, calls = 0, page = null; const waiting = new Map();
-const here = async (q, args) => { page ??= (await import('./world.js')).everything(place, FILES); return page[q](...args); };
+const here = async (q, args) => { page ??= (await import('./world.js')).everything(lit(), FILES); return page[q](...args); };
 function begin() {
   page = null; for (const w of waiting.values()) w.done(new Promise(() => {})); waiting.clear();
   if (worker === undefined) try { worker = new Worker(document.body.dataset.worker, { type: 'module' }); worker.onmessage = ({ data }) => { const w = waiting.get(data.id); waiting.delete(data.id); data.bad ? w?.fail(new Error(data.bad)) : w?.done(data.out); }; worker.onerror = () => { worker = null; for (const w of waiting.values()) w.done(here(w.q, w.args)); waiting.clear(); }; } catch { worker = null; }
-  worker?.postMessage({ set: { place: place && { lat: place.lat, lon: place.lon }, files: { events: new URL(FILES.events, location.origin).href, years: FILES.years } } });
+  worker?.postMessage({ set: { place: place && { lat: place.lat, lon: place.lon, glow }, files: { events: new URL(FILES.events, location.origin).href, years: FILES.years } } });
 }
 export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const id = ++calls; waiting.set(id, { done, fail, q, args }); worker.postMessage({ id, ask: q, args }); }) : here(q, args);
 
 /* ---- the place and the view. What belongs to the place (the worker, the night, clouds, aurora) stays when the view changes ---- */
 let turn = 0, shown = -1, ready = null, since = 0; const redraw = () => { if (shown === turn) view.draw(); };
-function settle() {
-  const me = ++run; night = clouds = usual = storm = station = rockets = comets = null; since = Date.now(); around(); begin();
+// the city lights of the place come first, since every answer about it takes them in; without them the page goes on as for a dark sky
+export let glow; let known = null; const lit = () => place && { ...place, glow }, lights = async () => { const p = place; if (!p) { glow = undefined; return; } if (known && same(known, p)) return; let g; try { g = await glowAt(p, DATA); } catch { /* not known */ } if (place === p) { glow = g; known = g === undefined ? null : p; } };
+async function settle() {
+  const me = ++run; night = clouds = usual = storm = station = rockets = comets = null; since = Date.now(); around(); await lights(); if (me !== run) return; begin();
   ready = (async () => { const t = place && await ask('tonight', Date.now()); if (me === run) night = t; })();
   ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {}); flown = Promise.all([flights(me), launches(me), tails(me)]);
 }
@@ -101,7 +104,7 @@ async function open(y = null) {
   try { view.wait(); await Promise.all([ready, view.load(current)]); if (!current()) return; shown = me; view.draw(); if (y !== null) scrollBack(y, current); }
   catch (e) { console.error(e); if (current()) { view.leave?.(); $('view').innerHTML = '<p class="empty">The events could not be loaded. Reload the page to try again.</p>'; } }
 }
-const load = () => { settle(); return open(); };
+const load = async () => { await settle(); return open(); };
 
 /* ---- from page to page without loading anew. Any failure, such as a file of an older version that is gone, falls back to an ordinary load ---- */
 let views = {}, going = 0;
@@ -112,7 +115,7 @@ function enter(module, { view: name, id }, query) {
 async function go(address, push = true, y = 0) {
   const u = new URL(address, location.href), to = routeOf(u.pathname), me = ++going; let next; try { next = await views[to.view](); } catch { location.href = u.href; return; } if (me !== going) return;
   if (push) { history.replaceState({ y: scrollY }, ''); history.pushState({ y: 0 }, '', u); }
-  turn++; view.leave?.(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); $('setMenu').hidePopover(); $('view').innerHTML = ''; scrollTo(0, 0); enter(next, to, u.searchParams); if (Date.now() - since > HOUR / 2) settle(); $('view').focus({ preventScroll: true }); await open(y);
+  turn++; view.leave?.(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); $('setMenu').hidePopover(); $('view').innerHTML = ''; scrollTo(0, 0); enter(next, to, u.searchParams); if (Date.now() - since > HOUR / 2) await settle(); $('view').focus({ preventScroll: true }); await open(y);
 }
 // back where the page was, once it is long enough again, unless the visitor has moved on
 function scrollBack(y, current) { if (!y) return; const until = performance.now() + 2500; let moved = false; for (const n of ['wheel', 'touchstart', 'keydown']) addEventListener(n, () => { moved = true; }, { once: true, passive: true }); const step = () => { if (moved || !current()) return; scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && performance.now() < until) requestAnimationFrame(step); }; step(); }
@@ -123,7 +126,7 @@ addEventListener('popstate', ev => go(location.href, false, ev.state?.y ?? 0));
 let scrolled; addEventListener('scroll', () => { clearTimeout(scrolled); scrolled = setTimeout(() => history.replaceState({ y: scrollY }, ''), 150); }, { passive: true });
 export async function start(all) {
   views = all; history.scrollRestoration = 'manual'; const to = routeOf(location.pathname) ?? { view: 'front' }, y = history.state?.y ?? 0; place = settings.place?.tz ? session() ?? settings.place : session();
-  const first = await views[to.view](), title = document.title; enter(first, to, new URLSearchParams(location.search)); if (to.id) document.title = title; settle(); await open(y);
+  const first = await views[to.view](), title = document.title; enter(first, to, new URLSearchParams(location.search)); if (to.id) document.title = title; await settle(); await open(y);
 }
 
 function around() {
@@ -285,7 +288,7 @@ export async function placeAt(lat, lon) {
 export const saved = p => settings.fav.some(f => same(f, p));
 export function save(p) { if (saved(p)) return true; if (settings.fav.length >= MOST) return false; settings.fav = [...settings.fav, keep(p)]; store(); return true; }
 // to another view as a visit to this place
-export function visit(p, href) { const home = same(p, settings.place); session(home ? null : keep(p)); place = home ? settings.place : keep(p); settle(); go(href); }
+export function visit(p, href) { const home = same(p, settings.place); session(home ? null : keep(p)); place = home ? settings.place : keep(p); settle().then(() => go(href)); }
 
 let looking = null; $('find').oninput = () => { looking = search(); }; $('placeForm').onsubmit = async ev => { ev.preventDefault(); await looking; hits.length ? goTo(hits[0]) : everywhere(); };
 $('found').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; 'osm' in b.dataset ? everywhere() : goTo(hits[+b.dataset.hit]); };

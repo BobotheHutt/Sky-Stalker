@@ -15,9 +15,10 @@ const apart = (a, b) => Math.acos(clamp(Math.sin(a.alt * RAD) * Math.sin(b.alt *
 const scatter = d => 6.2e7 / Math.max(d, .5) ** 2 + ten(6.15 - d / 40) + ten(5.36) * (1.06 + Math.cos(d * RAD) ** 2);
 // the Moon's phase as Schaefer counts it: 0 full, 180 new. The same everywhere, so kept
 const phases = new Map(); const phase = m => { let p = phases.get(m); if (p === undefined) { if (phases.size > 40000) phases.clear(); phases.set(m, p = Illumination(Body.Moon, MakeTime(new Date(m))).phase_angle); } return p; };
-export const SITES = { dark: 1, suburb: 8, city: 40 };         // how much brighter than a natural sky the place's own lights make it
-// the faintest magnitude (as it is above the air) that the eye can see at a spot of the sky: p, with its height and direction
-export function faintest(sky, m, p, site = 1) {
+// the faintest magnitude (as it is above the air) that the eye can see at a spot of the sky: p, with its height and direction.
+// site: how much brighter than a natural sky the city lights make it there; the place's own (lights.js) when it is known, else a dark sky
+export const DARKSITE = 1, siteOf = sky => sky.glow ?? DARKSITE;
+export function faintest(sky, m, p, site = siteOf(sky)) {
   const sun = sky.at(Body.Sun, m), moon = sky.at(Body.Moon, m), c = Math.sin(clamp(p.alt, 0, 90) * RAD), lost = 1 - ten(-.4 * K * mass(c));
   let sb = site * 1e-13 * (.4 + .6 / Math.sqrt(1 - .96 * (1 - c * c))) * (1 - lost);
   if (sun.alt > -20) {
@@ -35,7 +36,7 @@ export const darkness = (sky, m, site) => faintest(sky, m, ZENITH, site);
 // a planet's brightness hardly changes within a day
 const lights = new Map(); export function bright(body, m) { const d = Math.floor(m / 864e5), k = body + d; let v = lights.get(k); if (v === undefined) { if (lights.size > 20000) lights.clear(); lights.set(k, v = Illumination(body, MakeTime(new Date((d + .5) * 864e5))).mag); } return v; }
 // how many magnitudes brighter it is than what can just be seen there: 0 is the very edge, for someone who knows where to look. The Moon always shows
-export const spare = (sky, body, m, p = sky.at(body, m)) => body === Body.Moon ? 9 : faintest(sky, m, p) - (p.mag ?? bright(body, m));
+export const spare = (sky, body, m, p = sky.at(body, m), site) => body === Body.Moon ? 9 : faintest(sky, m, p, site) - (p.mag ?? bright(body, m));
 // EYE: enough for anyone to find it by eye. GLASS: binoculars still show it, which gain about 3 magnitudes in a sky that is not dark. LOW: lower than this in degrees nothing counts as in view
 export const EYE = .5, GLASS = -2.5, LOW = 3;
 export const howSeen = s => s >= 1.5 ? 'easy' : s >= EYE ? 'look' : s >= GLASS ? 'binoculars' : '', enough = how => how === 'binoculars' ? GLASS : EYE;

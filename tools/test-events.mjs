@@ -5,6 +5,7 @@ import * as A from '../site/vendor/astronomy.js';
 import { vec, hor, turn } from '../site/sky.js';
 import { readFileSync } from 'node:fs';
 import { faintest, darkness, DARK } from '../site/see.js';
+import { seat, read as glowOf } from '../site/lights.js';
 import { makeSky, localEvent, localizer, tonight, nightNow } from '../site/events.js';
 import { record } from '../site/record.js';
 import { idOf, yearOf, bare, say, story } from '../site/names.js';
@@ -44,6 +45,12 @@ await test('What the eye can see: as an independent program says, and as planets
   // the least distance above the Sun at which a planet shows at some moment: Babylonian records say 6.1 to 8.6 degrees for Venus and about 15 for Mars (de Jong 2012 and 2019)
   const m = Date.parse('2027-01-08T07:00Z'), least = mag => { for (let g = 3; g < 30; g += .25) for (let h = 1; h < g; h += .25) if (faintest({ at: b => b === 'Sun' ? { alt: h - g, az: 90 } : { alt: -30, az: 0 } }, m, { alt: h, az: 90 }) >= mag) return g; };
   assert.ok(least(-4) >= 6.1 && least(-4) <= 8.6, `Venus ${least(-4)}`); assert.ok(Math.abs(least(1.4) - 15) < 2, `Mars ${least(1.4)}`);
+});
+await test('City lights: read from the file at the right spot, and told next to a dark sky', () => {
+  const at = seat(34.05, -118.24), v = new Uint8Array(289).fill(150); assert.ok(at.from % 289 === 0 && at.x >= 0 && at.x < 16 && at.y >= 0 && at.y < 16); assert.ok(Math.abs(glowOf(at, v) - 10 ** (150 / 80)) < 1e-9); assert.equal(seat(-80, 0), null); assert.equal(seat(10, 180).from >= 0, true);
+  const e = world.events.find(x => x.id === 'perseids-2027-08-13'), la = localEvent(makeSky(34.05, -118.24, 74), e), dark = localEvent(makeSky(34.05, -118.24, 1), e), none = localEvent(makeSky(34.05, -118.24), e);
+  assert.match(la.note, /^You could see about 1\d meteors an hour with the city lights, or about \d5 under a dark sky|about \d0 under a dark sky/); assert.ok(la.rate < dark.rate / 3 && Math.abs(la.dark - dark.rate) < 8 && la.wow < dark.wow); assert.doesNotMatch(dark.note, /city|dark sky/); assert.match(none.note, /under a dark sky$/);
+  const j = world.events.find(x => x.id === 'jupiter-2027-02-11'); assert.equal(localEvent(makeSky(34.05, -118.24, 74), j).how, 'easy');
 });
 await test('Close pairs and planets low in twilight: told as they are', () => {
   const at = (lat, lon, id) => localEvent(makeSky(lat, lon), world.events.find(e => e.id === id)), vm = at(40.7, -74, 'venus-mars-2027-11-25');

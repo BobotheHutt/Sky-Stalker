@@ -1,7 +1,7 @@
 // The sky as you see it standing outside: horizon at the bottom, the real stars, Moon and planets for one place and moment.
 // Positions come from the same makeSky() as the list, so a picture and a line of text cannot disagree.
 import * as A from './vendor/astronomy.js';
-import { darkness, SITES } from './see.js';
+import { darkness, DARKSITE } from './see.js';
 import { along } from './station.js';
 import { stand } from './comet.js';
 
@@ -53,6 +53,9 @@ export class SkyView {
     if (!fly || matchMedia('(prefers-reduced-motion: reduce)').matches) return put(1);
     const t0 = performance.now(), step = n => { const x = clamp((n - t0) / 900, 0, 1); put(x * x * (3 - 2 * x)); if (x < 1) this.raf = requestAnimationFrame(step); }; this.raf = requestAnimationFrame(step);
   }
+  // the city lights to draw: none, or those of the place; and how strongly they tint the sky, 0 to 1
+  city() { return this.show.site === 'dark' ? DARKSITE : this.sky.glow ?? DARKSITE; }
+  haze() { return clamp(Math.log10(this.city()) / 1.6, 0, 1); }
   zoom(k) { const f = clamp(this.fov * k, 24, 120); this.look(this.az, this.alt, f); }
 
   basis() { const a = this.az * RAD, e = this.alt * RAD, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e); return { f: [ce * ca, -ce * sa, se], r: [-sa, -ca, 0], u: [-se * ca, se * sa, ce], s: this.scale, x: this.w / 2, y: this.h / 2 }; }
@@ -60,7 +63,7 @@ export class SkyView {
   // 0 to 1: how far into cloud a direction is
   cloudAt(v) { const c = this.sheet; if (!c || v[2] < -.05) return 0; const w = c.wispy, f = (w < 1 ? (1 - w) * (shape(v, c.drift, false) - c.level[0]) : 0) + (w ? w * (shape(v, c.drift, true) - c.level[1]) : 0); return c.cover >= .97 ? .85 + .15 * clamp(f / .3, 0, 1) : clamp(f / c.soft + .5, 0, 1); }
   sheetPaint(sun, moon) {
-    const c = this.sheet, k = 5, W = Math.ceil(this.w / k), H = Math.ceil(this.h / k), o = this.off ??= document.createElement('canvas'); o.width = W; o.height = H; const q = o.getContext('2d'), im = q.createImageData(W, H), b = this.b, full = 1 - 10 ** (-.4 * c.thick * .45), glow = { dark: 0, suburb: .5, city: 1 }[this.show.site] ?? 0, day = clamp((sun + 8) / 14, 0, 1), lit = moon.alt > 0 ? moon.lit * Math.min(1, moon.alt / 25) : 0;
+    const c = this.sheet, k = 5, W = Math.ceil(this.w / k), H = Math.ceil(this.h / k), o = this.off ??= document.createElement('canvas'); o.width = W; o.height = H; const q = o.getContext('2d'), im = q.createImageData(W, H), b = this.b, full = 1 - 10 ** (-.4 * c.thick * .45), glow = this.haze(), day = clamp((sun + 8) / 14, 0, 1), lit = moon.alt > 0 ? moon.lit * Math.min(1, moon.alt / 25) : 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const u = (x * k + k / 2 - b.x) / b.s, w = (b.y - y * k - k / 2) / b.s, n = Math.hypot(u, w) || 1e-9, a = 2 * Math.atan(n / 2), z = Math.sin(a) / n, ca = Math.cos(a), v = [b.f[0] * ca + z * (u * b.r[0] + w * b.u[0]), b.f[1] * ca + z * (u * b.r[1] + w * b.u[1]), b.f[2] * ca + z * w * b.u[2]]; const d = this.cloudAt(v); if (!d) continue;
       const near = lit * Math.max(0, v[0] * moon.v[0] + v[1] * moon.v[1] + v[2] * moon.v[2]) ** 60, i = (y * W + x) * 4, base = [26, 32, 46].map((p, j) => p + [46, 34, 14][j] * glow + [30, 34, 44][j] * lit * .45 + [150, 146, 128][j] * near * (c.thick < 3 ? .8 : .35) + ([196, 206, 218][j] - p) * day);
@@ -82,12 +85,12 @@ export class SkyView {
   draw() { if (this.busy) return; this.busy = true; requestAnimationFrame(() => { this.busy = false; if (this.sky && this.w) this.paint(); }); }
   paint() {
     const { g, w, h } = this; this.b = this.basis(); this.labels = []; this.hits = []; this.segs = []; this.seat = {}; this.up = this.marks.filter(k => k.from <= this.t && this.t <= k.to);
-    const B = this.bodies(), sun = B.Sun.alt, time = A.MakeTime(new Date(this.t)), rot = A.Rotation_EQJ_HOR(time, this.sky.obs).rot, lim = darkness(this.sky, this.t, SITES[this.show.site]);
+    const B = this.bodies(), sun = B.Sun.alt, time = A.MakeTime(new Date(this.t)), rot = A.Rotation_EQJ_HOR(time, this.sky.obs).rot, lim = darkness(this.sky, this.t, this.city());
     // the sky itself: darker overhead, lighter toward the horizon, warm where the Sun is close to it
     const [top, low] = skyColors(sun), floor = this.put(hor(this.az, 0)), up = this.put(hor(this.az, Math.min(89.9, this.alt + 40))) ?? [0, 0], gr = g.createLinearGradient(0, floor[1], 0, Math.min(up[1], floor[1] - 80));
     gr.addColorStop(0, `rgb(${low})`); gr.addColorStop(.45, `rgb(${low.map((x, i) => Math.round(x * .35 + top[i] * .65))})`); gr.addColorStop(1, `rgb(${top})`); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     if (sun > -16 && sun < 8) { const p = this.put(hor(B.Sun.az, 0)); if (p) { const R = this.b.s * 1.1, a = .55 * (1 - Math.abs(sun + 3) / 13), s = g.createRadialGradient(...p, 0, ...p, R); s.addColorStop(0, `rgba(255,170,104,${clamp(a, 0, 1)})`); s.addColorStop(1, 'rgba(255,150,110,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h); } }
-    const town = this.show.site === 'dark' ? 0 : this.show.site === 'suburb' ? .16 : .34; if (town && sun < -4) { const q = g.createLinearGradient(0, floor[1], 0, floor[1] - this.b.s * 1.2); q.addColorStop(0, `rgba(214,170,120,${town})`); q.addColorStop(1, `rgba(120,110,120,${town * .35})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
+    const town = .34 * this.haze(); if (town && sun < -4) { const q = g.createLinearGradient(0, floor[1], 0, floor[1] - this.b.s * 1.2); q.addColorStop(0, `rgba(214,170,120,${town})`); q.addColorStop(1, `rgba(120,110,120,${town * .35})`); g.fillStyle = q; g.fillRect(0, 0, w, h); }
     this.sheet = null; if (this.show.clouds && this.cover && this.cover.cover >= 3) { const c = this.cover.cover / 100, thick = this.cover.thick ?? 6, w = clamp((4 - thick) / 2.5, 0, 1); this.sheet = { cover: c, thick, wispy: w, drift: this.t / 36e5 % 200 * .9, soft: .09 + .07 * w, level: [0, 1].map(k => LEVEL[k][Math.min(3999, Math.floor(c * 4000))]) }; }
     if (this.data) this.milkyWay(rot, lim); if (this.sheet) this.sheetPaint(sun, { ...B.Moon, lit: A.Illumination('Moon', time).phase_fraction }); if (this.data) this.stars(rot, lim);
     for (const k of this.up) if (k.pole) this.aurora(k); else if (k.radiant) this.radiant(k);
@@ -195,8 +198,8 @@ export class SkyView {
     for (let i = 0; i <= 1440; i++) { const p = this.put(hor(i / 4, LAND[i]), -.99999) ?? [this.b.x, -1e6]; i ? g.lineTo(...p) : g.moveTo(...p); }
     g.closePath(); g.fillStyle = `rgb(${[5, 9, 14].map((x, i) => Math.round(x + [32, 48, 34][i] * day))})`; g.fill('evenodd');
   }
-  // the directions along the horizon, but not where the list lies over them
-  compass() { const { g } = this, q = this.g.canvas.getBoundingClientRect(), l = document.getElementById('up')?.getBoundingClientRect(), under = (x, y) => l?.height && x + q.left > l.left - 16 && x + q.left < l.right + 16 && y + q.top > l.top - 4 && y + q.top < l.bottom + 16; g.textAlign = 'center'; for (let i = 0; i < 8; i++) { const p = this.put(hor(i * 45, -2.4)); if (!this.inside(p, 20)) continue; const y = Math.min(p[1], this.h - this.pad - 14); if (under(p[0], y)) continue; g.font = `${i % 2 ? 400 : 700} ${i % 2 ? 14 : 17}px system-ui, sans-serif`; g.fillStyle = i % 2 ? '#a9b4c9' : '#ffd467'; g.fillText(WINDS[i], p[0], y); } g.textAlign = 'left'; }
+  // the directions along the horizon, but not where the list or the compass lies over them
+  compass() { const { g } = this, q = this.g.canvas.getBoundingClientRect(), over = ['up', 'dialBox', 'lock'].map(k => document.getElementById(k)?.getBoundingClientRect()).filter(l => l?.height), under = (x, y) => over.some(l => x + q.left > l.left - 16 && x + q.left < l.right + 16 && y + q.top > l.top - 4 && y + q.top < l.bottom + 16); g.textAlign = 'center'; for (let i = 0; i < 8; i++) { const p = this.put(hor(i * 45, -2.4)); if (!this.inside(p, 20)) continue; const y = Math.min(p[1], this.h - this.pad - 14); if (under(p[0], y)) continue; g.font = `${i % 2 ? 400 : 700} ${i % 2 ? 14 : 17}px system-ui, sans-serif`; g.fillStyle = i % 2 ? '#a9b4c9' : '#ffd467'; g.fillText(WINDS[i], p[0], y); } g.textAlign = 'left'; }
 
   tap(e) {                                                     // the nearest thing under the finger, events before planets before stars before constellations
     const b = this.c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, d = h => Math.hypot(h.p[0] - x, h.p[1] - y), wide = e.pointerType === 'touch' ? 10 : 0;
