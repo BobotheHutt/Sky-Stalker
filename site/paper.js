@@ -3,9 +3,10 @@
 // the picture is made as high as is left for it. The few pixels still missing go between the stories.
 // Each picture is on the page once, and that decides which stories get one: the most striking of the next few whose picture has not been shown.
 const LINE = 41, MOST = 9;                                     // the space and the line between two stories; the most stories beside one picture
-// where the picture stands, block after block, by the number of columns: how many it takes, and how many stories' columns are to its left
-const TURNS = { 1: [[1, 0]], 2: [[1, 0], [1, 1]], 3: [[1, 1], [2, 1], [1, 1], [2, 0]], 4: [[2, 0], [2, 1], [2, 2], [2, 1]] };
-export const columns = width => width < 680 ? 1 : width < 1000 ? 2 : width < 1500 ? 3 : 4;
+// On a computer a row is two or three columns wide (owner, 2026-12-27): a large picture with one column of stories, or three across.
+// Where the picture stands, block after block, by the number of columns that fit: how many it takes, and how many stories' columns are to its left
+const TURNS = { 1: [[1, 0]], 2: [[1, 0], [1, 1]], 3: [[1, 1], [2, 1], [1, 1], [2, 0]] };
+export const columns = width => width < 680 ? 1 : width < 1000 ? 2 : 3;
 
 // list: the stories in order. used: the pictures already on the page (added to here). width: of the page; gap: between columns. high: how high a story in
 // words is; foot: the words under a picture that takes so many columns; pictureOf: the picture a story could have, '' for none; order: within a column
@@ -23,12 +24,16 @@ export function typeset({ list, used, width, gap, high, foot, pictureOf = () => 
     }
     return best;
   }
-  // without a picture: a few stories for each column, the longest first and each to the shortest column, then swapped while that evens them out
+  // without a picture: a few stories for each column, the longest first and each to the shortest column, then swapped while that evens them out. The last row
+  // of the page takes all that is left, in three columns or two, whichever leaves less blank
   function words() {
-    const n = Math.min(cols, left.length), k = left.length <= n * 4 ? left.length : n * 3, parts = Array.from({ length: n }, () => []); for (const e of left.slice(0, k).sort((a, b) => high(b) - high(a))) parts.reduce((a, b) => tall(b) < tall(a) ? b : a).push(e);
+    const last = left.length <= cols * 5, k = last ? left.length : cols * 3, most = Math.min(cols, left.length), ways = [spread(left.slice(0, k), most)]; if (last && most > 2) ways.push(spread(left.slice(0, k), 2)); return ways.reduce((a, b) => b.cost < a.cost ? b : a);
+  }
+  function spread(l, n) {
+    const parts = Array.from({ length: n }, () => []); for (const e of l.sort((a, b) => high(b) - high(a))) parts.reduce((a, b) => tall(b) < tall(a) ? b : a).push(e);
     const uneven = () => { const t = parts.map(tall), m = Math.max(...t); return t.reduce((s, x) => s + m - x, 0); };
     for (let again = true, was = uneven(); again;) { again = false; for (const a of parts) for (const b of parts) if (a !== b) for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) { [a[i], b[j]] = [b[j], a[i]]; const u = uneven(); if (u < was - .5) { was = u; again = true; } else [a[i], b[j]] = [b[j], a[i]]; } }
-    return { ...finish(parts, Math.max(...parts.map(tall))) };
+    return finish(parts, Math.max(...parts.map(tall)));
   }
   return {
     cols, left: () => left.length,
