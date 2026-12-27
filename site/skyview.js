@@ -14,7 +14,7 @@ import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face
 import * as A from './vendor/astronomy.js';
 
 const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
-const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, stars: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', stars: 'Star names' };
+const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, all: false, glow: true, stars: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', all: 'All constellations', glow: 'Constellation glow', stars: 'Star names' };
 const show = () => { const s = { ...START, ...settings.sky }; return { ...s, site: s.site === 'dark' || glow === undefined ? 'dark' : 'here' }; };
 let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
 
@@ -50,7 +50,7 @@ function build() {
   $('lock').onclick = () => change({ sky: { ...settings.sky, north: !show().north } });
   $('bright').onclick = () => change({ sky: { ...settings.sky, real: !show().real } });
   $('cloudy').onclick = () => change({ sky: { ...settings.sky, clouds: !show().clouds } });
-  $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) close(); };
+  $('layers').onclick = () => { const o = $('switches').hidden; $('switches').hidden = !o; $('layers').setAttribute('aria-expanded', o); if (o) $('card').hidden = true; };      // what is picked stays lit, to see what a choice does to it
   $('fill').onclick = async () => { const on = !document.documentElement.classList.contains('skyfull'); full(on); try { if (on) await $('skyBox').requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* the whole window is what there is */ } };
   $('zin').onclick = () => view.zoom(.75); $('zout').onclick = () => view.zoom(1.33); $('up').onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) go(list[+b.dataset.i]); }; $('time').oninput = () => { stop(); at(+$('time').value); };
   speeds(SPEEDS, () => speed, x => { speed = x; }); $('time').step = STEP; const shown = () => dayNo((night.day ? night.mid : evening(night.mid))); dates(() => [shown(), 1], d => step(d - dayNo(evening(sky.nightOf(night.mid)))));
