@@ -56,7 +56,8 @@ function pic(name, redraw) {
   im.onerror = () => setTimeout(() => pics.get(name) === p && pics.delete(name), 2e4); im.src = `${FILES.figures}/${name}.webp`;
 }
 // draws the figures that are wanted: `picked` one, and if `all`, the rest behind it; gives the canvas, or nothing when there is nothing to show
-export function figures(sight, { picked, all, glow, rank, redraw }) {
+export function figures(sight, { picked, all, glow, rank, fov, redraw }) {
+  const near = Math.min(1, Math.max(0, Math.log(100 / fov) / Math.log(100 / 24)));      // 0 at the view it starts with and wider, 1 at the closest: the larger the figures get, the fainter
   const { w, h, basis: b, turn: rot } = sight;
   picked = picked && figureOf(picked); if (!picked && !all && !Object.keys(level).length) return;
   if (!where) { if (!asked) { asked = true; fetch(`${FILES.figures}/where.json`).then(r => r.json()).then(j => { where = Object.fromEntries(Object.entries(j).map(([k, m]) => [k, { m, points: points(m) }])); redraw(); }).catch(() => setTimeout(() => { asked = false; }, 2e4)); } return; }
@@ -65,7 +66,7 @@ export function figures(sight, { picked, all, glow, rank, redraw }) {
   // each one comes and goes in about a third of a second
   const now = performance.now(), step = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, Math.max(.02, (now - last) / 350)); last = now; const list = []; let moving = false;
   for (const [id, f] of Object.entries(where)) {
-    const want = id.replace(/\d/, '') === picked ? (glow ? .9 : .95) : all ? (glow ? .3 : .26) * (FAINTER[rank[id.replace(/\d/, '')]] ?? .5) : 0; if (!want && !level[id]) continue;
+    const want = id.replace(/\d/, '') === picked ? (glow ? .9 : .95) * (1 - .65 * near) : all ? (glow ? .3 : .26) * (FAINTER[rank[id.replace(/\d/, '')]] ?? .5) * (1 - .7 * near) : 0; if (!want && !level[id]) continue;
     if (!inView(f.points, rot, b, w, h)) { delete level[id]; continue; }
     const p = pic(`${id}-${look}`, redraw); if (!p) { if (!want) delete level[id]; continue; }
     const was = level[id] ?? 0, v = was + Math.sign(want - was) * Math.min(Math.abs(want - was), step); if (v !== want) moving = true; if (v) { level[id] = v; list.push([f, p, v]); } else delete level[id];

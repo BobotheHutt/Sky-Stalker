@@ -113,7 +113,7 @@ export class SkyView {
   }
   stars(rot, lim) {
     const { g, data } = this, shape = clamp((lim - 1.5) / 3, 0, 1);
-    const hot = this.picked?.con, art = shape > 0 && figures(this.sight(rot), { picked: hot, all: this.show.all, glow: this.show.glow, rank: data.rank, redraw: () => this.draw() });
+    const hot = this.picked?.con, art = shape > 0 && figures(this.sight(rot), { picked: hot, all: this.show.all, glow: this.show.glow, rank: data.rank, fov: this.fov, redraw: () => this.draw() });
     if (art) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = shape; g.drawImage(art, 0, 0, this.w, this.h); g.restore(); }
     if (shape > 0 && (this.show.lines || hot)) for (const on of [false, true]) {
       g.strokeStyle = on ? 'rgba(255,212,103,.75)' : `rgba(150,176,226,${.36 * shape})`; g.lineWidth = on ? 1.8 : 1; g.beginPath();
