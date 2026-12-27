@@ -21,7 +21,7 @@ export const far = km => { const x = miles() ? km / 1.609 : km, n = 10 ** Math.m
 export function change(o) { Object.assign(settings, o); store(); redraw(); }
 export const follows = id => settings.follow.includes(id);
 
-export let place = null, night = null, clouds = null, storm = null, station = null, rockets = null, flown = null; let usual = null, view = null, run = 0;
+export let place = null, night = null, clouds = null, storm = null, station = null, rockets = null, comets = null, flown = null; let usual = null, view = null, run = 0;
 
 /* ---- words for times: in the place's own time zone, or by the visitor's clock when no place is set, and the visitor's own 12 or 24 hours ---- */
 export const zone = () => place?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -89,9 +89,9 @@ export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const 
 /* ---- the place and the view. What belongs to the place (the worker, the night, clouds, aurora) stays when the view changes ---- */
 let turn = 0, shown = -1, ready = null, since = 0; const redraw = () => { if (shown === turn) view.draw(); };
 function settle() {
-  const me = ++run; night = clouds = usual = storm = station = rockets = null; since = Date.now(); around(); begin();
+  const me = ++run; night = clouds = usual = storm = station = rockets = comets = null; since = Date.now(); around(); begin();
   ready = (async () => { const t = place && await ask('tonight', Date.now()); if (me === run) night = t; })();
-  ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {}); flown = Promise.all([flights(me), launches(me)]);
+  ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {}); flown = Promise.all([flights(me), launches(me), tails(me)]);
 }
 async function open(y = null) {
   const me = ++turn, current = () => me === turn; shown = -1; if (!place && view.NEEDS) { view.leave?.(); return askPlace(); }
@@ -186,6 +186,16 @@ const ODDS = p => p >= .6 ? 'Good chance of seeing it if the sky is clear' : p >
 export const lift = (l, all = []) => ({ type: 'launch', live: true, title: title({ type: 'launch' }), what: what({ type: 'launch' }), gear: gear({ type: 'launch' }), here: null, ...l, id: 'rocket-launch', why: `${/^[AEIOU]/.test(l.rocket) ? 'An' : 'A'} ${esc(l.rocket)} rocket lifts off from ${esc(siteOf(l))}.`, time: l.t, from: l.t, to: l.t + 6e5, end: l.dir, start: l.dir, peak: l.t, w: { wow: l.here ? l.wow : .05, gap: 0 }, ...(l.here && { note: `About ${far(l.km)} to the ${l.dir}. ${ODDS(l.p)}` }), all });
 // the one to tell about: the most likely and striking of those that can be seen from the place, or else the next one anywhere
 export function liftoff() { const now = Date.now(), l = rockets?.list?.filter(x => x.t > now - 6e5) ?? [], mine = l.filter(x => x.here).map(x => lift(x, l)); return mine.length ? mine.map(e => [rules.pull(e.wow, (e.time - now) / DAY, 0, chanceOf(e)), e]).reduce((a, b) => b[0] > a[0] ? b : a)[1] : l.length ? lift(l[0], l) : null; }
+
+/* ---- comets: the few worth watching for, picked every day from all that NASA knows ---- */
+async function tails(me) {
+  let got; try { const d = await load1(`${DATA}/live/comets.json`, 15000); if (me !== run) return; got = { list: await ask('comets', d.comets, Date.now()), known: d.known }; } catch { got = { failed: true }; }
+  if (me === run) { comets = got; redraw(); }
+}
+const CHANCE = { eyes: 'It might get bright enough to see with just your eyes.', binoculars: 'Binoculars might show it as a small, fuzzy spot.' };
+export const comet = (c, all = []) => { const e = { type: 'comet', live: true, ...c }; return { ...e, id: 'comet', code: c.id, title: title(e), what: what(e), why: CHANCE[c.kind], gear: gear(e), peak: c.time ?? c.peak, w: { wow: c.kind === 'eyes' ? .3 : .1, gap: c.kind === 'eyes' ? 1 : 0 }, ...(c.here && { note: `Best from ${date(c.first)} to ${date(c.last)}` }), all }; };
+// the one to tell about: the most striking of those that can be looked for from the place, or else the next one
+export function tail(soon = 60) { const now = Date.now(), l = (comets?.list ?? []).filter(c => (c.last ?? c.peak) > now - DAY), near = l.filter(c => c.kind === 'eyes' && (c.first ?? c.peak) < now + soon * DAY && c.here !== false); const pool = near.length ? near : soon > 999 ? l : []; return pool.length ? comet(pool.reduce((a, b) => (b.here ? b.wow : 0) > (a.here ? a.wow : 0) ? b : a), l) : null; }
 
 /* ---- the site's settings: a small menu under the gear, one row for each, in force as soon as it is changed ---- */
 const CHOICES = () => [

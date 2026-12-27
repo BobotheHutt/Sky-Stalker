@@ -1,0 +1,39 @@
+name: Comets
+
+# The comets worth watching for, picked from every comet NASA knows (pipeline/comets.py), once a day, into the R2 bucket. A newly found one comes in by
+# itself. When anything fails, the last file stays. The Worker starts it (worker/index.js); GitHub's own schedule is only a slow reserve.
+on:
+  schedule:
+    - cron: '10 9 * * *'
+  push:
+    branches: [main]
+    paths: ['pipeline/comets.py', '.github/workflows/comets.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comets
+  cancel-in-progress: false
+
+jobs:
+  comets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: python3 pipeline/comets.py out
+      - run: npm ci
+        working-directory: worker
+      - name: Publish
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler r2 object put skystalker-data/live/comets.json --remote -y --file ../out/comets.json --content-type application/json --cache-control 'public, max-age=3600'

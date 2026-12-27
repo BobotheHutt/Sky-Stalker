@@ -3,6 +3,7 @@
 import * as A from './vendor/astronomy.js';
 import { faintest, SITES } from './events.js';
 import { along } from './station.js';
+import { stand } from './comet.js';
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const vec = (ra, dec) => [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)];
@@ -90,7 +91,7 @@ export class SkyView {
     this.sheet = null; if (this.show.clouds && this.cover && this.cover.cover >= 3) { const c = this.cover.cover / 100, thick = this.cover.thick ?? 6, w = clamp((4 - thick) / 2.5, 0, 1); this.sheet = { cover: c, thick, wispy: w, drift: this.t / 36e5 % 200 * .9, soft: .09 + .07 * w, level: [0, 1].map(k => LEVEL[k][Math.min(3999, Math.floor(c * 4000))]) }; }
     if (this.data) this.milkyWay(rot, lim); if (this.sheet) this.sheetPaint(sun, { ...B.Moon, lit: A.Illumination('Moon', time).phase_fraction }); if (this.data) this.stars(rot, lim);
     for (const k of this.up) if (k.pole) this.aurora(k); else if (k.radiant) this.radiant(k);
-    for (const k of this.marks) if (k.path) this.pass(k); else if (k.body === 'Apophis') this.rock(k);
+    for (const k of this.marks) if (k.path) this.pass(k); else if (k.body === 'Apophis') this.rock(k); else if (k.days) this.comet(k, B.Sun);
     this.wanderers(B, sun, time); this.pairs(); this.spot(); this.names(); this.land(sun); this.compass();
   }
   milkyWay(rot, lim) {
@@ -119,6 +120,12 @@ export class SkyView {
     const at = (d, a) => R.map((x, i) => x * Math.cos(d * RAD) + (e1[i] * Math.cos(a) + e2[i] * Math.sin(a)) * Math.sin(d * RAD));
     for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .3, d = 10 + (i * 37 % 23), p = this.put(at(d, a)), e = this.put(at(d + 6 + i % 4 * 2, a)); if (!p || !e) continue; const l = g.createLinearGradient(...p, ...e); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(1, `rgba(255,250,228,${this.show.real ? .4 : .95})`); g.strokeStyle = l; g.lineWidth = this.show.real ? 1 : 2; g.beginPath(); g.moveTo(...p); g.lineTo(...e); g.stroke(); }
     const p = this.put(R); if (q.alt > 0 && this.inside(p)) { if (this.show.events) this.ring(p, 13, k.label, k); this.hits.push({ p, r: 12 * RAD * this.b.s, z: 1.5, mark: k }); }
+  }
+  comet(k, sun) {                                              // a soft spot with its tail away from the Sun. How bright it will be is not known, so it is always drawn faint
+    const s = stand(k, this.t), at = s && this.sky.fixed(s.ra, s.dec, this.t); if (!at || at.alt < 1 || sun.alt > -6) return; const { g } = this, v = hor(at.az, at.alt), p = this.put(v); if (!this.inside(p, 10)) return;
+    const S = hor(sun.az, sun.alt), d = v[0] * S[0] + v[1] * S[1] + v[2] * S[2], away = unit(v.map((x, i) => x * d - S[i])), L = (k.kind === 'eyes' ? 6 : 2) * RAD, end = this.put(v.map((x, i) => x * Math.cos(L) + away[i] * Math.sin(L))), r = this.show.real ? 2 : 3;
+    if (end) { const l = g.createLinearGradient(...p, ...end); l.addColorStop(0, `rgba(214,228,255,${this.show.real ? .25 : .5})`); l.addColorStop(1, 'rgba(214,228,255,0)'); g.strokeStyle = l; g.lineWidth = r * 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(...p); g.lineTo(...end); g.stroke(); g.lineCap = 'butt'; }
+    const q = g.createRadialGradient(...p, 0, ...p, r * 3.5); q.addColorStop(0, `rgba(228,238,255,${this.show.real ? .5 : .9})`); q.addColorStop(1, 'rgba(228,238,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(...p, r * 3.5, 0, TAU); g.fill(); this.hits.push({ p, r: 20, z: 1, mark: k }); if (this.show.events) this.ring(p, 15, k.label, k);
   }
   rock(k) {                                                    // the asteroid: a point as bright as it is, and dots where it was in the last hour
     const at = m => this.sky.at('Apophis', m), now = at(this.t); if (now.alt < 1 || now.mag > 7 || this.sky.at('Sun', this.t).alt > -4) return; const { g } = this, p = this.put(hor(now.az, now.alt));

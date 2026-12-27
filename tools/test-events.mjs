@@ -1,4 +1,5 @@
 // Checks the calculations against well-known past events: node tools/test-events.mjs
+import { watch } from '../site/comet.js';
 import assert from 'node:assert/strict';
 import * as A from '../site/vendor/astronomy.js';
 import { vec, hor, turn } from '../site/sky.js';
@@ -121,6 +122,12 @@ await test('Apophis stands where NASA says it does, as bright, from five cities;
   for (const [n, lat, lon, t, az, alt, mag] of nasa) { const p = makeSky(lat, lon).at('Apophis', Date.parse(t)); assert.ok(Math.hypot((((p.az - az + 540) % 360) - 180) * Math.cos(alt * Math.PI / 180), p.alt - alt) < .15, `${n} ${t}`); assert.ok(Math.abs(p.mag - mag) < .3, `${n} ${t} ${p.mag} ${mag}`); }
   const e = world.events.find(x => x.type === 'asteroid'), at = (lat, lon) => localEvent(makeSky(lat, lon), e); assert.equal(e.id, 'asteroid-apophis-2029-04-13');
   for (const p of [[51.5, -.13], [30, 31.2], [-26.2, 28], [28.6, 77.2]]) { const o = at(...p); assert.ok(o.here && o.mag < 3.5 && o.sun < -6 && o.alt > 15); } for (const p of [[34.05, -118.24], [40.7, -74], [19.4, -99.1]]) assert.ok(!at(...p).here);
+});
+await test('Two comets people saw: NEOWISE and Tsuchinshan-ATLAS are told of where and when they were seen', () => {
+  // past-comets.json is from JPL Horizons, asked 2026-12-27, in the form pipeline/comets.py writes
+  const [neo, atlas] = JSON.parse(readFileSync(new URL('./past-comets.json', import.meta.url))), at = (lat, lon, c) => watch(makeSky(lat, lon), c, c.from), day = m => new Date(m).toISOString().slice(0, 10);
+  for (const p of [[34.05, -118.24], [51.5, -.13]]) { const n = at(...p, neo), a = at(...p, atlas); assert.ok(n.here && n.kind === 'eyes' && /north/.test(n.dir) && day(n.time) >= '2020-07-05' && day(n.time) <= '2020-07-25', JSON.stringify([n.here, n.kind, n.dir, day(n.time)])); assert.ok(a.here && a.kind === 'eyes' && a.dir === 'west' && day(a.time) >= '2024-10-12' && day(a.time) <= '2024-10-22'); }
+  assert.ok(at(34.05, -118.24, neo).wow > at(-33.9, 151.2, neo).wow, 'NEOWISE was a sight of the north');
 });
 await test('Every event has facts of its own, in both kinds of measure, with where they are from', () => {
   const all = JSON.parse(readFileSync(new URL('../site/data/events.json', import.meta.url))).events, seen = new Set();

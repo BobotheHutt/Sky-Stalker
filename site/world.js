@@ -3,6 +3,7 @@
 import { apophis, magnitude } from './apophis.js';
 import { passes } from './station.js';
 import { sight } from './launch.js';
+import { watch } from './comet.js';
 import * as A from './vendor/astronomy.js';
 import { localizer, localEvent, makeSky, covered, LOCAL, WOW } from './events.js';
 import { shadow } from './record.js';
@@ -78,6 +79,7 @@ export function everything(place, files) {
   const between = (a, b) => years(Array.from({ length: Math.max(0, Math.min(year(b + 9 * DAY), last) - Math.max(first, year(a - 9 * DAY)) + 1) }, (_, i) => Math.max(first, year(a - 9 * DAY)) + i)), named = ids => years(ids.map(yearOf).filter(Boolean));
   return {
     station: (path, now) => place ? passes(makeSky(place.lat, place.lon), path, now) : null,
+    comets: (list, now) => { const sky = place && makeSky(place.lat, place.lon); return list.map(c => watch(sky, c, now)); },
     launches: list => { const sky = place && makeSky(place.lat, place.lon); return sky ? list.map(l => sight(sky, l)) : null; },
     tonight: local.tonight, curve: local.curve,
     range: async (from, to) => { await between(from - 3 * DAY, to); return local.range(from, to); },

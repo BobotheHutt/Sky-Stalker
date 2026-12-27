@@ -1,5 +1,5 @@
 // The front page: the greatest events ahead for the whole world, then what can be seen from the visitor's place if one is set, then the rest.
-import { $, DAY, HOUR, settings, place, esc, inPlace, follows, star, storm, flyby, liftoff, ask, dayOf, inDaysOf, chanceOf, link, row, rows, tonight, range, rangeKm, unit } from './core.js';
+import { $, DAY, HOUR, settings, place, esc, inPlace, follows, star, storm, flyby, liftoff, tail, ask, dayOf, inDaysOf, chanceOf, link, row, rows, tonight, range, rangeKm, unit } from './core.js';
 import { sections } from './rank.js';
 import { art } from './art.js';
 import { hasPhoto, photo } from './photos.js';
@@ -10,7 +10,7 @@ export async function load(current) {
   const now = Date.now(), [a, b, c] = await Promise.all([ask('range', now, now + 420 * DAY), ask('ids', settings.follow), place && range() ? ask('nearby', now, now + 420 * DAY, now + 60 * DAY, rangeKm()) : []]); if (current()) { events = a; followed = b; near = new Map(c); }
 }
 export function draw() {
-  if (!events.length) return; const now = Date.now(), me = ++run, list = [...events, ...[storm?.event, flyby(), liftoff()].filter(Boolean)].map(e => { const reach = e.type === 'aurora' ? e.off && e.off.km <= rangeKm() ? e.off : null : near.get(e.id); return reach ? { ...e, reach } : e; }).filter(e => Math.max(e.time, e.peak) > now - 2 * HOUR), { big, mine, rest } = sections(list, now, { chanceOf });
+  if (!events.length) return; const now = Date.now(), me = ++run, list = [...events, ...[storm?.event, flyby(), liftoff(), tail()].filter(Boolean)].map(e => { const reach = e.type === 'aurora' ? e.off && e.off.km <= rangeKm() ? e.off : null : near.get(e.id); return reach ? { ...e, reach } : e; }).filter(e => Math.max(e.time, e.peak) > now - 2 * HOUR), { big, mine, rest } = sections(list, now, { chanceOf });
   const pic = (e, w, h) => { if (hasPhoto(e)) return photo(e, w, h, { base: FILES.photos, sizes: w > 600 ? '(max-width: 860px) 100vw, 62vw' : '(max-width: 860px) 120px, (max-width: 1200px) 48vw, 24vw', soon: w > 600, credit: true }); const l = e.live ? e : looks.get(e.id); return l ? art(l, w, h) : `<svg viewBox="0 0 ${w} ${h}"></svg>`; };
   const card = (e, lead) => `<article class="${lead ? 'lead' : 'side'}">${star(e)}<a class="pic" href="/event/${e.id}" tabindex="-1" aria-hidden="true">${lead ? pic(e, 1200, 560) : pic(e, 480, 270)}</a><div class="say"><p class="kick">${inDaysOf(e)}</p><h2>${link(e)}</h2><p class="when">${dayOf(e, true)}</p><p>${e.why}</p></div></article>`;
   const part = (name, body) => body ? `<section class="wide"><h2>${name}</h2>${body}</section>` : '';

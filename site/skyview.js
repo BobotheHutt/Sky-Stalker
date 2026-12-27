@@ -1,12 +1,13 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, comets, comet, tail, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow, few } from './events.js';
 import { SHOWERS } from './record.js';
 import { needs } from './names.js';
 import { along } from './station.js';
+import { stand } from './comet.js';
 import { SkyView, horizonColor, vec, turn } from './sky.js';
 import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face } from './timebar.js';
 import * as A from './vendor/astronomy.js';
@@ -21,7 +22,7 @@ export function enter(url) { wanted = url.get('event'); }
 export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
-  sky = makeSky(place.lat, place.lon); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
+  sky = makeSky(place.lat, place.lon); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff, comet: () => tail(9999) }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.top ?? came.time, came); else await tonight();
   try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
@@ -79,11 +80,11 @@ async function starsFrom(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(r.status); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), ra = new Uint16Array(b, 4, n), dec = new Int16Array(b, 4 + n * 2, n), mag = new Int8Array(b, 4 + n * 4, n), color = new Int8Array(b, 4 + n * 5, n), rest = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4 + n * 6))), names = new Map(rest.names);
   return { stars: Array.from({ length: n }, (_, i) => [ra[i] * 360 / 65536, dec[i] * 90 / 32767, mag[i] / 18, color[i] / 50, names.get(i)]), lines: rest.lines, cons: rest.cons };
 }
-const spotOf = (x, t) => x.path ? along(x, t) : x.star ? null : x.radiant ? sky.fixed(...x.radiant, t) : x.pole ? { az: x.pole === 'south' ? 180 : 0, alt: x.best.alt } : x.body ? sky.at(x.body, t) : null;
+const spotOf = (x, t) => x.path ? along(x, t) : x.days ? (s => s ? sky.fixed(s.ra, s.dec, t) : { alt: -90, az: 0 })(stand(x, t)) : x.star ? null : x.radiant ? sky.fixed(...x.radiant, t) : x.pole ? { az: x.pole === 'south' ? 180 : 0, alt: x.best.alt } : x.body ? sky.at(x.body, t) : null;
 function marks() {
   const out = [], taken = new Set(), same = e => Math.abs(e.night - (night.day ? sky.nightOf(night.mid) : night.mid)) < DAY / 2;
   for (const e of around) {
-    if (e.path && e.live) continue;                            // the space station comes from its own list, below
+    if ((e.path || e.days) && e.live) continue;                            // the space station comes from its own list, below
     const mine = e.id === came?.id; let k = null;
     if (e.type === 'meteor') { const d = SHOWERS[e.name]; let top = 0, best = 0; for (let m = night.from; m <= night.to; m += 3 * STEP) { const r = meteorRate(sky, d, e.peak, m); if (r > top) { top = r; best = m; } } if (top < 3 && !mine) continue; const u = uptime(m => sky.fixed(d.ra, d.dec, m), 0, -10); if (u) k = { radiant: e.radiant, ...u, best: { ...sky.fixed(d.ra, d.dec, best || u.best.m), m: best || u.best.m }, rate: top, label: `${e.name}s` }; }
     else if (e.type === 'solar') { if (night.day && same(e)) k = { bodies: ['Moon', 'Sun'], body: 'Sun', from: night.from, to: night.to, best: { ...sky.at('Sun', e.time), m: e.time }, label: e.title }; }
@@ -97,6 +98,8 @@ function marks() {
   }
   if (!night.day && storm?.event?.here && storm.news && storm.event.time > night.from - HOUR && storm.event.time < night.to) out.push({ id: 'aurora', e: storm.event, title: storm.event.title, pole: storm.event.dir, strength: storm.event.wow, from: night.from, to: night.to, best: { az: storm.event.dir === 'south' ? 180 : 0, alt: storm.event.alt, m: storm.event.time }, label: storm.event.title });
   if (!night.day) (station?.passes ?? []).filter(p => p.to > night.from && p.from < night.to).forEach((p, i) => { const e = flight(p), mine = came?.id === e.id ? p.from === came.from : !i; out.push({ id: mine ? e.id : `${e.id}-${i}`, e, title: e.title, path: p.path, from: p.from, to: p.to, best: { az: p.az, alt: p.alt, m: p.time }, label: 'Space station' }); });
+  // comets that can be looked for this night
+  if (!night.day) (comets?.list ?? []).filter(c => c.here && night.mid > c.first - DAY && night.mid < c.last + DAY).forEach((c, i) => { const e = comet(c), u = uptime(m => spotOf(c, m), 8, -9); if (u) out.push({ id: came?.code === c.id || !came && !i ? 'comet' : `comet-${i}`, e, title: e.title, days: c.days, from0: c.from, kind: c.kind, ...u, label: e.title }); });
   // rocket launches in view in this night, by the direction of the launch site
   if (!night.day) (rockets?.list ?? []).filter(l => l.here && l.path && l.sun < -4 && l.t > night.from && l.t < night.to).forEach((l, i) => { const e = lift(l), mine = came?.id === e.id ? l.t === came.t : !i, p = l.path; out.push({ id: mine ? e.id : `${e.id}-${i}`, e, title: e.title, path: p, from: p[0].m, to: p.at(-1).m, best: { az: l.az, alt: l.alt, m: l.top }, label: 'Rocket launch' }); });
   // one thing in the sky carries one mark: the rarer event on it wins, and the other stays in the list
@@ -156,7 +159,7 @@ function put(x, at) {
   card.style.left = `${clamp(X + 28 + w <= W - 12 ? X + 28 : X - 28 - w, 12, Math.max(12, W - w - 12))}px`; card.style.top = `${clamp(Y - 44, 12, Math.max(12, H - h - 12))}px`;
 }
 function pick(x, spot) {
-  if (!x) return; const e = x.e, a = x.con?.n || x.path || x.body === 'Apophis' ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], figure = x.con?.n ?? (x.star ? a.name : ''), also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
+  if (!x) return; const e = x.e, a = x.con?.n || x.path || x.days || x.body === 'Apophis' ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], figure = x.con?.n ?? (x.star ? a.name : ''), also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
   if (x.best && !night.day) facts.push(['When', `${times(x)}${e && !x.path ? `, best around ${clock(x.best.m)}` : ''}`]);
   if (p) facts.push(['Where', x.path ? course(e) : p.alt > 0 ? `Face ${direction(p.az)}` : x.from > view.t ? 'Not up yet' : 'Not up any more']); if (a.from && p?.alt > 0 && !x.radiant) facts.push(['Find it', a.from]);
   const inside = x.con ? [...new Set(list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body === 'Moon' ? 'the Moon' : y.body))] : [];

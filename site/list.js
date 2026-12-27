@@ -1,6 +1,6 @@
 // Everything in the record: search, filters and order. The worker finds the words in the record first, so only what matches has to
 // be worked out, a part at a time. The place is one more filter; the words and the order are the same without it.
-import { $, DAY, HOUR, settings, place, inPlace, follows, ask, monthOf, row, esc } from './core.js';
+import { $, DAY, HOUR, settings, place, inPlace, follows, comets, comet, flown, ask, monthOf, row, esc } from './core.js';
 import { KINDS, LIVE, plain } from './names.js';
 
 let now, f;
@@ -17,7 +17,7 @@ export async function load(current) { alive = current; ready = true; await searc
 function build() {
   const pick = (type, name, value, on, text) => `<label><input type="${type}" name="${name}" value="${value}" ${on ? 'checked' : ''}><span>${text}</span></label>`, part = (t, inner) => `<fieldset><legend>${t}</legend>${inner}</fieldset>`;
   $('view').innerHTML = `<div class="listing"><h1>All events</h1><form id="listForm" role="search"><input id="q" type="search" value="${esc(f.q)}" placeholder="Search events" aria-label="Search events" autocomplete="off" spellcheck="false"><button type="button" id="filt" aria-expanded="false" aria-controls="filters">Filters</button><div class="sort"><label>Sort <select id="by">${Object.entries(ORDERS).map(([k, [t]]) => `<option value="${k}" ${k === f.by ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button type="button" id="way"></button></div><p id="count" role="status"></p></form>
-<div id="filters">${part('When', Object.entries(PERIODS).map(([k, [t]]) => pick('radio', 'period', k, false, t)).join(''))}${part('Kinds', Object.entries(KINDS).filter(([k]) => !LIVE.includes(k)).map(([k, t]) => pick('checkbox', 'kind', k, f.kinds.has(k), t)).join(''))}${part('Interest', LEVELS.map(([n, t]) => pick('radio', 'min', n, f.min === n, t)).join(''))}${part('Only show', `${pick('checkbox', 'here', 1, f.here, '')}${pick('checkbox', 'mine', 1, f.mine, 'Following')}`)}</div>
+<div id="filters">${part('When', Object.entries(PERIODS).map(([k, [t]]) => pick('radio', 'period', k, false, t)).join(''))}${part('Kinds', Object.entries(KINDS).filter(([k]) => k === 'comet' || !LIVE.includes(k)).map(([k, t]) => pick('checkbox', 'kind', k, f.kinds.has(k), t)).join(''))}${part('Interest', LEVELS.map(([n, t]) => pick('radio', 'min', n, f.min === n, t)).join(''))}${part('Only show', `${pick('checkbox', 'here', 1, f.here, '')}${pick('checkbox', 'mine', 1, f.mine, 'Following')}`)}</div>
 <div id="matches"><div id="results"><p class="empty">Loading\u2026</p></div></div></div>`;
   const go = () => { limit = 60; search(); }; let t; $('listForm').onsubmit = ev => { ev.preventDefault(); go(); };
   $('q').oninput = () => { f.q = $('q').value.trim(); clearTimeout(t); t = setTimeout(go, 200); }; $('by').onchange = () => { f.by = $('by').value; f.up = null; limit = 60; draw(); }; $('way').onclick = () => { f.up = !(f.up ?? rising(period())); limit = 60; draw(); };
@@ -32,6 +32,8 @@ async function search() {
   draw(); let ids = (await ask('find', p === 'past' ? 0 : now - DAY, p === 'past' ? now : now + days * DAY, [...f.kinds], q.map(stem))).filter(id => !f.mine || follows(id)); if (me !== turn || !alive()) return;
   if (p === 'past') ids.reverse(); draw();
   for (let i = 0; i < ids.length; i += 40) { const part = await ask('ids', ids.slice(i, i + 40)); if (me !== turn || !alive()) return; found.push(...part.filter(e => p === 'past' ? e.time < now : Math.max(e.time, e.peak) > now - 2 * HOUR)); draw(); }
+  // comets are not in the record: they come from the day's list
+  if (f.kinds.has('comet') && p !== 'past' && !f.mine) { await flown; if (me !== turn || !alive()) return; found.push(...(comets?.list ?? []).map(c => comet(c)).filter(e => e.time < now + days * DAY && e.time > now - DAY && q.map(stem).every(w => plain(`${e.title} ${e.code} comets`).includes(w)))); }
   done = true; draw();
 }
 export function draw() {
