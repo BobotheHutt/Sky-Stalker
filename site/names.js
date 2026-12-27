@@ -39,7 +39,7 @@ export const say = e => ({
 })[e.type]();
 // what an event cannot be seen without, beyond your eyes
 export const needs = e => e.type === 'solar' ? 'Certified eclipse glasses' : '';
-export const gear = e => needs(e) || (({ meteor: 'Your eyes, and 20 minutes to get used to the dark', aurora: 'Your eyes, and a dark sky' })[e.type] ?? ({ Jupiter: 'Your eyes. Binoculars show up to four of its moons', Saturn: 'Your eyes. A small telescope shows the rings' })[e.type === 'planet' ? e.body : ''] ?? 'Just your eyes');
+export const gear = e => needs(e) || (({ meteor: 'Your eyes, and 30 minutes to get used to the dark', aurora: 'Your eyes, and a dark sky' })[e.type] ?? ({ Jupiter: 'Your eyes. Binoculars show up to four of its moons', Saturn: 'Your eyes. A small telescope shows the rings' })[e.type === 'planet' ? e.body : ''] ?? 'Just your eyes');
 export const warn = e => e.type === 'solar' ? 'Never look at the Sun without certified eclipse glasses. The only exception is totality itself, inside the path.' : '';
 // a storm by its strength, in the names NOAA gives them
 export const stormSay = kp => kp < 4 ? 'Quiet. The lights stay in the far north and far south.' : kp < 5 ? 'A little stronger than usual, but still best in the far north and far south.' : `A ${kp < 6 ? 'minor' : kp < 7 ? 'moderate' : kp < 8 ? 'strong' : 'severe'} storm. The lights could be seen ${kp < 6 ? 'a little farther' : kp < 7 ? 'farther' : 'much farther'} from the poles than usual.`;

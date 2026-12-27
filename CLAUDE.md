@@ -32,7 +32,7 @@ Read `docs/BRAINSTORM.md` next. It says which step the project is on and what ha
 
 ## Site copy
 
-- Plain wording. The test for every line: would someone say it to a friend? No measures only specialists use (Kp, degrees, "full moons apart"), and no "from here". Such numbers go in "The details" on an event's page. No slang, filler or instructions on how to use the page.
+- Plain wording. The test for every line: would someone say it to a friend? No measures only specialists use (Kp, degrees, "full moons apart"), and no "from here". Such numbers go in "The numbers" on an event's page, which is never folded away. No slang, filler or instructions on how to use the page.
 - Do not describe an experimental part as proven. No test numbers on the public site.
 - Do not add defensive statements about what the site does not do (no ads, no tracking and so on).
 
