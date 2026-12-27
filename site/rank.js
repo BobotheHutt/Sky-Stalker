@@ -13,8 +13,8 @@ export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x, a, b) 
            striking, the longer ahead it is news: half as much at 45 days for what has a wow of .7, at 25 for .3.
            The space station is never one of them, since a flyover is only news at one place
    mine    what else can be seen from the place in the next four months: how striking from here, how soon, and the chance through the clouds.
-           What can only be seen some way off (reach) is in it as far as the visitor would go
-   rest    every other event, for the whole world: how striking, how soon, how rare. When a kind of event comes again it counts for less than half as
+           What can only be seen some way off (reach) is in it as far as the visitor would go. The page takes as many as fill its columns (told)
+   rest    every other event but those, for the whole world: how striking, how soon, how rare. When a kind of event comes again it counts for less than half as
            much as the time before (again: how many times it is on the page already)
    Without a place there is no mine. */
 export const greatness = (e, now) => e.w.wow / (1 + Math.max(0, e.peak - now) / DAY / (10 + 50 * e.w.wow));
@@ -22,9 +22,11 @@ export function pull(wow, days, gap, seen = null) { const lead = 5 + 55 * wow **
 export function sections(events, now, { chanceOf = () => null } = {}) {
   const once = l => { const had = new Set(); return l.filter(e => !had.has(e.title) && had.add(e.title)); }, best = (l, f) => l.map(e => [f(e), e]).sort((a, b) => b[0] - a[0]).map(x => x[1]), days = e => (e.time - now) / DAY, byTime = (a, b) => a.time - b.time;
   const big = once(best(events.filter(e => e.type !== 'station'), e => greatness(e, now))).slice(0, 5), top = new Set(big.map(e => e.title));
-  const near = best(once(events.filter(e => !top.has(e.title) && (e.reach || e.here && e.wow > .03 && days(e) < 120)).sort(byTime)), e => pull(e.reach ? e.w.wow : e.wow, days(e), e.w.gap, e.here ? chanceOf(e) : null)), mine = near.slice(0, near.length === 6 ? 5 : 7).sort(byTime);      // as many as fill the rows
-  const used = new Set([...big, ...mine].map(e => e.id)), seen = new Map([...big, ...mine].map(e => [e.title, 1])), rest = events.filter(e => !used.has(e.id) && e.w.wow > .03).sort(byTime).map(e => { const again = seen.get(e.title) ?? 0; seen.set(e.title, again + 1); return { ...e, again }; });
-  return { big, mine, rest: best(rest, e => pull(e.w.wow, days(e), e.w.gap) * .4 ** e.again) };
+  const near = best(once(events.filter(e => !top.has(e.title) && (e.reach || e.here && e.wow > .03 && days(e) < 120)).sort(byTime)), e => pull(e.reach ? e.w.wow : e.wow, days(e), e.w.gap, e.here ? chanceOf(e) : null));
+  return { big, mine: near.slice(0, 10), rest: told => {
+    const used = new Set([...big, ...told].map(e => e.id)), seen = new Map([...big, ...told].map(e => [e.title, 1])), l = events.filter(e => !used.has(e.id) && e.w.wow > .03).sort(byTime).map(e => { const again = seen.get(e.title) ?? 0; seen.set(e.title, again + 1); return { ...e, again }; });
+    return best(l, e => pull(e.w.wow, days(e), e.w.gap) * .4 ** e.again);
+  } };
 }
 
 // The Kp at which the aurora is as likely as not at a place, by its magnetic latitude (from the pole of a simple magnet, so a few degrees off in places).

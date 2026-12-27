@@ -13,7 +13,7 @@ import { viewOf, span, everything } from '../site/world.js';
 import { passes, track, along } from '../site/station.js';
 import { facts } from '../site/facts.js';
 import { clip } from '../site/clips.js';
-import { blocks } from '../site/paper.js';
+import { typeset, columns } from '../site/paper.js';
 import { pictureOf } from '../site/photos.js';
 import { sight, reach } from '../site/launch.js';
 import { pull, sections, auroraKp, auroraAway, auroraView, stormView } from '../site/rank.js';
@@ -59,11 +59,14 @@ await test('Every eclipse path lies inside the shadow', () => { for (const e of 
 await test('The front page: the same greatest events everywhere, a section only for a place, each kind of event once', () => {
   const a = Date.parse('2026-12-27'), page = place => sections(localizer(place, world).range(a, a + 420 * DAY), a), all = page(null), la = page({ lat: 34.05, lon: -118.24 }), ids = l => l.map(e => e.id);
   assert.equal(all.big[0].id, 'solar-eclipse-2027-02-06'); assert.deepEqual(ids(all.big), ids(la.big)); assert.deepEqual(ids(all.big), ids(page({ lat: -33.9, lon: 151.2 }).big)); assert.equal(all.mine.length, 0); assert.ok(la.mine.length > 4 && la.mine.every(e => e.here && e.time < a + 120 * DAY));
-  for (const s of [all, la]) { const t = [...s.big, ...s.mine], every = [...t, ...s.rest].map(e => e.id); assert.equal(new Set(t.map(e => e.title)).size, t.length); assert.equal(new Set(every).size, every.length); assert.ok(s.rest.length > 45); }
-  // laid out: every story once and in a whole block, and no picture twice
-  for (const place of [null, { lat: 34.05, lon: -118.24 }, { lat: 69.6, lon: 19 }, { lat: -33.9, lon: 151.2 }]) { const s = page(place), used = new Set(s.big.map(pictureOf)), l = [...blocks(s.mine, used, s.mine.length === 5 ? ['mid'] : ['left'], pictureOf), ...blocks(s.rest, used, ['mid', 'right', 'mid', 'left'], pictureOf)], told = l.flatMap(b => [b.lead, ...b.rest].filter(Boolean)), pics = [...s.big, ...l.map(b => b.lead).filter(Boolean)].map(pictureOf).filter(Boolean);
-    assert.deepEqual(new Set(told.map(e => e.id)), new Set([...s.mine, ...s.rest].map(e => e.id))); assert.equal(told.length, s.mine.length + s.rest.length); assert.equal(new Set(pics).size, pics.length, pics.join()); assert.ok(pics.length > 9); for (const b of l) assert.ok(!b.lead || b.rest.length === (b.kind === 'mid' ? 4 : 3)); }
-
+  for (const s of [all, la]) { const t = [...s.big, ...s.mine], every = [...t, ...s.rest(s.mine)].map(e => e.id); assert.equal(new Set(t.map(e => e.title)).size, t.length); assert.equal(new Set(every).size, every.length); assert.ok(s.rest(s.mine).length > 45); }
+  // laid out at any width: every story once, no picture twice, and hardly anything blank. How high a story is goes by the letters in it
+  for (const width of [340, 720, 1232, 1763, 2400]) for (const place of [null, { lat: 34.05, lon: -118.24 }, { lat: 69.6, lon: 19 }]) {
+    const s = page(place), used = new Set(s.big.map(pictureOf)), top = [...used].filter(Boolean).length, list = s.rest([]), cols = columns(width), one = (width - 40 * (cols - 1)) / cols, high = e => 45 + 24 * Math.ceil(clip(e, false, e.again).length * 7.6 / (one - 72)), foot = (e, n) => 100 + 27 * Math.ceil(clip(e).length * 8.5 / (one * n));
+    const t = typeset({ list, used, width, gap: 40, high, foot, pictureOf }), told = [], pics = []; let blank = 0, area = 0;
+    for (let b; (b = t.next());) { told.push(...[b.lead, ...b.parts.flat()].filter(Boolean)); if (b.lead) pics.push(pictureOf(b.lead)); if (cols === 1 || !t.left()) continue; const h = b.parts.map(l => l.reduce((q, e) => q + high(e), 0) + 41 * (l.length - 1)), full = Math.max(...h); blank = Math.max(blank, ...b.pad); area++; if (b.lead) assert.ok(Math.abs(b.picture + foot(b.lead, b.span) - full) <= 1); }
+    assert.deepEqual(new Set(told.map(e => e.id)), new Set(list.map(e => e.id))); assert.equal(told.length, list.length); assert.equal(new Set(pics).size, pics.length); assert.ok(pics.length + top > 9, `${width} ${pics.length}`); assert.ok(blank <= 45, `${width}: ${blank} px blank between two stories`);
+  }
 });
 await test('One set of words for an event, whatever the place, and none of them about a place', () => {
   const a = Date.parse('2027-01-01'), of = p => new Map(localizer(p, world).range(a, a + 400 * DAY).map(e => [e.id, [e.title, e.what, e.why, e.gear, e.warn].join('|')])), none = of(null);
