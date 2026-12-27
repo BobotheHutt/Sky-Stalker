@@ -53,11 +53,13 @@ export const link = (e, text = e.title) => `<a href="/event/${e.id}">${text}</a>
 export const lower = s => s.replace(/^(In|Today|Tomorrow|Yesterday)/, w => w.toLowerCase());
 // the place inside a sentence: in Denver, near Denver
 export const inPlace = () => /^Near /.test(place.name) ? `near ${esc(place.name.slice(5))}` : `in ${esc(place.name)}`;
+// follow an event, at the upper right of it wherever it is listed: an outline, and solid once followed. News of the coming days has nothing to follow
+export const star = e => e.live ? '' : `<button type="button" class="star" data-follow="${e.id}" aria-pressed="${follows(e.id)}" aria-label="Follow ${e.title}" title="${follows(e.id) ? 'Following' : 'Follow'}">${starIcon(follows(e.id))}</button>`;
 // one event in a list: the date and words everyone gets, and under them, in gray, what is particular to the visitor's place
 export function row(e, { local: show = true, say = false } = {}) {
   const local = !show ? '' : e.here ? [`${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`, e.note, skiesOf(e)].filter(Boolean).join('. ') + '.' : say && e.here === false && !e.reach ? `Not visible ${inPlace()}.` : '';
-  const off = show && e.reach ? `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.` : '', meta = [follows(e.id) ? 'Following.' : '', local, off].filter(Boolean).join(' ');
-  return `<li><p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
+  const off = show && e.reach ? `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.` : '', meta = [local, off].filter(Boolean).join(' ');
+  return `<li>${star(e)}<p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
 }
 export const rows = l => `<ul class="rows">${l.join('')}</ul>`;
 
@@ -283,5 +285,6 @@ $('geo').onclick = () => {
 };
 document.addEventListener('click', ev => {
   const d = ev.target.closest?.('dialog'); if (ev.target.closest?.('[data-close]') || (ev.target === d && d.open)) d.close();
-  const f = ev.target.closest?.('[data-follow]')?.dataset.follow; if (f) change({ follow: follows(f) ? settings.follow.filter(x => x !== f) : [...settings.follow, f] });
+  const b = ev.target.closest?.('[data-follow]'), f = b?.dataset.follow; if (!f) return; const same = () => [...document.querySelectorAll(`[data-follow="${f}"]`)], n = same().indexOf(b);
+  change({ follow: follows(f) ? settings.follow.filter(x => x !== f) : [...settings.follow, f] }); same().at(Math.min(n, same().length - 1))?.focus({ preventScroll: true });
 });

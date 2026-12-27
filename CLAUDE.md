@@ -34,6 +34,7 @@ Read `docs/BRAINSTORM.md` next. It says which step the project is on and what ha
 
 - Plain wording. The test for every line: would someone say it to a friend? No measures only specialists use (Kp, degrees, "full moons apart"), and no "from here". Such numbers go in "The numbers" on an event's page, which is never folded away. No slang, filler or instructions on how to use the page.
 - Do not describe an experimental part as proven. No test numbers on the public site.
+- Never suggest that any moment of a solar eclipse is safe to watch without eclipse glasses, totality included (owner, 2026-12-27).
 - Do not add defensive statements about what the site does not do (no ads, no tracking and so on).
 
 ## Practical
