@@ -92,7 +92,7 @@ export class SkyView {
     if (this.data) this.milkyWay(rot, lim); if (this.sheet) this.sheetPaint(sun, { ...B.Moon, lit: A.Illumination('Moon', time).phase_fraction }); if (this.data) this.stars(rot, lim);
     for (const k of this.up) if (k.pole) this.aurora(k); else if (k.radiant) this.radiant(k);
     for (const k of this.marks) if (k.path) this.pass(k); else if (k.body === 'Apophis') this.rock(k); else if (k.days) this.comet(k, B.Sun);
-    this.wanderers(B, sun, time); this.pairs(); this.spot(); this.names(); this.land(sun); this.compass();
+    this.wanderers(B, sun, time); this.pairs(); this.spot(); this.names(); this.land(sun); this.compass(); this.turned?.(this.az, WINDS[Math.round(this.az / 45) % 8]);
   }
   milkyWay(rot, lim) {
     const a = clamp((lim - 4.9) / 1.5, 0, 1); if (!a) return; const { g } = this; this.gal ??= Array.from({ length: 180 }, (_, i) => { const l = i * 2, b = 3 * Math.sin(i * 2.4), m = A.Rotation_GAL_EQJ().rot, near = Math.cos(l * RAD); return { v: turn(m, vec(l, b)), k: .5 + .5 * Math.max(0, near) + .12 * Math.sin(i * 1.7), r: 7 + 5 * Math.max(0, near) }; });
