@@ -89,6 +89,7 @@ function marks() {
     else if (e.type === 'solar') { if (night.day && same(e)) k = { bodies: ['Moon', 'Sun'], body: 'Sun', from: night.from, to: night.to, best: { ...sky.at('Sun', e.time), m: e.time }, label: e.title }; }
     else if (night.day) continue;
     else if (e.type === 'planet') { if (Math.abs(e.night - night.mid) > 21 * DAY && !mine) continue; const u = uptime(m => sky.at(e.body, m), 4); if (u) k = { bodies: [e.body], body: e.body, ...u, label: `${e.body}, at its best` }; }
+    else if (e.type === 'asteroid') { if (same(e) && e.window) k = { bodies: ['Apophis'], body: 'Apophis', from: e.window[0], to: e.window[1], best: { ...sky.at('Apophis', e.time), m: e.time }, label: 'Apophis' }; }      // while it is bright enough for the eye
     else if (same(e)) { const b = e.type === 'pair' ? [e.x, e.y] : ['Moon'], u = uptime(m => { const p = b.map(x => sky.at(x, m)); return p.reduce((a, q) => q.alt < a.alt ? q : a); }, 2, -4); if (u) k = { bodies: b, body: b[b.length - 1], ...u, best: { ...sky.at(b[b.length - 1], e.time), m: e.time }, label: e.title }; }
     if (k && same(e) && !night.day) Object.assign(k, { from: Math.min(k.from, e.time), to: Math.max(k.to, e.time), best: { alt: e.alt, az: e.az, m: e.time }, ...(e.rate && { rate: e.rate }) });      // on its own night the event's own time and numbers, as on its page
     if (k && e.type === 'lunar') { const h = (e.half[1] || e.half[0]) * MIN; k.from = Math.max(k.from, e.peak - h); k.to = Math.min(k.to, e.peak + h); }      // the eclipse, not the whole night of the Moon
@@ -155,7 +156,7 @@ function put(x, at) {
   card.style.left = `${clamp(X + 28 + w <= W - 12 ? X + 28 : X - 28 - w, 12, Math.max(12, W - w - 12))}px`; card.style.top = `${clamp(Y - 44, 12, Math.max(12, H - h - 12))}px`;
 }
 function pick(x, spot) {
-  if (!x) return; const e = x.e, a = x.con?.n || x.path ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], figure = x.con?.n ?? (x.star ? a.name : ''), also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
+  if (!x) return; const e = x.e, a = x.con?.n || x.path || x.body === 'Apophis' ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], figure = x.con?.n ?? (x.star ? a.name : ''), also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
   if (x.best && !night.day) facts.push(['When', `${times(x)}${e && !x.path ? `, best around ${clock(x.best.m)}` : ''}`]);
   if (p) facts.push(['Where', x.path ? course(e) : p.alt > 0 ? `Face ${direction(p.az)}` : x.from > view.t ? 'Not up yet' : 'Not up any more']); if (a.from && p?.alt > 0 && !x.radiant) facts.push(['Find it', a.from]);
   const inside = x.con ? [...new Set(list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body === 'Moon' ? 'the Moon' : y.body))] : [];

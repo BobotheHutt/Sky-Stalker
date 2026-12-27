@@ -1,5 +1,6 @@
 // Events seen from the whole Earth: when each is under way somewhere, how good the view is from everywhere, and an eclipse's path.
 // The view from a point is the same calculation as on every other page (LOCAL in events.js), on a faster sky good enough to shade a map.
+import { apophis, magnitude } from './apophis.js';
 import { passes } from './station.js';
 import { sight } from './launch.js';
 import * as A from './vendor/astronomy.js';
@@ -14,7 +15,7 @@ const T = m => A.MakeTime(new Date(m)), dot = (a, b) => a[0] * b[0] + a[1] * b[1
 // where a body is from the middle of the Earth, in km, in directions fixed to the ground: x to 0 N 0 E, y to 90 E, z to the north pole
 const kept = new Map();
 export function fixed(body, m) {
-  const k = body + m, hit = kept.get(k); if (hit) return hit; const t = T(m), v = A.RotateVector(A.Rotation_EQJ_EQD(t), A.GeoVector(body, t, true)), g = A.SiderealTime(t) * 15 * RAD, c = Math.cos(g) * A.KM_PER_AU, s = Math.sin(g) * A.KM_PER_AU, out = [v.x * c + v.y * s, v.y * c - v.x * s, v.z * A.KM_PER_AU];
+  const k = body + m, hit = kept.get(k); if (hit) return hit; const t = T(m), rock = body === 'Apophis' && (apophis(m) ?? [1e9, 0, 0]).map(x => x / A.KM_PER_AU), v = A.RotateVector(A.Rotation_EQJ_EQD(t), rock ? new A.Vector(...rock, t) : A.GeoVector(body, t, true)), g = A.SiderealTime(t) * 15 * RAD, c = Math.cos(g) * A.KM_PER_AU, s = Math.sin(g) * A.KM_PER_AU, out = [v.x * c + v.y * s, v.y * c - v.x * s, v.z * A.KM_PER_AU];
   if (kept.size > 150000) kept.clear(); kept.set(k, out); return out;
 }
 const upAt = (lat, lon) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)];
@@ -23,7 +24,7 @@ function ground(lat, lon) { const n = upAt(lat, lon), N = RE / Math.sqrt(1 - (1 
 function quickSky(lat, lon) {
   const n = upAt(lat, lon), p = ground(lat, lon), e = [-Math.sin(lon * RAD), Math.cos(lon * RAD), 0], north = [-n[2] * Math.cos(lon * RAD), -n[2] * Math.sin(lon * RAD), Math.cos(lat * RAD)], off = -lon / 360 * DAY;
   const look = (v, km) => { const alt = Math.asin(clamp(dot(v, n) / km, -1, 1)) / RAD; return { alt: alt + (alt > -2 ? A.Refraction('normal', alt) : 0), az: (Math.atan2(dot(v, e), dot(v, north)) / RAD + 360) % 360, km }; };
-  const at = (b, m) => { const v = sub(fixed(b, m), p); return look(v, len(v)); };
+  const at = (b, m) => { const v = sub(fixed(b, m), p), o = look(v, len(v)); if (b === 'Apophis') o.mag = apophis(m) ? magnitude(v, sub(fixed(Body.Sun, m), p)) : 99; return o; };
   return { quick: true, lat, lon, at, fixed: (ra, dec, m) => { const h = ra * RAD - A.SiderealTime(T(m)) * 15 * RAD, c = Math.cos(dec * RAD); return look([c * Math.cos(h), c * Math.sin(h), Math.sin(dec * RAD)], 1); },
     nightOf: m => Math.round((m - off) / DAY) * DAY + off, sep: (a, b, m) => { const u = sub(fixed(a, m), p), v = sub(fixed(b, m), p); return Math.acos(clamp(dot(u, v) / len(u) / len(v), -1, 1)) / RAD; } };
 }
@@ -63,6 +64,7 @@ export function span(e) {
     let a = e.peak, b = e.peak; while (touches(a - 2 * MIN)) a -= 2 * MIN; while (touches(b + 2 * MIN)) b += 2 * MIN; return [a, b];
   }
   if (e.type === 'lunar') { const h = (e.half[1] || e.half[0]) * MIN; return [e.peak - h, e.peak + h]; }
+  if (e.type === 'asteroid') return [e.peak - 9 * HOUR, e.peak + 2 * HOUR];     // while it is bright enough for the eye
   const h = { meteor: 12, planet: 12, pair: 6, moon: 6 }[e.type] * HOUR; return [e.peak - h, e.peak + h];
 }
 

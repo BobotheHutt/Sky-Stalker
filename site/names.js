@@ -2,20 +2,20 @@
 // place calculations all take their words from here.
 import { count } from './rank.js';
 
-export const KINDS = { solar: 'Solar eclipses', lunar: 'Lunar eclipses', meteor: 'Meteor showers', planet: 'Planets', pair: 'Close pairs', moon: 'Full moons', aurora: 'Aurora', station: 'Space station', launch: 'Rocket launches' };
+export const KINDS = { solar: 'Solar eclipses', lunar: 'Lunar eclipses', meteor: 'Meteor showers', planet: 'Planets', pair: 'Close pairs', asteroid: 'Asteroids', moon: 'Full moons', aurora: 'Aurora', station: 'Space station', launch: 'Rocket launches' };
 // the kinds that are news of the coming days and not in the record of events
 export const LIVE = ['aurora', 'station', 'launch'];
 const the = b => b === 'Moon' ? 'the Moon' : b, cap = s => s[0].toUpperCase() + s.slice(1), side = e => e.side === 'evening' ? 'after sunset' : 'before sunrise';
 const NAMES = ['Wolf', 'Snow', 'Worm', 'Pink', 'Flower', 'Strawberry', 'Buck', 'Sturgeon', 'Corn', 'Hunter\u2019s', 'Beaver', 'Cold'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // the id a new event gets, from what it is and the day of its peak. It is its page's address, so it stays as it is in the record for good, also
 // when the date is corrected later (tools/build-events.mjs)
-export const idOf = e => `${{ solar: 'solar-eclipse', lunar: 'lunar-eclipse', moon: 'full-moon', planet: e.body, pair: `${e.x}-${e.y}`, meteor: `${e.name}s` }[e.type]}-${new Date(e.peak).toISOString().slice(0, 10)}`.toLowerCase().replace(/ /g, '-');
+export const idOf = e => `${{ solar: 'solar-eclipse', lunar: 'lunar-eclipse', moon: 'full-moon', planet: e.body, pair: `${e.x}-${e.y}`, asteroid: `asteroid-${e.name}`, meteor: `${e.name}s` }[e.type]}-${new Date(e.peak).toISOString().slice(0, 10)}`.toLowerCase().replace(/ /g, '-');
 export const yearOf = id => +id.match(/-(\d{4})-\d\d-\d\d$/)?.[1];
 export const nearness = e => 384400 / e.km - 1;               // how much wider than average a full moon looks
 export const isBig = e => nearness(e) > .06;
 export const title = e => ({
   solar: () => `${{ total: 'Total', annular: 'Annular' }[e.kind] ?? 'Partial'} solar eclipse`, lunar: () => `${cap(e.kind)} lunar eclipse`, meteor: () => `${e.name} meteor shower`,
-  planet: () => `${e.body} at its best${e.side ? ` ${side(e)}` : ''}`, pair: () => `${cap(the(e.x))} next to ${e.y}`, moon: () => e.blue ? 'Blue Moon' : isBig(e) ? 'Supermoon' : 'Full Moon', aurora: () => 'Aurora', station: () => 'Space station flyover', launch: () => 'Rocket launch',
+  planet: () => `${e.body} at its best${e.side ? ` ${side(e)}` : ''}`, pair: () => `${cap(the(e.x))} next to ${e.y}`, moon: () => e.blue ? 'Blue Moon' : isBig(e) ? 'Supermoon' : 'Full Moon', asteroid: () => `Asteroid ${e.name} flies past Earth`, aurora: () => 'Aurora', station: () => 'Space station flyover', launch: () => 'Rocket launch',
 })[e.type]();
 export const what = (e, month = new Date(e.peak).getUTCMonth()) => ({
   solar: () => e.kind === 'total' ? 'The Moon covers the Sun completely along a narrow path across the Earth.' : e.kind === 'annular' ? 'The Moon leaves a bright ring of Sun showing along a narrow path across the Earth.' : 'The Moon covers part of the Sun.',
@@ -24,6 +24,7 @@ export const what = (e, month = new Date(e.peak).getUTCMonth()) => ({
   planet: () => e.side ? `${e.body} is at its farthest from the Sun in the sky, so it stays up longest ${side(e)}.` : `Earth passes between ${e.body} and the Sun, so ${e.body} is close, bright and up all night.`,
   pair: () => e.x === 'Moon' ? `The bright light near the Moon is ${e.y}.` : 'They only look close. In space they are millions of miles apart.',
   moon: () => e.blue ? 'An extra full moon in the season. It is not really blue.' : isBig(e) ? 'A full moon while the Moon is closest to Earth, so it looks a little bigger.' : `The full moon of ${MONTHS[month]}, called the ${NAMES[month]} Moon in North American tradition.`,
+  asteroid: () => 'It will miss us, but it comes closer than many satellites.',
   aurora: () => 'The northern and southern lights. Storms from the Sun bring them farther from the poles.',
   station: () => 'The International Space Station goes around the Earth about every 90 minutes, with a crew on board.',
   launch: () => 'From far away it looks like a bright light climbing the sky. Near sunrise or sunset its trail can glow.',
@@ -35,7 +36,7 @@ export const say = e => ({
   solar: () => e.kind === 'total' ? `The Moon completely covers the Sun along a narrow path ${across(e)}.` : e.kind === 'annular' ? `A ring of Sun shows around the Moon along a narrow path ${across(e)}.` : 'The Moon covers part of the Sun.',
   lunar: () => what(e), meteor: () => `Up to ${count(e.w.rate)} an hour, away from city lights.`,
   planet: () => ({ Mercury: 'It stays low, so find a spot with nothing in the way.', Venus: 'It outshines every star and planet. The weeks on either side are nearly as good.', Mars: 'A steady orange light. Mars comes around like this only about every 26 months.', Jupiter: 'It is brighter than any star. The weeks on either side are nearly as good.', Saturn: 'A steady yellow light. The weeks on either side are nearly as good.' })[e.body],
-  pair: () => e.x === 'Moon' ? what(e) : `Two planets, ${e.sep < .35 ? 'almost touching' : e.sep < 1.1 ? 'very close together' : 'close together'}.`, moon: () => what(e), aurora: () => e.why, station: () => 'A bright, steady light that crosses the sky in a few minutes.', launch: () => e.why ?? '',
+  pair: () => e.x === 'Moon' ? what(e) : `Two planets, ${e.sep < .35 ? 'almost touching' : e.sep < 1.1 ? 'very close together' : 'close together'}.`, moon: () => what(e), asteroid: () => 'It looks like a star slowly crossing the sky.', aurora: () => e.why, station: () => 'A bright, steady light that crosses the sky in a few minutes.', launch: () => e.why ?? '',
 })[e.type]();
 // what an event cannot be seen without, beyond your eyes
 export const needs = e => e.type === 'solar' ? 'Certified eclipse glasses' : '';

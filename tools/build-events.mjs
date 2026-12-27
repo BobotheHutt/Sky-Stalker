@@ -4,9 +4,12 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { record } from '../site/record.js';
+import { CLOSEST } from '../site/apophis.js';
 import { idOf } from '../site/names.js';
 const cities = createRequire(resolve(process.argv[2]) + '/x.js')('all-the-cities').filter(c => c.population > 1e5), RAD = Math.PI / 180;
 const from = Date.UTC(+(process.argv[3] ?? 2026), process.argv[3] ? 0 : 11, 1), to = Date.UTC(+(process.argv[4] ?? 2042), 0, 1), events = record(from, to);
+// and what does not repeat: an asteroid that the eye can see, from site/apophis.js
+if (CLOSEST >= from && CLOSEST < to) { const a = { type: 'asteroid', peak: CLOSEST, name: 'Apophis' }; events.push({ id: idOf(a), ...a }); events.sort((a, b) => a.peak - b.peak); }
 const city = (la, lo, most) => {                               // the nearest city of 100,000, if there is one within reach
   let best = null, d = most; for (const c of cities) { const [lon, lat] = c.loc.coordinates; if (Math.abs(lat - la) * 111 > d) continue; const k = 6371 * Math.acos(Math.min(1, Math.sin(lat * RAD) * Math.sin(la * RAD) + Math.cos(lat * RAD) * Math.cos(la * RAD) * Math.cos((lon - lo) * RAD))); if (k < d) { d = k; best = c; } }
   return best && [best.name, best.country];

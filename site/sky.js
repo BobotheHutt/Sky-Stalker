@@ -90,7 +90,7 @@ export class SkyView {
     this.sheet = null; if (this.show.clouds && this.cover && this.cover.cover >= 3) { const c = this.cover.cover / 100, thick = this.cover.thick ?? 6, w = clamp((4 - thick) / 2.5, 0, 1); this.sheet = { cover: c, thick, wispy: w, drift: this.t / 36e5 % 200 * .9, soft: .09 + .07 * w, level: [0, 1].map(k => LEVEL[k][Math.min(3999, Math.floor(c * 4000))]) }; }
     if (this.data) this.milkyWay(rot, lim); if (this.sheet) this.sheetPaint(sun, { ...B.Moon, lit: A.Illumination('Moon', time).phase_fraction }); if (this.data) this.stars(rot, lim);
     for (const k of this.up) if (k.pole) this.aurora(k); else if (k.radiant) this.radiant(k);
-    for (const k of this.marks) if (k.path) this.pass(k);
+    for (const k of this.marks) if (k.path) this.pass(k); else if (k.body === 'Apophis') this.rock(k);
     this.wanderers(B, sun, time); this.pairs(); this.spot(); this.names(); this.land(sun); this.compass();
   }
   milkyWay(rot, lim) {
@@ -119,6 +119,11 @@ export class SkyView {
     const at = (d, a) => R.map((x, i) => x * Math.cos(d * RAD) + (e1[i] * Math.cos(a) + e2[i] * Math.sin(a)) * Math.sin(d * RAD));
     for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .3, d = 10 + (i * 37 % 23), p = this.put(at(d, a)), e = this.put(at(d + 6 + i % 4 * 2, a)); if (!p || !e) continue; const l = g.createLinearGradient(...p, ...e); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(1, `rgba(255,250,228,${this.show.real ? .4 : .95})`); g.strokeStyle = l; g.lineWidth = this.show.real ? 1 : 2; g.beginPath(); g.moveTo(...p); g.lineTo(...e); g.stroke(); }
     const p = this.put(R); if (q.alt > 0 && this.inside(p)) { if (this.show.events) this.ring(p, 13, k.label, k); this.hits.push({ p, r: 12 * RAD * this.b.s, z: 1.5, mark: k }); }
+  }
+  rock(k) {                                                    // the asteroid: a point as bright as it is, and dots where it was in the last hour
+    const at = m => this.sky.at('Apophis', m), now = at(this.t); if (now.alt < 1 || now.mag > 7 || this.sky.at('Sun', this.t).alt > -4) return; const { g } = this, p = this.put(hor(now.az, now.alt));
+    if (this.show.events) { g.fillStyle = 'rgba(255,212,103,.85)'; for (let n = 1; n <= 12; n++) { const s = at(this.t - n * 3e5), q = s.alt > 1 && s.mag < 7 && this.put(hor(s.az, s.alt)); if (this.inside(q)) { g.beginPath(); g.arc(...q, 1.9, 0, TAU); g.fill(); } } }
+    if (!this.inside(p, 10)) return; const e = point(now.mag, 1.4), r = e.r * (this.show.real ? 1 : 1.5); g.globalAlpha = this.show.real ? e.a : 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(...p, r, 0, TAU); g.fill(); g.globalAlpha = 1; this.hits.push({ p, r: 20, z: 1, mark: k }); if (this.show.events) this.ring(p, r + 8, k.label, k);
   }
   pass(k) {                                                    // the space station: its way across, shown from a little before to a little after, and the light itself while it is up
     if (this.t < k.from - 12e5 || this.t > k.to + 12e5) return; const { g } = this;

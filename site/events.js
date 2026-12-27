@@ -5,6 +5,7 @@
 //   wow    how striking it is from here, 0 to 1 (e.w.wow is the same where it is best)
 //   note   what is particular to this place, if anything: how much of the Sun is covered here, how many meteors
 // The words (title, what, why, gear) come from names.js and are the same for everyone.
+import { apophis, magnitude } from './apophis.js';
 import * as A from './vendor/astronomy.js';
 import { SHOWERS } from './record.js';
 import { direction, clamp, ease, count, UP } from './rank.js';
@@ -21,10 +22,16 @@ export function makeSky(lat, lon) {
   const memo = new Map();
   const spot = (body, t) => {                               // where a body stands, with refraction
     const k = body + t.getTime(), hit = memo.get(k); if (hit) return hit;
+    if (body === 'Apophis') { const v = rock(t); memo.set(k, v); return v; }
     const at = A.MakeTime(t), q = A.Equator(body, at, obs, true, true), h = A.Horizon(at, obs, q.ra, q.dec, 'normal');
     const v = { alt: h.altitude, az: h.azimuth, vec: q.vec, km: q.dist * A.KM_PER_AU };
     if (memo.size > 60000) memo.clear();
     memo.set(k, v); return v;
+  };
+  // the asteroid is so close that it stands elsewhere among the stars from every place, so it is worked out from the place itself
+  const rock = t => {
+    const a = apophis(t.getTime()); if (!a) return { alt: -90, az: 0, vec: new A.Vector(1, 0, 0, A.MakeTime(t)), km: 1e9, mag: 99 }; const at = A.MakeTime(t), o = A.ObserverVector(at, obs, false), K = A.KM_PER_AU, v = new A.Vector(a[0] / K - o.x, a[1] / K - o.y, a[2] / K - o.z, at), s = A.GeoVector(Body.Sun, at, false), h = A.HorizonFromVector(A.RotateVector(A.Rotation_EQJ_HOR(at, obs), v), 'normal'), km = v.Length() * K;
+    return { alt: h.lat, az: h.lon, vec: v, km, mag: magnitude([v.x * K, v.y * K, v.z * K], [(s.x - o.x) * K, (s.y - o.y) * K, (s.z - o.z) * K]) };
   };
   const at = (body, m) => spot(body, new Date(m));
   const fixed = (ra, dec, m) => { const h = A.Horizon(T(m), obs, ra / 15, dec, 'normal'); return { alt: h.altitude, az: h.azimuth }; };
@@ -129,6 +136,15 @@ export const LOCAL = {
     };
   },
 };
+// how well a star-like thing shows: its brightness less what the air takes from it low in the sky, and against moonlight and twilight
+export const shown = (sky, p, m) => p.mag + .2 * (1 / Math.sin(Math.max(3, p.alt) * RAD) - 1) + Math.max(0, 6.3 - faintest(sky, m));
+Object.assign(LOCAL, {
+  asteroid(sky, e) {
+    let best = 99, time = null, a = null, z = null; for (let m = e.peak - 21 * 60 * MIN; m <= e.peak + 12 * 60 * MIN; m += 10 * MIN) { const p = sky.at('Apophis', m); if (p.alt < 8 || p.mag > 8 || sky.at(Body.Sun, m).alt > -6) continue; const f = shown(sky, p, m); if (f < 6.3) { a ??= m; z = m; } if (f < best) { best = f; time = m; } }
+    const here = best < 6.3, t = time ?? e.peak; return { body: 'Apophis', time: t, here, wow: here ? .7 * ease(6.3 - best, 0, 3) : 0, ...(here && { mag: Math.round(sky.at('Apophis', t).mag * 10) / 10, window: [a, z] }),
+      note: !here ? '' : best < 4.2 ? 'You can see it move among the stars' : best < 5.3 ? 'You can see it if you are away from city lights' : 'Only just, and only from a very dark place' };
+  },
+});
 // what a small telescope shows: the lit part, Saturn's rings and Jupiter's four large moons, all at the moment itself
 function looks(b, m) {
   const i = A.Illumination(b, T(m)), o = { lit: i.phase_fraction }; if (b === Body.Saturn) o.ring = i.ring_tilt;

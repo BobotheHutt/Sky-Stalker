@@ -5,7 +5,7 @@ const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t)), rgb = 
 const SKY = [[-18, [7, 11, 26], [24, 34, 62]], [-12, [11, 18, 44], [44, 56, 98]], [-6, [24, 38, 84], [150, 104, 122]], [0, [58, 92, 152], [232, 164, 112]], [10, [70, 124, 188], [172, 204, 224]]];
 function sky(sun) { const s = clamp(sun, -18, 10); let i = 1; while (SKY[i][0] < s) i++; const t = (s - SKY[i - 1][0]) / (SKY[i][0] - SKY[i - 1][0]); return [1, 2].map(k => mix(SKY[i - 1][k], SKY[i][k], t)); }
 const seeded = n => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; }, seedOf = id => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
-const TINT = { Mercury: '#d9cfc4', Venus: '#fff8dc', Mars: '#ff9d6c', Jupiter: '#ffe9c4', Saturn: '#f3d99c' };
+const TINT = { Mercury: '#d9cfc4', Venus: '#fff8dc', Mars: '#ff9d6c', Jupiter: '#ffe9c4', Saturn: '#f3d99c', Apophis: '#ffffff' };
 let uid = 0;
 
 // a soft glow that fades to nothing
@@ -48,6 +48,7 @@ ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><p
     }
     return `<g fill="#fff3cf">${out}</g>`;
   },
+  asteroid(e, W, H, id) { const x = W * .6, y = H * .36; return `<linearGradient id="${id}t"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".55"/></linearGradient><path d="M${f(W * .26)} ${f(H * .56)}L${f(x)} ${f(y)}" stroke="url(#${id}t)" stroke-width="${f(H * .006)}" stroke-dasharray="${f(H * .012)} ${f(H * .02)}" stroke-linecap="round"/>${dot(x, y, H * .011, '#ffffff')}`; },
   station(e, W, H, id) {                                       // a long exposure: the light's way across, brightest at its end
     const y = H * (.8 - .62 * clamp(e.alt ?? 60, 15, 90) / 90), x = W * .72; return `<linearGradient id="${id}t"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><path d="M${f(W * .06)} ${f(H * .78)}Q${f(W * .36)} ${f(y - H * .12)} ${f(x)} ${f(y)}" stroke="url(#${id}t)" stroke-width="${f(H * .011)}" fill="none" stroke-linecap="round"/>${dot(x, y, H * .015, '#ffffff')}`;
   },
@@ -60,7 +61,7 @@ ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><p
 const SAYS = {
   solar: e => e.kind === 'total' ? 'The Sun as it looks inside the path' : e.kind === 'annular' ? 'The ring of Sun, inside the path' : 'The Sun where the most of it is covered',
   lunar: () => 'The Moon at its darkest', moon: () => 'The full moon soon after it rises', pair: e => e.x === 'Moon' ? 'The Moon and planet as they will look' : 'The two planets as they will look',
-  planet: e => `${e.body} by eye, and in a small telescope`, meteor: () => 'One streak for each meteor in an hour, where it is best', aurora: () => 'Illustration', station: () => 'The path of the light across the sky',
+  planet: e => `${e.body} by eye, and in a small telescope`, meteor: () => 'One streak for each meteor in an hour, where it is best', aurora: () => 'Illustration', station: () => 'The path of the light across the sky', asteroid: () => 'A point of light on the move',
 };
 export const caption = e => e.type === 'pair' && e.apart < .45 ? 'The two at their closest' : SAYS[e.type](e);
 
@@ -75,7 +76,7 @@ const POINTS = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest',
 export function spot(e) {
   const W = 600, H = 330, G = 268, id = `s${++uid}`, az = e.az ?? (e.dir === 'south' ? 180 : 0), wrap = d => ((d + 540) % 360) - 180, X = a => W / 2 + wrap(a - az) / (e.type === 'station' ? 250 : 110) * W, Y = h => G - Math.min(h, 88) / 90 * (G - 26), [top, low] = sky(e.day ? 10 : e.sun ?? -18), rnd = seeded(seedOf(e.id)), x = X(az), y = Y(Math.max(1, e.alt)), side = y < 70 ? 34 : -24;
   let out = ''; if ((e.sun ?? -18) < -5) for (let i = 0; i < 70; i++) out += `<circle cx="${f(rnd() * W)}" cy="${f(rnd() * G)}" r="${f(.5 + rnd() ** 4)}" fill="#fff" opacity="${f(.2 + .5 * rnd())}"/>`;
-  const moon = (mx, my) => `<circle cx="${f(mx)}" cy="${f(my)}" r="9" fill="#f6efd8"/>`, name = { solar: 'Sun', lunar: 'Moon', moon: 'Moon', planet: e.body, meteor: 'Meteors spread out from this side', pair: e.x === 'Moon' ? `Moon and ${e.y}` : `${e.x} and ${e.y}` }[e.type];
+  const moon = (mx, my) => `<circle cx="${f(mx)}" cy="${f(my)}" r="9" fill="#f6efd8"/>`, name = { solar: 'Sun', lunar: 'Moon', moon: 'Moon', planet: e.body, asteroid: 'Apophis', meteor: 'Meteors spread out from this side', pair: e.x === 'Moon' ? `Moon and ${e.y}` : `${e.x} and ${e.y}` }[e.type];
   if (e.type === 'launch') out += `<linearGradient id="${id}r" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb35a" stop-opacity=".1"/><stop offset="1" stop-color="#ffe2ae"/></linearGradient><path d="M${f(x - 2)} ${G}L${f(x - 4)} ${f(y)}h8L${f(x + 2)} ${G}z" fill="url(#${id}r)"/>${dot(x, y, 4, '#fff1d0')}`;
   else if (e.type === 'station') { let last = null, d = ''; for (const p of e.path) { const q = [X(p.az), Y(p.alt)]; d += `${last && Math.abs(q[0] - last[0]) < W / 3 ? 'L' : 'M'}${f(q[0])} ${f(q[1])}`; last = q; } const a = e.path[0], b = e.path.at(-1), end = (p, t) => `<text x="${f(clamp(X(p.az), 40, W - 40))}" y="${f(clamp(Y(p.alt) + 26, 20, G - 8))}" text-anchor="middle" fill="#fff" font-size="17" font-weight="600" stroke="#050914" stroke-width="3" paint-order="stroke">${t}</text>`; out += `<path d="${d}" stroke="#ffd467" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${f(X(a.az))}" cy="${f(Y(a.alt))}" r="5" fill="#ffd467"/>${dot(X(b.az), Y(b.alt), 4, '#ffffff')}${end(a, 'Starts')}${end(b, 'Ends')}`; }
   else if (e.type === 'aurora') out += `<linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6df0b0" stop-opacity=".7"/><stop offset="1" stop-color="#6df0b0" stop-opacity="0"/></linearGradient><path d="M0 ${G}V${G - 70}Q${W / 2} ${G - 190} ${W} ${G - 70}V${G}z" fill="url(#${id}a)"/>`;
