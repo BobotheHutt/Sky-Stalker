@@ -9,6 +9,7 @@ import { idOf, yearOf, bare, say, story } from '../site/names.js';
 import { Clouds, Usual, find, low, read } from '../site/clouds.js';
 import { PAGES, routeOf } from '../site/pages.js';
 import { viewOf, span, everything } from '../site/world.js';
+import { passes, track, along } from '../site/station.js';
 import { pull, sections, auroraKp, auroraAway, auroraView, stormView } from '../site/rank.js';
 const DAY = 864e5, get = (lat, lon, a, b, re) => { const s = makeSky(lat, lon); return record(Date.parse(a), Date.parse(b)).map(e => localEvent(s, { ...e, w: { rate: 0 } })).filter(e => re.test(e.title)); };
 const near = (e, iso, min) => assert.ok(Math.abs(e.time - Date.parse(iso)) < min * 6e4, `${e.title}: ${new Date(e.time).toISOString()} is not ${iso}`);
@@ -112,6 +113,15 @@ await test('Earth view: the shading and the path agree with the exact calculatio
 });
 await test('An eclipse at sunrise or sunset is given for a moment when the Sun is up', () => { const e = world.events.find(e => e.id === 'solar-eclipse-2027-08-02'); for (const [la, lo] of [[45, -30], [30, -25], [-5, 95], [10, 95], [50, -20]]) { const o = localEvent(makeSky(la, lo), e); if (o.here) assert.ok(o.alt > -.6 && o.cover > 0 && o.cover <= 1, `${la} ${lo} ${o.alt} ${o.cover}`); } });
 await test('A full moon is shown on the evening nearest to it (January 22 2027)', () => { const [e] = get(39, -98, '2027-01-10', '2027-01-30', /moon/i).filter(e => e.type === 'moon'); near(e, '2027-01-23T00:30:00Z', 60); });
+await test('The space station: its path is kept closely, and a pass is only told of when it can be seen', () => {
+  // a round orbit of its height and tilt, packed as pipeline/station.py does
+  const r = 6795, w = Math.sqrt(398600.4418 / r ** 3), tilt = 51.6 * Math.PI / 180, step = 720, n = 1680, from = Date.UTC(2026, 5, 1), raw = Buffer.alloc(n * 12), spot = t => { const a = w * t; return [r * Math.cos(a), r * Math.sin(a) * Math.cos(tilt), r * Math.sin(a) * Math.sin(tilt)]; }, fast = t => { const a = w * t; return [-r * w * Math.sin(a), r * w * Math.cos(a) * Math.cos(tilt), r * w * Math.cos(a) * Math.sin(tilt)]; };
+  for (let i = 0; i < n; i++) [...spot(i * step).map(v => v / .25), ...fast(i * step).map(v => v / .0003)].forEach((v, k) => raw.writeInt16LE(Math.round(v), i * 12 + k * 2));
+  const d = { from, step: step * 1000, pos: .25, vel: .0003, state: raw.toString('base64') }, way = track(d); for (let t = 100; t < 80000; t += 333) assert.ok(Math.hypot(...way.at(from + t * 1000).map((v, k) => v - spot(t)[k])) < 1.5, `off at ${t} s`); assert.equal(way.at(from - 1), null); assert.equal(way.at(way.to + 1), null);
+  const l = [[45, 0], [-35, 0], [45, 120], [-35, 120], [10, 60]].flatMap(([a, o]) => passes(makeSky(a, o), d, from)); assert.ok(l.length > 5, `${l.length} passes`);
+  for (const p of l) { assert.ok(p.alt >= 20 && p.sun <= -6 && p.to - p.from >= 6e4 && p.to - p.from < 8 * 6e4); assert.ok(p.path.every(x => x.alt >= 10)); const m = along(p, p.time); assert.ok(Math.abs(m.alt - p.alt) < 2); }
+  assert.equal(passes(makeSky(80, 0), d, from).length, 0, 'never from the far north');
+});
 await test('The sky view and the list agree on where a star is, and north and east are the right way round', () => {
   const s = makeSky(39, -98), m = Date.parse('2027-01-10T04:00Z'), rot = A.Rotation_EQJ_HOR(A.MakeTime(new Date(m)), s.obs).rot;
   for (const [ra, dec] of [[101.29, -16.72], [279.23, 38.78], [37.95, 89.26], [88.79, 7.41]]) { const [x, y, z] = turn(rot, vec(ra, dec)), h = s.fixed(ra, dec, m), w = hor(h.az, h.alt); assert.ok(x * w[0] + y * w[1] + z * w[2] > Math.cos(.7 * Math.PI / 180), `${ra}`); }

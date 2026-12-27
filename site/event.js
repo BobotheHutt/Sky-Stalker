@@ -1,5 +1,5 @@
 // The page of one event. Its words are already in the file (sheet.js); this adds the picture and what it is like at the visitor's place.
-import { $, HOUR, follows, place, inPlace, storm, ask, cap, fmt, clock, dayOf, inDaysOf, peakOf, date, cloudAt, chanceOf, usualOf, skies, row, rows, calendar, far } from './core.js';
+import { $, HOUR, follows, place, inPlace, storm, station, flyby, course, ask, cap, fmt, clock, dayOf, inDaysOf, peakOf, date, cloudAt, chanceOf, usualOf, skies, row, rows, calendar, far } from './core.js';
 import { percent } from './clouds.js';
 import { art, caption, spot } from './art.js';
 import { few } from './events.js';
@@ -7,11 +7,11 @@ import { gear } from './names.js';
 import { sheet, list } from './sheet.js';
 import { nameOf } from './pages.js';
 
-let id, aurora, got = null, curve = null, done = false;
-export function enter(url, which) { id = which; aurora = id === 'aurora'; }
+let id, live, aurora, got = null, curve = null, done = false;
+export function enter(url, which) { id = which; live = { aurora: 'aurora', 'space-station': 'station' }[id]; aurora = live === 'aurora'; }
 export const wait = () => { got = curve = null; done = false; if (!$('view').firstElementChild) $('view').innerHTML = '<p class="empty">Loading\u2026</p>'; };
 export async function load(current) {
-  if (aurora) { document.title = nameOf({ type: 'aurora' }); return; } const g = await ask('page', id); if (!current()) return; got = g; done = true; if (g) document.title = nameOf(g.e);
+  if (live) { document.title = nameOf({ type: live }); return; } const g = await ask('page', id); if (!current()) return; got = g; done = true; if (g) document.title = nameOf(g.e);
   if (g?.e.here) { const e = g.e, c = await ask('curve', { day: e.day, time: e.time, night: e.night, radiant: e.radiant, body: e.body }); if (current()) curve = c; }
 }
 // from when to when it can be seen: the time around the best one that it is up, in a dark enough sky, and going on
@@ -25,7 +25,7 @@ function clear(e, s) {
   const p = chanceOf(e), u = usualOf(e); if (e.time < Date.now() - HOUR || p === null) return ''; let say, bars = '';
   if (cloudAt(e.time)) {
     const [a, b] = s ?? [e.time - 2 * HOUR, e.time + 2 * HOUR], h = []; for (let m = Math.ceil(a / HOUR) * HOUR; m <= b; m += HOUR) if (cloudAt(m) && m > Date.now() - HOUR) h.push([m, chanceOf(e, m)]); const best = h.reduce((x, y) => !x || y[1] > x[1] ? y : x, null);
-    say = `${skies(p)}${best && best[1] > p + .15 ? `, with a better chance around ${fmt(best[0], { hour: 'numeric' })}` : ''}.`; if (h.length > 1) bars = `<ol class="hours" aria-label="The chance of a clear view, hour by hour">${h.map(([m, x]) => `<li><span>${percent(x)}</span><i style="height:${Math.round(x * 56) + 4}px"></i><b>${fmt(m, { hour: 'numeric' })}</b></li>`).join('')}</ol>`;
+    say = `${skies(p)}${best && best[1] > p + .15 && !e.path ? `, with a better chance around ${fmt(best[0], { hour: 'numeric' })}` : ''}.`; if (h.length > 1 && !e.path) bars = `<ol class="hours" aria-label="The chance of a clear view, hour by hour">${h.map(([m, x]) => `<li><span>${percent(x)}</span><i style="height:${Math.round(x * 56) + 4}px"></i><b>${fmt(m, { hour: 'numeric' })}</b></li>`).join('')}</ol>`;
   } else say = `Too early to tell. In ${fmt(e.time, { month: 'long' })} the sky ${inPlace()} is clear enough about ${Math.round(u * 10)} times in 10.`;
   return `<div class="clear"><h3>Will it be clear?</h3><p>${say}</p>${bars}</div>`;
 }
@@ -35,20 +35,23 @@ function others(e, nights) {
   const worth = n => n.rate * (.2 + .8 * (chanceOf(e, n.time) ?? 1)), top = Math.max(...nights.map(n => n.rate)), good = nights.filter(n => n.rate >= 1.5 && n.rate > top * .12 && n.time > Date.now() - HOUR); if (good.length < 2) return ''; const best = good.reduce((a, b) => worth(b) > worth(a) ? b : a);
   return `<h3>Which night</h3><ul class="nights">${good.map(n => `<li ${n === best ? 'class="best"' : ''}><b>${date(n.time)}, ${fmt(n.time, { hour: 'numeric' })}${n === best ? ' <em>Best pick</em>' : ''}</b><span>${few(n.rate).replace(/^You (might|would only|could) see /, '').replace(/^./, c => c.toUpperCase())}</span>${cloudAt(n.time) ? `<span>${skies(chanceOf(e, n.time))}</span>` : ''}</li>`).join('')}</ul>`;
 }
-const NOT = { solar: 'The Sun will not be covered', lunar: 'The Moon will not be up while it happens', pair: 'They will not be up while it is dark', planet: 'It will not rise high enough to see', meteor: 'None will be visible' };
+// the space station's passes in the days its path is known for
+function flights(e) { return `<h3>${e.passes.length > 1 ? 'All the flyovers coming up' : 'Coming up'}</h3><ul class="nights flights">${e.passes.map(p => `<li ${p.from === e.from && e.passes.length > 1 ? 'class="best"' : ''}><b>${date(p.from)}, ${clock(p.from)}${p.from === e.from && e.passes.length > 1 ? ' <em>Best pick</em>' : ''}</b><span>${course(p)}, for ${Math.max(1, Math.round((p.to - p.from) / 6e4))} minutes</span>${cloudAt(p.from) ? `<span>${skies(chanceOf({ type: 'station', time: p.from }))}</span>` : ''}</li>`).join('')}</ul>`; }
+const NOT = { station: 'It does not pass high enough in a dark sky in the next few days', solar: 'The Sun will not be covered', lunar: 'The Moon will not be up while it happens', pair: 'They will not be up while it is dark', planet: 'It will not rise high enough to see', meteor: 'None will be visible' };
 export function draw() {
   if (aurora) { if (!storm) return; if (!storm.event) { $('view').innerHTML = `<div class="event"><h1>Aurora</h1><p class="lede">${storm.text}.</p></div>`; return; } got = { e: storm.event, look: storm.event, stages: [], next: [] }; }
+  if (live === 'station') { if (!station) return; const e = flyby() ?? { id, type: 'station', live: true, here: place ? false : null, peak: Date.now() + HOUR, time: Date.now(), alt: 60 }; if (station.failed) NOT.station = 'The flyover times could not be loaded'; got = { e, look: e, stages: [], next: [] }; }
   if (!got) { if (done) $('view').innerHTML = '<p class="empty">This event is not in the record.</p>'; return; }
   const { e, look, stages, next, path, nights } = got, s = span(e, stages), hour = m => clock(Math.round(m / 9e5) * 9e5), more = [], near = path ? `The nearest part of the path is about ${far(path.km)} away, to the ${path.dir}.` : e.off ? `It is more likely about ${far(e.off.km)} to the ${e.off.dir}.` : '';
   let local = place ? `<section><h2>${cap(inPlace())}</h2><p>${NOT[e.type] ?? 'It will not be visible'}.${near ? ` ${near}` : ''}</p></section>` : e.peak > Date.now() ? `<section><h2>Where you are</h2><p>Set your location to see when to look, where, and whether it will be clear.</p><p><button id="ask">Set location</button></p></section>` : '';
   if (e.here) local = `<section><h2>${cap(inPlace())}</h2>${e.note ? `<p class="note">${e.note}.${near ? ` ${near}` : ''}</p>` : near ? `<p class="note">${near}</p>` : ''}<div class="here"><div>
-<h3>When to go out</h3><p><b>${date(e.time)}, around ${clock(e.time)}</b>${s ? `<br>${e.type === 'solar' || e.type === 'lunar' ? 'It lasts' : e.type === 'pair' || e.type === 'meteor' ? 'You can see them' : 'You can see it'} from about ${hour(s[0])} to ${hour(s[1])}` : ''}</p>${clear(e, s)}<h3>What you need</h3><p>${gear(e)}.</p>${others(e, nights)}</div>
-<div><h3>Where to look</h3>${spot(e)}<p class="cap">${aurora ? `Face ${e.dir}, low in the sky.` : `Face ${e.dir}, around ${clock(e.time)}.`} ${aurora ? '' : `<a href="/sky?event=${e.id}">See it in Sky view</a>`}</p></div></div></section>`;
-  if (e.here) more.push(['Direction and height', `${cap(e.dir)}, ${Math.round(e.alt)}\u00b0 above the horizon`]); if (e.w?.rate) more.push(['Meteors an hour at the best place', `About ${e.w.rate}`]); if (e.here && e.rate) more.push([`Meteors an hour ${inPlace()}`, `About ${Math.max(1, Math.round(e.rate))}`]);
+<h3>When to go out</h3><p><b>${date(e.time)}, ${live === 'station' ? 'at' : 'around'} ${clock(e.time)}</b>${e.path && live ? `<br>It crosses the sky in about ${Math.max(1, Math.round((e.to - e.from) / 6e4))} minutes` : s ? `<br>${e.type === 'solar' || e.type === 'lunar' ? 'It lasts' : e.type === 'pair' || e.type === 'meteor' ? 'You can see them' : 'You can see it'} from about ${hour(s[0])} to ${hour(s[1])}` : ''}</p>${clear(e, s)}<h3>What you need</h3><p>${gear(e)}.</p>${live === 'station' ? flights(e) : others(e, nights)}</div>
+<div><h3>Where to look</h3>${spot(e)}<p class="cap">${live === 'station' ? `Face ${e.start} at ${clock(e.from)}, and follow it ${e.fades ? `until it fades in the ${e.end}` : `to the ${e.end}`}.` : aurora ? `Face ${e.dir}, low in the sky.` : `Face ${e.dir}, around ${clock(e.time)}.`} ${aurora ? '' : `<a href="/sky?event=${e.id}">See it in Sky view</a>`}</p></div></div></section>`;
+  if (e.here) more.push(live === 'station' ? ['Highest point', `${Math.round(e.alt)}\u00b0 above the horizon, at ${clock(e.top)}`] : ['Direction and height', `${cap(e.dir)}, ${Math.round(e.alt)}\u00b0 above the horizon`]); if (e.w?.rate) more.push(['Meteors an hour at the best place', `About ${e.w.rate}`]); if (e.here && e.rate) more.push([`Meteors an hour ${inPlace()}`, `About ${Math.max(1, Math.round(e.rate))}`]);
   if (e.sep !== undefined) more.push(['Distance in the sky', `${e.sep.toFixed(1)}\u00b0`]); if (e.kp !== undefined) more.push(['Storm strength (Kp)', `${e.kp} on a scale of 0 to 9`]); if (e.mag !== undefined) more.push(['Brightness', `Magnitude ${e.mag}`]); if (e.km) more.push(['Distance of the Moon', far(e.km)]);
   if (e.here && chanceOf(e) !== null) more.push([cloudAt(e.time) ? 'Chance through the clouds' : 'Usual chance through the clouds', percent(chanceOf(e))]);
   const steps = stages.length ? `<section><h2>Step by step</h2><ol class="steps">${stages.map(x => `<li class="${x.up ? '' : 'dim'}"><b>${clock(x.m)}</b>${x.name}${x.up ? '' : ', not visible'}</li>`).join('')}</ol></section>` : '', open = $('view').querySelector('.numbers')?.open;
-  $('view').innerHTML = sheet(e, { on: dayOf(e, true, true), peak: peakOf(e), soon: inDaysOf(e), pic: art(look, 1200, 460), cap: caption(look), local, more, after: `${steps}${next.length ? `<section class="wide"><h2>The next ones</h2>${rows(next.map(x => row(x, { say: true })))}</section>` : ''}`,
-    acts: `${aurora ? '' : `<button class="main" data-follow="${e.id}" aria-pressed="${follows(e.id)}">${follows(e.id) ? 'Following' : 'Follow'}</button>`}${e.here && !aurora ? `<a class="btn" href="/sky?event=${e.id}">Sky view</a>` : ''}<a class="btn" href="/earth?event=${e.id}">Earth view</a><button data-cal>Add to calendar</button>` });
-  if (open) $('view').querySelector('.numbers').open = true; $('view').querySelector('[data-cal]').onclick = () => calendar(e); if ($('ask')) $('ask').onclick = () => $('placeBtn').click();
+  $('view').innerHTML = sheet(e, { ...(live === 'station' && !e.here ? { on: '', peak: 'Different for every place' } : { on: dayOf(e, true, true), peak: peakOf(e), soon: inDaysOf(e) }), pic: art(look, 1200, 460), cap: caption(look), local, more, after: `${steps}${next.length ? `<section class="wide"><h2>The next ones</h2>${rows(next.map(x => row(x, { say: true })))}</section>` : ''}`,
+    acts: live === 'station' && !e.here ? '' : `${live ? '' : `<button class="main" data-follow="${e.id}" aria-pressed="${follows(e.id)}">${follows(e.id) ? 'Following' : 'Follow'}</button>`}${e.here && !aurora ? `<a class="btn" href="/sky?event=${e.id}">Sky view</a>` : ''}${live === 'station' ? '' : `<a class="btn" href="/earth?event=${e.id}">Earth view</a>`}<button data-cal>Add to calendar</button>` });
+  if (open) $('view').querySelector('.numbers').open = true; const keep = $('view').querySelector('[data-cal]'); if (keep) keep.onclick = () => calendar(e); if ($('ask')) $('ask').onclick = () => $('placeBtn').click();
 }

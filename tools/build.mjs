@@ -60,13 +60,14 @@ page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every ec
 page({ path: 'sky', view: 'sky', name: PAGES.sky[1], text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
 page({ path: 'earth', view: 'earth', name: PAGES.earth[1], text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
 page({ path: 'about', view: 'about', name: PAGES.about[1], text: 'What SkyStalker shows, how it is worked out, and where the data comes from.', body: read('about.html').toString() });
+page({ path: 'event/space-station', view: 'event', id: 'space-station', name: nameOf({ type: 'station' }), text: 'When the International Space Station crosses the sky where you are, and where to look.' });
 page({ path: 'event/aurora', view: 'event', id: 'aurora', name: nameOf({ type: 'aurora' }), text: 'How likely the aurora is from where you are in the next three days.' });
 for (const e of events) {
   const say = o => new Date(e.peak).toLocaleString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', ...o }), d = say();
   page({ path: `event/${e.id}`, view: 'event', id: e.id, name: nameOf(e), text: `${d}. ${story(e)}`, body: sheet(e, { on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
 }
 // for search engines: every page there is
-const all = ['', 'events', 'earth', 'sky', 'about', 'event/aurora', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+const all = ['', 'events', 'earth', 'sky', 'about', 'event/aurora', 'event/space-station', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(new URL('robots.txt', out), 'User-agent: *\nAllow: /\nSitemap: https://skystalker.net/sitemap.xml\n');
 
 /* ---- everything in /f/ may be kept for good by browsers and Cloudflare, so the list of it stays outside.

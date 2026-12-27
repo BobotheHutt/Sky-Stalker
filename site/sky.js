@@ -2,6 +2,7 @@
 // Positions come from the same makeSky() as the list, so a picture and a line of text cannot disagree.
 import * as A from './vendor/astronomy.js';
 import { faintest, SITES } from './events.js';
+import { along } from './station.js';
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const vec = (ra, dec) => [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)];
@@ -89,6 +90,7 @@ export class SkyView {
     this.sheet = null; if (this.show.clouds && this.cover && this.cover.cover >= 3) { const c = this.cover.cover / 100, thick = this.cover.thick ?? 6, w = clamp((4 - thick) / 2.5, 0, 1); this.sheet = { cover: c, thick, wispy: w, drift: this.t / 36e5 % 200 * .9, soft: .09 + .07 * w, level: [0, 1].map(k => LEVEL[k][Math.min(3999, Math.floor(c * 4000))]) }; }
     if (this.data) this.milkyWay(rot, lim); if (this.sheet) this.sheetPaint(sun, { ...B.Moon, lit: A.Illumination('Moon', time).phase_fraction }); if (this.data) this.stars(rot, lim);
     for (const k of this.up) if (k.pole) this.aurora(k); else if (k.radiant) this.radiant(k);
+    for (const k of this.marks) if (k.path) this.pass(k);
     this.wanderers(B, sun, time); this.pairs(); this.spot(); this.names(); this.land(sun); this.compass();
   }
   milkyWay(rot, lim) {
@@ -117,6 +119,13 @@ export class SkyView {
     const at = (d, a) => R.map((x, i) => x * Math.cos(d * RAD) + (e1[i] * Math.cos(a) + e2[i] * Math.sin(a)) * Math.sin(d * RAD));
     for (let i = 0; i < 11; i++) { const a = i * TAU / 11 + .3, d = 10 + (i * 37 % 23), p = this.put(at(d, a)), e = this.put(at(d + 6 + i % 4 * 2, a)); if (!p || !e) continue; const l = g.createLinearGradient(...p, ...e); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(1, `rgba(255,250,228,${this.show.real ? .4 : .95})`); g.strokeStyle = l; g.lineWidth = this.show.real ? 1 : 2; g.beginPath(); g.moveTo(...p); g.lineTo(...e); g.stroke(); }
     const p = this.put(R); if (q.alt > 0 && this.inside(p)) { if (this.show.events) this.ring(p, 13, k.label, k); this.hits.push({ p, r: 12 * RAD * this.b.s, z: 1.5, mark: k }); }
+  }
+  pass(k) {                                                    // the space station: its way across, shown from a little before to a little after, and the light itself while it is up
+    if (this.t < k.from - 12e5 || this.t > k.to + 12e5) return; const { g } = this;
+    if (this.show.events) { g.strokeStyle = 'rgba(255,212,103,.75)'; g.lineWidth = this.picked?.id === k.id ? 3 : 1.8; g.setLineDash([7, 6]); g.beginPath(); let last = null; for (const s of k.path) { const p = this.put(hor(s.az, s.alt)); if (p && last) { g.moveTo(...last); g.lineTo(...p); } last = p; } g.stroke(); g.setLineDash([]); }
+    const on = this.t >= k.from && this.t <= k.to, s = along(k, this.t), p = this.put(hor(s.az, s.alt)); if (!this.inside(p, 10)) return; this.hits.push({ p, r: 22, z: 1, mark: k });
+    if (on) { const r = this.show.real ? 2.6 : 4.5, q = g.createRadialGradient(...p, 0, ...p, r * 4); q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(...p, r * 4, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(...p, r, 0, TAU); g.fill(); }
+    if (this.show.events) this.labels.push({ p: [p[0], p[1] + 22], t: k.label, o: 0, c: '#ffd467', f: '600 15px system-ui, sans-serif', mid: true });
   }
   // an event's own mark: always the same yellow ring and name, so it cannot be taken for a star
   ring(p, r, text, k) { const { g } = this; g.strokeStyle = '#ffd467'; g.lineWidth = this.picked?.id === k?.id ? 3.5 : 2; g.beginPath(); g.arc(...p, r, 0, TAU); g.stroke(); if (text) this.labels.push({ p, t: text, o: 0, c: '#ffd467', f: '600 15px system-ui, sans-serif', dx: r + 7 }); }

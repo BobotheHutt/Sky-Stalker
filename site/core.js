@@ -1,6 +1,6 @@
 // What every view shares: the settings, the place, words for times and distances, the worker that knows the place, clouds, the
 // aurora, the parts of the page around the view, and moving from one view to another.
-import { plain, bare, what, gear, stormSay } from './names.js';
+import { plain, bare, title, what, say as line, gear, stormSay } from './names.js';
 import * as rules from './rank.js';
 import { PAGES, routeOf } from './pages.js';
 import { GEAR } from './icons.js';
@@ -21,7 +21,7 @@ export const far = km => { const x = miles() ? km / 1.609 : km, n = 10 ** Math.m
 export function change(o) { Object.assign(settings, o); store(); redraw(); }
 export const follows = id => settings.follow.includes(id);
 
-export let place = null, night = null, clouds = null, storm = null; let usual = null, view = null, run = 0;
+export let place = null, night = null, clouds = null, storm = null, station = null, flown = null; let usual = null, view = null, run = 0;
 
 /* ---- words for times: in the place's own time zone, or by the visitor's clock when no place is set, and the visitor's own 12 or 24 hours ---- */
 export const zone = () => place?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -36,9 +36,9 @@ export const country = c => { try { return new Intl.DisplayNames('en', { type: '
 export const when = (e, long) => `${date(e.time, long)}, ${clock(e.time)}`;
 // the date of an event, one everywhere on the site: that of the best night at the place, or the calendar date of its peak for everyone (UTC). The aurora
 // is news of the next days, so it goes by the visitor's own day
-const own = e => e.here || e.type === 'aurora' ? {} : { timeZone: 'UTC' }, moment = e => e.here ? e.time : e.peak;
+const own = e => e.here || e.live ? {} : { timeZone: 'UTC' }, moment = e => e.here ? e.time : e.peak;
 export const dayOf = (e, long, year) => fmt(moment(e), { weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric', ...((year || Math.abs(e.peak - Date.now()) > 300 * DAY) && { year: 'numeric' }), ...own(e) });
-export const inDaysOf = e => ahead((e.here || e.type === 'aurora' ? dayNo(moment(e)) : Math.floor(e.peak / DAY)) - dayNo(Date.now()));
+export const inDaysOf = e => ahead((e.here || e.live ? dayNo(moment(e)) : Math.floor(e.peak / DAY)) - dayNo(Date.now()));
 export const monthOf = (e, o) => fmt(moment(e), { ...o, ...own(e) }), peakOf = e => fmt(e.peak, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', ...own(e) });
 export const cloudAt = m => clouds?.at?.(m) ?? null;      // clouds: null while loading, false when there are none
 // the chance of seeing an event through the clouds at its best time, and the words for it, or for why there is none yet
@@ -71,7 +71,7 @@ export function tonight() {
 
 export function calendar(e) {
   const z = m => new Date(m).toISOString().replace(/[-:]|\.\d+/g, ''), t = s => s.replace(/[,;\\]/g, '\\$&');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.to ?? e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `${e.id}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */
@@ -87,9 +87,9 @@ export const ask = (q, ...args) => worker ? new Promise((done, fail) => { const 
 /* ---- the place and the view. What belongs to the place (the worker, the night, clouds, aurora) stays when the view changes ---- */
 let turn = 0, shown = -1, ready = null, since = 0; const redraw = () => { if (shown === turn) view.draw(); };
 function settle() {
-  const me = ++run; night = clouds = usual = storm = null; since = Date.now(); around(); begin();
+  const me = ++run; night = clouds = usual = storm = station = null; since = Date.now(); around(); begin();
   ready = (async () => { const t = place && await ask('tonight', Date.now()); if (me === run) night = t; })();
-  ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {});
+  ready.then(() => { if (me !== run) return; if (place) weather(me); aurora(me); }).catch(() => {}); flown = flights(me);
 }
 async function open(y = null) {
   const me = ++turn, current = () => me === turn; shown = -1; if (!place && view.NEEDS) { view.leave?.(); return askPlace(); }
@@ -147,7 +147,7 @@ async function kpForecast() {
 async function aurora(me) {
   try {
     const got = await kpForecast(), next = got.list.filter(x => x.t > Date.now() - 3 * HOUR); if (me !== run) return; if (!next.length) throw new Error('empty'); const best = (l, f) => l.reduce((p, c) => f(c) > f(p) ? c : p), top = best(next, x => x.kp), kp = Math.round(top.kp * 10) / 10;
-    const event = { id: 'aurora', type: 'aurora', title: 'Aurora', what: what({ type: 'aurora' }), why: stormSay(top.kp), kp, gear: gear({ type: 'aurora' }), peak: top.t, time: top.t, here: null, w: { wow: rules.stormView(top.kp), gap: 0 }, wow: rules.stormView(top.kp) };
+    const event = { id: 'aurora', type: 'aurora', live: true, title: 'Aurora', what: what({ type: 'aurora' }), why: stormSay(top.kp), kp, gear: gear({ type: 'aurora' }), peak: top.t, time: top.t, here: null, w: { wow: rules.stormView(top.kp), gap: 0 }, wow: rules.stormView(top.kp) };
     storm = { text: stormSay(top.kp).replace(/\.$/, ''), event, series: next };
     if (place) {
       const need = rules.auroraKp(place.lat, place.lon), dark = new Set(night.dark), hrs = next.flatMap(x => [0, 1, 2].map(h => ({ t: x.t + h * HOUR, kp: x.kp })).filter(h => dark.has(h.t)));
@@ -158,6 +158,19 @@ async function aurora(me) {
   } catch { if (me === run) storm = { text: 'The forecast could not be loaded' }; }
   if (me === run) redraw();
 }
+
+/* ---- the space station: NASA's path of it for the coming days, kept by us as one small file; the passes over the place are worked out in the worker ---- */
+async function flights(me) {
+  let got; try { const path = await load1(`${DATA}/live/station.json`); if (me !== run) return; got = { passes: await ask('station', path, Date.now()) }; } catch { got = { failed: true }; }
+  if (me === run) { station = got; redraw(); }
+}
+const HEIGHT = a => a < 35 ? 'Low in the sky' : a < 60 ? 'About halfway up the sky' : a < 78 ? 'High in the sky' : 'Straight overhead';
+// a pass in words: how high, and from where to where
+export const course = p => `${HEIGHT(p.alt)}, ${p.start === p.end ? `in the ${p.start}` : `${p.start} to ${p.end}`}`;
+// one pass as an event, with the others beside it
+export const flight = (p, others = [p]) => ({ id: 'space-station', type: 'station', live: true, title: title({ type: 'station' }), what: what({ type: 'station' }), why: line({ type: 'station' }), gear: gear({ type: 'station' }), ...p, top: p.time, time: p.from, peak: p.from, dir: p.start, here: true, w: { wow: p.wow, gap: 0 }, note: course(p), passes: others });
+// the one to tell about: of those still ahead, by how high it goes, how soon it is and how likely the sky is clear, as on the front page
+export function flyby() { const now = Date.now(), l = station?.passes?.filter(p => p.to > now) ?? []; return l.length ? l.map(p => flight(p, l)).map(e => [rules.pull(e.wow, (e.time - now) / DAY, 0, chanceOf(e)), e]).reduce((a, b) => b[0] > a[0] ? b : a)[1] : null; }
 
 /* ---- the site's settings: a small menu under the gear, one row for each, in force as soon as it is changed ---- */
 const CHOICES = () => [

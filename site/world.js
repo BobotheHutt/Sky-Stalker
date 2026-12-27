@@ -1,5 +1,6 @@
 // Events seen from the whole Earth: when each is under way somewhere, how good the view is from everywhere, and an eclipse's path.
 // The view from a point is the same calculation as on every other page (LOCAL in events.js), on a faster sky good enough to shade a map.
+import { passes } from './station.js';
 import * as A from './vendor/astronomy.js';
 import { localizer, localEvent, makeSky, covered, LOCAL, WOW } from './events.js';
 import { shadow } from './record.js';
@@ -73,6 +74,7 @@ export function everything(place, files) {
   const years = async list => { await Promise.all([...new Set(list)].filter(y => y >= first && y <= last && !have.has(y)).map(async y => { const l = await json(`${files.events}/${y}.json`); if (!have.has(y)) { have.add(y); local.add(l.map(whole)); } })); };
   const between = (a, b) => years(Array.from({ length: Math.max(0, Math.min(year(b + 9 * DAY), last) - Math.max(first, year(a - 9 * DAY)) + 1) }, (_, i) => Math.max(first, year(a - 9 * DAY)) + i)), named = ids => years(ids.map(yearOf).filter(Boolean));
   return {
+    station: (path, now) => place ? passes(makeSky(place.lat, place.lon), path, now) : null,
     tonight: local.tonight, curve: local.curve,
     range: async (from, to) => { await between(from - 3 * DAY, to); return local.range(from, to); },
     nearby: async (from, to, soon, km) => { await between(from, to); return local.nearby(from, to, soon, km); },

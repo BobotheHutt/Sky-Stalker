@@ -1,11 +1,12 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, clouds, storm, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
+import { $, DAY, HOUR, settings, change, place, clouds, storm, station, flown, flyby, flight, course, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
 import { makeSky, meteorRate, nightNow, few } from './events.js';
 import { SHOWERS } from './record.js';
 import { needs } from './names.js';
+import { along } from './station.js';
 import { SkyView, horizonColor, vec, turn } from './sky.js';
 import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face } from './timebar.js';
 import * as A from './vendor/astronomy.js';
@@ -20,8 +21,8 @@ export function enter(url) { wanted = url.get('event'); }
 export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
-  sky = makeSky(place.lat, place.lon); view.sky = sky; came = wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
-  if (came?.here) await open(came.day ? came.time : came.night, came.time, came); else await tonight();
+  sky = makeSky(place.lat, place.lon); view.sky = sky; if (wanted === 'space-station') await flown; came = wanted === 'space-station' ? flyby() : wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
+  if (came?.here) await open(came.day ? came.time : came.night, came.top ?? came.time, came); else await tonight();
   try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
 // after a switch, the clouds or the aurora change
@@ -78,10 +79,11 @@ async function starsFrom(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(r.status); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), ra = new Uint16Array(b, 4, n), dec = new Int16Array(b, 4 + n * 2, n), mag = new Int8Array(b, 4 + n * 4, n), color = new Int8Array(b, 4 + n * 5, n), rest = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4 + n * 6))), names = new Map(rest.names);
   return { stars: Array.from({ length: n }, (_, i) => [ra[i] * 360 / 65536, dec[i] * 90 / 32767, mag[i] / 18, color[i] / 50, names.get(i)]), lines: rest.lines, cons: rest.cons };
 }
-const spotOf = (x, t) => x.star ? null : x.radiant ? sky.fixed(...x.radiant, t) : x.pole ? { az: x.pole === 'south' ? 180 : 0, alt: x.best.alt } : x.body ? sky.at(x.body, t) : null;
+const spotOf = (x, t) => x.path ? along(x, t) : x.star ? null : x.radiant ? sky.fixed(...x.radiant, t) : x.pole ? { az: x.pole === 'south' ? 180 : 0, alt: x.best.alt } : x.body ? sky.at(x.body, t) : null;
 function marks() {
   const out = [], taken = new Set(), same = e => Math.abs(e.night - (night.day ? sky.nightOf(night.mid) : night.mid)) < DAY / 2;
   for (const e of around) {
+    if (e.path && e.live) continue;                            // the space station comes from its own list, below
     const mine = e.id === came?.id; let k = null;
     if (e.type === 'meteor') { const d = SHOWERS[e.name]; let top = 0, best = 0; for (let m = night.from; m <= night.to; m += 3 * STEP) { const r = meteorRate(sky, d, e.peak, m); if (r > top) { top = r; best = m; } } if (top < 3 && !mine) continue; const u = uptime(m => sky.fixed(d.ra, d.dec, m), 0, -10); if (u) k = { radiant: e.radiant, ...u, best: { ...sky.fixed(d.ra, d.dec, best || u.best.m), m: best || u.best.m }, rate: top, label: `${e.name}s` }; }
     else if (e.type === 'solar') { if (night.day && same(e)) k = { bodies: ['Moon', 'Sun'], body: 'Sun', from: night.from, to: night.to, best: { ...sky.at('Sun', e.time), m: e.time }, label: e.title }; }
@@ -93,6 +95,7 @@ function marks() {
     if (k) out.push({ id: e.id, e, title: e.title, ...k });
   }
   if (!night.day && storm?.event?.here && storm.news && storm.event.time > night.from - HOUR && storm.event.time < night.to) out.push({ id: 'aurora', e: storm.event, title: storm.event.title, pole: storm.event.dir, strength: storm.event.wow, from: night.from, to: night.to, best: { az: storm.event.dir === 'south' ? 180 : 0, alt: storm.event.alt, m: storm.event.time }, label: storm.event.title });
+  if (!night.day) (station?.passes ?? []).filter(p => p.to > night.from && p.from < night.to).forEach((p, i) => { const e = flight(p), mine = came?.id === e.id ? p.from === came.from : !i; out.push({ id: mine ? e.id : `${e.id}-${i}`, e, title: e.title, path: p.path, from: p.from, to: p.to, best: { az: p.az, alt: p.alt, m: p.time }, label: 'Space station' }); });
   // one thing in the sky carries one mark: the rarer event on it wins, and the other stays in the list
   out.sort((a, b) => b.e.wow - a.e.wow); view.marks = out.filter(k => { if (!k.bodies) return true; if (k.bodies.some(b => taken.has(b))) return false; k.bodies.forEach(b => taken.add(b)); return true; });
   list = out.map(k => ({ ...k, mark: k })); if (!night.day) for (const b of ['Moon', 'Venus', 'Jupiter', 'Saturn', 'Mars', 'Mercury']) if (!out.some(k => k.bodies?.includes(b) && k.e.type !== 'pair')) { const u = uptime(m => sky.at(b, m), b === 'Mercury' ? 4 : UP.alt); if (u) list.push({ id: b, body: b, title: b, ...u }); }
@@ -100,7 +103,7 @@ function marks() {
 }
 
 /* ---- the words ---- */
-const times = x => { const early = night.set && x.from - night.set < 75 * MIN, late = night.rise && night.rise - x.to < 75 * MIN; return early && late ? 'All night' : early ? `Until ${clock(x.to)}` : late ? `From ${clock(x.from)}` : `${clock(x.from)} to ${clock(x.to)}`; };
+const times = x => { if (x.path) return `${clock(x.from)} to ${clock(x.to)}`; const early = night.set && x.from - night.set < 75 * MIN, late = night.rise && night.rise - x.to < 75 * MIN; return early && late ? 'All night' : early ? `Until ${clock(x.to)}` : late ? `From ${clock(x.from)}` : `${clock(x.from)} to ${clock(x.to)}`; };
 function words() {
   const now = isTonight(), ahead = Math.round((night.mid - tonightMid()) / DAY), dark = []; for (let m = Math.max(night.from, now ? Date.now() : 0); m < night.to; m += HOUR) if (sky.at('Sun', m).alt < -9) dark.push(m);
   $('skyH').textContent = came?.here ? came.title : now ? 'Tonight' : ahead === 1 ? 'Tomorrow night' : ahead > 1 && ahead < 7 ? `${fmt(evening(night.mid), { weekday: 'long' })} night` : 'The night sky';
@@ -150,9 +153,9 @@ function put(x, at) {
   card.style.left = `${clamp(X + 28 + w <= W - 12 ? X + 28 : X - 28 - w, 12, Math.max(12, W - w - 12))}px`; card.style.top = `${clamp(Y - 44, 12, Math.max(12, H - h - 12))}px`;
 }
 function pick(x, spot) {
-  if (!x) return; const e = x.e, a = x.con?.n ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], figure = x.con?.n ?? (x.star ? a.name : ''), also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
-  if (x.best && !night.day) facts.push(['When', `${times(x)}${e ? `, best around ${clock(x.best.m)}` : ''}`]);
-  if (p) facts.push(['Where', p.alt > 0 ? `Face ${direction(p.az)}` : x.from > view.t ? 'Not up yet' : 'Not up any more']); if (a.from && p?.alt > 0 && !x.radiant) facts.push(['Find it', a.from]);
+  if (!x) return; const e = x.e, a = x.con?.n || x.path ? {} : among(x), p = x.con ? null : x.star ? (q => sky.fixed(q.ra, q.dec, view.t))(eqj(x)) : spotOf(x, view.t), c = cloudAt(view.t), facts = [], figure = x.con?.n ?? (x.star ? a.name : ''), also = e ? list.filter(y => y.mark && y.id !== x.id && y.bodies?.some(b => x.bodies?.includes(b))) : [];
+  if (x.best && !night.day) facts.push(['When', `${times(x)}${e && !x.path ? `, best around ${clock(x.best.m)}` : ''}`]);
+  if (p) facts.push(['Where', x.path ? course(e) : p.alt > 0 ? `Face ${direction(p.az)}` : x.from > view.t ? 'Not up yet' : 'Not up any more']); if (a.from && p?.alt > 0 && !x.radiant) facts.push(['Find it', a.from]);
   const inside = x.con ? [...new Set(list.filter(y => y.body && y.body !== 'Sun' && A.Constellation(eqj(y).ra / 15, eqj(y).dec).symbol === x.con.id).map(y => y.body === 'Moon' ? 'the Moon' : y.body))] : [];
   if (e && needs(e)) facts.push(['You need', needs(e)]); if (c && !x.con && p?.alt > 0) facts.push(['Clouds', skies(chanceOf(e ?? { body: x.body }, view.t))]);
   const about = x.con ? `A constellation.${inside.length ? ` ${cap(inside.length < 2 ? inside[0] : `${inside.slice(0, -1).join(', ')} and ${inside.at(-1)}`)} ${inside.length > 1 ? 'are' : 'is'} in it ${isTonight() ? 'tonight' : 'that night'}.` : ''}` : x.star ? `A star${a.name ? ` in the constellation ${a.name}` : ''}.` : e ? e.type === 'meteor' ? `${few(x.rate)}, away from city lights.` : e.why : a.name ? `In the constellation ${a.name}.` : '';
