@@ -4,8 +4,9 @@ import * as A from './vendor/astronomy.js';
 import { darkness, DARKSITE } from './see.js';
 import { along } from './station.js';
 import { stand } from './comet.js';
-import { figures, skyColor } from './figures.js';
+import { figures, figureOf, skyColor } from './figures.js';
 
+const NEAR = 24, WIDE = 150;                                    // how much of the sky fits across the view, in degrees, at the closest and the widest
 const RAD = Math.PI / 180, TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const vec = (ra, dec) => [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)];
 export const hor = (az, alt) => [Math.cos(alt * RAD) * Math.cos(az * RAD), -Math.cos(alt * RAD) * Math.sin(az * RAD), Math.sin(alt * RAD)];   // x north, y west, z up
@@ -45,11 +46,11 @@ export class SkyView {
     new ResizeObserver(() => { this.size(); this.draw(); }).observe(canvas); this.size(); this.input();
   }
   size() { const r = this.c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); this.w = r.width; this.h = r.height; this.c.width = Math.round(r.width * d); this.c.height = Math.round(r.height * d); this.g.setTransform(d, 0, 0, d, 0, 0); }
-  setStars(d) { this.data = { stars: d.stars.map(s => ({ v: vec(s[0], s[1]), m: s[2], c: starColor(s[3]), n: s[4] })), lines: d.lines.map(l => { const o = []; o.con = d.cons[l[0]][4]; for (let i = 1; i < l.length; i += 2) o.push(vec(l[i], l[i + 1])); return o; }), cons: d.cons.map(c => ({ v: vec(c[0], c[1]), n: c[2], r: c[3], id: c[4] })) }; this.draw(); }
+  setStars(d) { this.data = { stars: d.stars.map(s => ({ v: vec(s[0], s[1]), m: s[2], c: starColor(s[3]), n: s[4] })), lines: d.lines.map(l => { const o = []; o.con = d.cons[l[0]][4]; for (let i = 1; i < l.length; i += 2) o.push(vec(l[i], l[i + 1])); return o; }), cons: d.cons.map(c => ({ v: vec(c[0], c[1]), n: c[2], r: c[3], id: c[4] })), rank: {} }; for (const c of this.data.cons) { const f = figureOf(c.id); this.data.rank[f] = Math.min(this.data.rank[f] ?? 9, c.r); } this.draw(); }
   get scale() { return Math.max(this.w, this.h) / 2 / (2 * Math.tan(this.fov * RAD / 4)); }                // pixels per radian at the middle
   level(fov = this.fov) { const s = Math.max(this.w, this.h) / 2 / (2 * Math.tan(fov * RAD / 4)); return clamp(2 * Math.atan((this.h / 2 - this.pad - 34) / s / 2) / RAD, 6, 60); }   // looking up just enough to keep the horizon at the bottom
   look(az, alt, fov = this.fov, fly = true) {
-    cancelAnimationFrame(this.raf); fov = clamp(fov, 24, 120); alt = clamp(alt, this.low, 89); const a = { az: this.az, alt: this.alt, fov: this.fov }, d = ((az - a.az + 540) % 360 + 360) % 360 - 180;
+    cancelAnimationFrame(this.raf); fov = clamp(fov, NEAR, WIDE); alt = clamp(alt, this.low, 89); const a = { az: this.az, alt: this.alt, fov: this.fov }, d = ((az - a.az + 540) % 360 + 360) % 360 - 180;
     const put = k => { this.az = (a.az + d * k + 360) % 360; this.alt = a.alt + (alt - a.alt) * k; this.fov = a.fov + (fov - a.fov) * k; this.draw(); this.onMove?.(); };
     if (!fly || matchMedia('(prefers-reduced-motion: reduce)').matches) return put(1);
     const t0 = performance.now(), step = n => { const x = clamp((n - t0) / 900, 0, 1); put(x * x * (3 - 2 * x)); if (x < 1) this.raf = requestAnimationFrame(step); }; this.raf = requestAnimationFrame(step);
@@ -57,7 +58,9 @@ export class SkyView {
   // the city lights to draw: none, or those of the place; and how strongly they tint the sky, 0 to 1
   city() { return this.show.site === 'dark' ? DARKSITE : this.sky.glow ?? DARKSITE; }
   haze() { return clamp(Math.log10(this.city()) / 1.6, 0, 1); }
-  zoom(k) { const f = clamp(this.fov * k, 24, 120); this.look(this.az, this.alt, f); }
+  // the horizon does not climb up the screen while zooming out: the view tilts up instead, unless it was already looking down at the ground
+  tilt(f, was, alt = this.alt) { return f > was.fov && was.alt > this.level(was.fov) - 1 ? Math.max(alt, this.level(f)) : alt; }
+  zoom(k) { const f = clamp(this.fov * k, NEAR, WIDE), level = Math.abs(this.alt - this.level()) < 1; this.look(this.az, level ? this.level(f) : this.tilt(f, this), f); }
 
   basis() { const a = this.az * RAD, e = this.alt * RAD, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e); return { f: [ce * ca, -ce * sa, se], r: [-sa, -ca, 0], u: [-se * ca, se * sa, ce], s: this.scale, x: this.w / 2, y: this.h / 2 }; }
   put(v, back = -.92) { const b = this.b, d = dot(b.f, v); if (d < back) return null; const k = 2 * b.s / (1 + d); return [b.x + k * dot(b.r, v), b.y - k * dot(b.u, v)]; }
@@ -110,7 +113,7 @@ export class SkyView {
   }
   stars(rot, lim) {
     const { g, data } = this, shape = clamp((lim - 1.5) / 3, 0, 1);
-    const hot = this.picked?.con, art = shape > 0 && figures(this.sight(rot), { picked: hot, all: this.show.all, glow: this.show.glow, redraw: () => this.draw() });
+    const hot = this.picked?.con, art = shape > 0 && figures(this.sight(rot), { picked: hot, all: this.show.all, glow: this.show.glow, rank: data.rank, redraw: () => this.draw() });
     if (art) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = shape; g.drawImage(art, 0, 0, this.w, this.h); g.restore(); }
     if (shape > 0 && (this.show.lines || hot)) for (const on of [false, true]) {
       g.strokeStyle = on ? 'rgba(255,212,103,.75)' : `rgba(150,176,226,${.36 * shape})`; g.lineWidth = on ? 1.8 : 1; g.beginPath();
@@ -223,14 +226,14 @@ export class SkyView {
     c.addEventListener('pointerdown', e => { cancelAnimationFrame(this.raf); on.set(e.pointerId, [e.clientX, e.clientY]); down = on.size === 1 ? [e.clientX, e.clientY] : null; try { c.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ } gap = 0; });
     c.addEventListener('pointermove', e => {
       const p = on.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; on.set(e.pointerId, [e.clientX, e.clientY]);
-      if (on.size === 2) { const [a, b] = [...on.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.fov = clamp(this.fov * gap / d, 24, 120); gap = d; }
+      if (on.size === 2) { const [a, b] = [...on.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) { const was = { fov: this.fov, alt: this.alt }; this.fov = clamp(this.fov * gap / d, NEAR, WIDE); this.alt = this.tilt(this.fov, was); } gap = d; }
       else { this.az = (this.az - dx / this.scale / RAD / Math.max(.3, Math.cos(this.alt * RAD)) + 360) % 360; this.alt = clamp(this.alt + dy / this.scale / RAD, this.low, 89); }
       this.draw(); this.onMove?.();
     });
     for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { on.delete(e.pointerId); gap = 0; if (n === 'pointerup' && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7) this.tap(e); down = null; });
     c.addEventListener('wheel', e => {                         // zoom toward the pointer
       e.preventDefault(); cancelAnimationFrame(this.raf); const b = this.c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, d = e.deltaY * [1, 33, 400][e.deltaMode] * (e.ctrlKey ? 5 : 1), was = this.from(x, y);
-      this.fov = clamp(this.fov * Math.exp(clamp(d, -240, 240) * .0016), 24, 120); for (let i = 0; i < 3; i++) { const now = this.from(x, y); this.az = (this.az + ((was[0] - now[0] + 540) % 360) - 180 + 360) % 360; this.alt = clamp(this.alt + was[1] - now[1], this.low, 89); } this.draw(); this.onMove?.();
+      const before = { fov: this.fov, alt: this.alt }; this.fov = clamp(this.fov * Math.exp(clamp(d, -240, 240) * .0016), NEAR, WIDE); for (let i = 0; i < 3; i++) { const now = this.from(x, y); this.az = (this.az + ((was[0] - now[0] + 540) % 360) - 180 + 360) % 360; this.alt = clamp(this.alt + was[1] - now[1], this.low, 89); } this.alt = this.tilt(this.fov, before); this.draw(); this.onMove?.();
     }, { passive: false });
     c.addEventListener('keydown', e => { const k = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key]; if (k) this.look(this.az + k[0], this.alt + k[1], this.fov, false); else if (e.key === '+' || e.key === '=') this.zoom(.8); else if (e.key === '-') this.zoom(1.25); else return; e.preventDefault(); this.onMove?.(); });
   }

@@ -23,7 +23,8 @@ void main() {
   gl_FragColor = vec4((haze * vec3(20. + 26. * f, 26., 62.) + band * vec3(78. + 60. * near, 84., 140.) + hash(vec3(gl_FragCoord.xy, 1.)) - .5) / 255., 1.);
 }`;
 const WHOLE = `attribute vec2 at; varying vec2 uv; varying float d; void main() { uv = at; d = 1.; gl_Position = vec4(at * 2. - 1., 0., 1.); }`, SOFT = 3;    // the color is drawn at a third of the size
-let where, gl, box, shape, color, asked = false, count = 0; const pics = new Map(), level = {}; let last = 0;
+const FAINTER = { 1: 1, 2: .72, 3: .5 };                             // with all of them shown, the lesser constellations stay further back
+let where, gl, box, shape, color, brighter, asked = false, count = 0; const pics = new Map(), level = {}; let last = 0;
 
 function program(vertex, pixel, names) {
   const p = gl.createProgram(); for (const [kind, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, pixel]]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
@@ -36,7 +37,7 @@ function ready() {
   shape = program(VERTEX, PIXEL, ['place', 'turn', 'view', 'fit', 'level', 'glow']); color = program(WHOLE, COLOR, ['turn', 'view', 'fit', 'galaxy']);
   const l = []; for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) l.push((x + a) / SIDE, (y + b) / SIDE); count = l.length / 2;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(l), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); return gl;
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); brighter = gl.getExtension('EXT_blend_minmax'); return gl;
 }
 // the canvas made ready for one drawing, `part` of the full size, seen the way the sky is seen
 function aim(to, { w, h, d, basis: b, turn }, part = 1) {
@@ -55,7 +56,7 @@ function pic(name, redraw) {
   im.onerror = () => setTimeout(() => pics.get(name) === p && pics.delete(name), 2e4); im.src = `${FILES.figures}/${name}.webp`;
 }
 // draws the figures that are wanted: `picked` one, and if `all`, the rest behind it; gives the canvas, or nothing when there is nothing to show
-export function figures(sight, { picked, all, glow, redraw }) {
+export function figures(sight, { picked, all, glow, rank, redraw }) {
   const { w, h, basis: b, turn: rot } = sight;
   picked = picked && figureOf(picked); if (!picked && !all && !Object.keys(level).length) return;
   if (!where) { if (!asked) { asked = true; fetch(`${FILES.figures}/where.json`).then(r => r.json()).then(j => { where = Object.fromEntries(Object.entries(j).map(([k, m]) => [k, { m, points: points(m) }])); redraw(); }).catch(() => setTimeout(() => { asked = false; }, 2e4)); } return; }
@@ -64,15 +65,16 @@ export function figures(sight, { picked, all, glow, redraw }) {
   // each one comes and goes in about a third of a second
   const now = performance.now(), step = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, Math.max(.02, (now - last) / 350)); last = now; const list = []; let moving = false;
   for (const [id, f] of Object.entries(where)) {
-    const want = id.replace(/\d/, '') === picked ? (glow ? .9 : .95) : all ? (glow ? .5 : .55) : 0; if (!want && !level[id]) continue;
+    const want = id.replace(/\d/, '') === picked ? (glow ? .9 : .95) : all ? (glow ? .3 : .26) * (FAINTER[rank[id.replace(/\d/, '')]] ?? .5) : 0; if (!want && !level[id]) continue;
     if (!inView(f.points, rot, b, w, h)) { delete level[id]; continue; }
     const p = pic(`${id}-${look}`, redraw); if (!p) { if (!want) delete level[id]; continue; }
     const was = level[id] ?? 0, v = was + Math.sign(want - was) * Math.min(Math.abs(want - was), step); if (v !== want) moving = true; if (v) { level[id] = v; list.push([f, p, v]); } else delete level[id];
   }
   if (moving) redraw(); if (!list.length) return;
   aim(shape, sight); gl.uniform1f(shape.glow, +!!glow);
+  if (brighter) gl.blendEquation(brighter.MAX_EXT);      // where two figures cross, the brighter one shows; they do not add up
   for (const [f, p, v] of list) { gl.bindTexture(gl.TEXTURE_2D, p); gl.uniformMatrix3fv(shape.place, false, f.m); gl.uniform1f(shape.level, v); gl.drawArrays(gl.TRIANGLES, 0, count); }
-  return box;
+  gl.blendEquation(gl.FUNC_ADD); return box;
 }
 function points(m) { const l = []; for (let y = 0; y <= 8; y++) for (let x = 0; x <= 8; x++) { const v = [0, 1, 2].map(i => m[i] * x / 8 + m[3 + i] * y / 8 + m[6 + i]), n = Math.hypot(...v); l.push(v.map(k => k / n)); } return l; }
 function inView(l, m, b, w, h) {
