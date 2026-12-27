@@ -37,7 +37,7 @@ addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key !== 'Es
 function build() {
   $('view').innerHTML = `<div class="skymap" id="skyBox"><canvas id="canvas" tabindex="0" role="img"></canvas><div class="skysay"><h1 id="skyH">Tonight</h1>${dateBox('Night')}<p id="say" role="status"></p><p id="note"></p></div>
 <div class="skytools"><button id="cloudy" hidden></button><button id="bright"></button><button id="layers" aria-label="Show or hide" title="Show or hide" aria-expanded="false" aria-controls="switches">${SLIDERS}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="Selected" hidden></div>
-<div class="skybar"><ol id="up" aria-label="In the sky this night"></ol>${timeBar('Time of night')}</div></div>`;
+<div class="skybar"><button id="upBtn" aria-expanded="false" aria-controls="up"></button><ol id="up" aria-label="In the sky this night"></ol>${timeBar('Time of night')}</div></div>`;
   view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show();
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset><legend>Lights around you</legend>${Object.entries(SITES).map(([k, t]) => `<label><input type="radio" name="site" value="${k}" ${s.site === k ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
   $('switches').onchange = ev => { const i = ev.target; change({ sky: { ...settings.sky, ...(i.name === 'site' ? { site: i.value } : { [i.value]: i.checked }) } }); };
@@ -64,7 +64,7 @@ async function tonight() { came = null; const now = Date.now(), mid = tonightMid
 async function step(n) { came = null; const keep = view.t - night.mid; await open(sky.nightOf(night.mid) + n * DAY, null, null, keep); }
 async function open(mid, t, e, keep) {
   stop(); close(); const me = ++turnNo; night = span(mid, e?.day); $('time').min = Math.ceil(night.from / STEP) * STEP; $('time').max = Math.floor(night.to / STEP) * STEP; const stops = []; for (let i = 0; i <= 24; i++) stops.push(horizonColor(sky.at('Sun', night.from + i / 24 * (night.to - night.from)).alt)); $('time').style.setProperty('--night', `linear-gradient(90deg,${stops})`); ticks(+$('time').min, +$('time').max); view.pad = Math.max(118, $('play').parentNode.offsetHeight + 14);
-  $('when').textContent = date(night.day ? mid : evening(mid)); $('now').textContent = sky.at('Sun', Date.now()).alt > -9 ? 'Tonight' : 'Now';
+  { const a = evening(mid), b = mid + 6 * HOUR, m = x => fmt(x, { month: 'short' }), d = x => fmt(x, { day: 'numeric' }); $('when').textContent = night.day ? date(mid) : `${m(a)} ${d(a)} to ${m(a) === m(b) ? '' : `${m(b)} `}${d(b)}${Math.abs(mid - Date.now()) > 300 * DAY ? `, ${fmt(b, { year: 'numeric' })}` : ''}`; } $('now').textContent = sky.at('Sun', Date.now()).alt > -9 ? 'Tonight' : 'Now';
   around = e ? [e] : []; at(clamp(t ?? mid + keep, night.from, night.to)); draw(); if (e) aim(e); else home();
   const got = await ask('range', mid - 24 * DAY, mid + 24 * DAY); if (me !== turnNo) return; around = got.filter(x => x.here && x.type !== 'season'); if (e && !around.some(x => x.id === e.id)) around.push(e); draw(); const it = e && list.find(x => x.mark?.id === e.id); if (it && $('card').hidden) light(it);
 }
@@ -120,7 +120,7 @@ function words() {
   else if (now || clouds) parts.push(clouds === null ? 'Loading the cloud forecast.' : (t => t === 'Too early to tell' ? 'It is too early to know about clouds.' : `${t}.`)(noClouds(night.mid)));
   if (moon && lit > 25) parts.push(`The Moon is ${lit}% lit and up ${times(moon).replace(/^\w+/, w => w.toLowerCase())}, which hides faint stars.`);
   $('say').textContent = parts.join(' ');
-  $('up').hidden = !show().feed; $('up').innerHTML = list.map((x, i) => `<li><button data-i="${i}" class="${x.mark ? 'ev' : ''}"><b>${esc(x.title)}</b> <span></span></button></li>`).join(''); feed();
+  $('up').hidden = $('upBtn').hidden = !show().feed; $('upBtn').innerHTML = `<b>What\u2019s up ${night.day ? 'that day' : isTonight() ? 'tonight' : 'that night'}</b><span>${list.length}</span><i></i>`; $('upBtn').onclick = () => $('upBtn').setAttribute('aria-expanded', $('up').classList.toggle('open')); $('up').innerHTML = list.map((x, i) => `<li><button data-i="${i}" class="${x.mark ? 'ev' : ''}"><b>${esc(x.title)}</b> <span></span></button></li>`).join(''); feed();
   const has = [...Array(25)].map((_, i) => cloudAt(night.from + i / 24 * (night.to - night.from))?.cover ?? null); $('cloudbar').hidden = has.every(v => v === null); const b = $('cloudy'), on = show().clouds; b.hidden = $('cloudbar').hidden; b.innerHTML = on ? CLOUD : NOCLOUD; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', 'Clouds'); b.title = on ? 'Hide clouds' : 'Show clouds (their places are not known)';
   $('cloudbar').firstElementChild.style.background = `linear-gradient(90deg,${has.map(v => `rgba(214,222,236,${(v ?? 0) / 100})`)})`; $('cloudbar').title = 'Cloud cover through the night';
 }
