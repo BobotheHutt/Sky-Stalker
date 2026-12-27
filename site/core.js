@@ -57,7 +57,7 @@ export const inPlace = () => /^Near /.test(place.name) ? `near ${esc(place.name.
 export const star = e => e.live ? '' : `<button type="button" class="star" data-follow="${e.id}" aria-pressed="${follows(e.id)}" aria-label="Follow ${e.title}" title="${follows(e.id) ? 'Following' : 'Follow'}">${starIcon(follows(e.id))}</button>`;
 // one event in a list: the date and words everyone gets, and under them, in gray, what is particular to the visitor's place
 export function row(e, { local: show = true, say = false } = {}) {
-  const local = !show ? '' : e.here ? [`${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`, e.note, skiesOf(e)].filter(Boolean).join('. ') + '.' : say && e.here === false && !e.reach ? `Not visible ${inPlace()}.` : '';
+  const local = !show ? '' : e.here ? [`${fmt(e.time, { weekday: 'long' })}, ${clock(e.time)}`, e.note, e.type === 'season' ? '' : skiesOf(e)].filter(Boolean).join('. ') + '.' : say && e.here === false && !e.reach ? `Not visible ${inPlace()}.` : '';
   const off = show && e.reach ? `${e.reach.path ? 'The path is' : e.type === 'aurora' ? 'Likely' : 'Can be seen'} about ${far(e.reach.km)} to the ${e.reach.dir}.` : '', meta = [local, off].filter(Boolean).join(' ');
   return `<li>${star(e)}<p class="date"><b>${monthOf(e, { day: 'numeric' })}</b>${monthOf(e, { month: 'short', ...(Math.abs(e.peak - Date.now()) > 300 * DAY && { year: 'numeric' }) })}</p><div><h3>${link(e)}</h3><p>${e.why}</p>${meta ? `<p class="meta">${meta}</p>` : ''}</div></li>`;
 }
@@ -73,7 +73,7 @@ export function tonight() {
 
 export function calendar(e) {
   const z = m => new Date(m).toISOString().replace(/[-:]|\.\d+/g, ''), t = s => s.replace(/[,;\\]/g, '\\$&');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.to ?? e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here ? ` Look ${e.dir}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SkyStalker//EN', 'BEGIN:VEVENT', `UID:${e.id}@skystalker.net`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(e.time)}`, `DTEND:${z(e.to ?? e.time + HOUR)}`, `SUMMARY:${t(e.title)}`, `DESCRIPTION:${t(`${e.why}${e.here && e.dir ? ` Look ${e.dir}.` : ''} ${e.warn ?? ''}`)}`, `URL:https://skystalker.net/event/${e.id}`, 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${t(e.title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `${e.id}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 /* ---- questions about the place go to the worker, or to the same code on the page where workers are not allowed ---- */

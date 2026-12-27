@@ -58,7 +58,7 @@ function page({ path, name, text, view, id, body }) {
 }
 for (const f of ['vendor/bricolage-LICENSE.txt', 'data/stars-LICENSE.txt']) cpSync(new URL(f, src), new URL(`f/${f.split('/')[1]}`, out));
 cpSync(new URL('favicon.svg', src), new URL('favicon.svg', out)); mkdirSync(new URL('event/', out)); page({ path: 'index', view: 'front' });
-page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every eclipse, meteor shower, planet, close pair and full moon to 2041.' });
+page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every eclipse, meteor shower, planet, close pair, full moon and season to 2041.' });
 page({ path: 'sky', view: 'sky', name: PAGES.sky[1], text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
 page({ path: 'earth', view: 'earth', name: PAGES.earth[1], text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
 page({ path: 'about', view: 'about', name: PAGES.about[1], text: 'What SkyStalker shows, how it is worked out, and where the data comes from.', body: read('about.html').toString() });

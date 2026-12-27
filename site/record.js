@@ -55,6 +55,8 @@ export function record(a, b) {
     add('moon', f, { km: Math.round(A.GeoVector(Body.Moon, T(f), true).Length() * A.KM_PER_AU), ...(season.length === 4 && season[2] === f && { blue: 1 }) });
   }
 
+  turns.forEach((t, i) => add('season', t, { turn: i % 4 }));
+
   const best = (body, peak, o) => add('planet', peak, { body, mag: r(A.Illumination(body, T(peak)).mag, 1), ...o });
   for (const body of PLANETS.slice(2)) for (let t = A.SearchRelativeLongitude(body, 0, T(a)); ms(t) < b; t = A.SearchRelativeLongitude(body, 0, T(ms(t) + 60 * DAY))) best(body, ms(t), {});
   for (const body of PLANETS.slice(0, 2)) for (let s = A.SearchMaxElongation(body, T(a)); ms(s.time) < b; s = A.SearchMaxElongation(body, T(ms(s.time) + 5 * DAY))) best(body, ms(s.time), { side: s.visibility });

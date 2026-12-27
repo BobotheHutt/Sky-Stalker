@@ -19,7 +19,7 @@ if (!isMainThread) {
   const lands = feature(t, t.objects.countries).features.map(f => ({ f, n: f.properties.name, b: geoBounds(f) })), over = ([lon, lat]) => lands.filter(({ b: [[w, s], [e, n]] }) => lat >= s && lat <= n && (w <= e ? lon >= w && lon <= e : lon >= w || lon <= e)).find(({ f }) => geoContains(f, [lon, lat]))?.n;
   const name = (n, lon) => n === 'France' && lon < -40 ? 'French Guiana' : n === 'Somaliland' ? 'Somalia' : n === 'N. Cyprus' ? 'Cyprus' : WHOLE[n] ?? n;
   const out = []; for (let i = workerData; i < J.events.length; i += CORES) {
-    const w = {}, e = { ...J.events[i], w }; let v = null; if (e.type === 'moon') { w.wow = moonWow(e); w.at = [0, 0]; } else {
+    const w = {}, e = { ...J.events[i], w }; let v = null; if (e.type === 'moon') { w.wow = moonWow(e); w.at = [0, 0]; } else if (e.type === 'season') { w.wow = .06; w.at = [0, 0]; } else {      // nothing to see, so just high enough to be listed
       v = viewOf(e); w.at = e.path ? [e.lat, e.lon] : v.best.slice(0, 2); const l = localEvent(makeSky(...w.at), e); w.wow = l.wow; if (l.rate) w.rate = Math.round(Math.min(l.rate, SHOWERS[e.name].zhr)); }
     if (v?.band) {                                             // the middle of the path, both edges, and between them, close enough together for a small country
       const wrap = x => ((x + 540) % 360) - 180, seen = new Set(), fine = shadow(e.peak, .02);

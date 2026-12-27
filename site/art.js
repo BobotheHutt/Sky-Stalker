@@ -49,6 +49,11 @@ ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><p
     return `<g fill="#fff3cf">${out}</g>`;
   },
   asteroid(e, W, H, id) { const x = W * .6, y = H * .36; return `<linearGradient id="${id}t"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".55"/></linearGradient><path d="M${f(W * .26)} ${f(H * .56)}L${f(x)} ${f(y)}" stroke="url(#${id}t)" stroke-width="${f(H * .006)}" stroke-dasharray="${f(H * .012)} ${f(H * .02)}" stroke-linecap="round"/>${dot(x, y, H * .011, '#ffffff')}`; },
+  // the Earth from space with the Sun to the right, north up: the line between day and night leans as the Earth does that day
+  season(e, W, H, id) {
+    const x = W / 2, y = H / 2, R = H * .36, lean = [0, 23.4, 0, -23.4][e.turn], line = l => { const h = Math.sin(l * RAD) * R, w = Math.cos(l * RAD) * R; return `<path d="M${f(x - w)} ${f(y - h)}H${f(x + w)}" stroke="#fff" stroke-opacity="${l ? .16 : .4}" stroke-width="${f(H * .004)}"/>`; };
+    return `<radialGradient id="${id}e" cx=".68" cy=".45" r=".75"><stop offset="0" stop-color="#7fb6f2"/><stop offset=".6" stop-color="#3f78c4"/><stop offset="1" stop-color="#234a86"/></radialGradient><linearGradient id="${id}n"><stop offset=".47" stop-color="#050914" stop-opacity=".9"/><stop offset=".53" stop-color="#050914" stop-opacity="0"/></linearGradient>${glow(W, y, H * .8, '#ffd467', .45)}<path d="M${f(x)} ${f(y - R * 1.16)}V${f(y + R * 1.16)}" stroke="#fff" stroke-opacity=".6" stroke-width="${f(H * .006)}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(R)}" fill="url(#${id}e)"/>${[-60, -30, 0, 30, 60].map(line).join('')}<circle cx="${f(x)}" cy="${f(y)}" r="${f(R + 1)}" fill="url(#${id}n)" transform="rotate(${-lean} ${f(x)} ${f(y)})"/>`;
+  },
   station(e, W, H, id) {                                       // a long exposure: the light's way across, brightest at its end
     const y = H * (.8 - .62 * clamp(e.alt ?? 60, 15, 90) / 90), x = W * .72; return `<linearGradient id="${id}t"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><path d="M${f(W * .06)} ${f(H * .78)}Q${f(W * .36)} ${f(y - H * .12)} ${f(x)} ${f(y)}" stroke="url(#${id}t)" stroke-width="${f(H * .011)}" fill="none" stroke-linecap="round"/>${dot(x, y, H * .015, '#ffffff')}`;
   },
@@ -61,14 +66,14 @@ ${total ? `<circle cx="${x}" cy="${y}" r="${f(R * 1.9)}" fill="url(#${id}c)"/><p
 const SAYS = {
   solar: e => e.kind === 'total' ? 'The Sun as it looks inside the path' : e.kind === 'annular' ? 'The ring of Sun, inside the path' : 'The Sun where the most of it is covered',
   lunar: () => 'The Moon at its darkest', moon: () => 'The full moon soon after it rises', pair: e => e.x === 'Moon' ? 'The Moon and planet as they will look' : 'The two planets as they will look',
-  planet: e => `${e.body} by eye, and in a small telescope`, meteor: () => 'One streak for each meteor in an hour, where it is best', aurora: () => 'Illustration', station: () => 'The path of the light across the sky', asteroid: () => 'A point of light on the move',
+  planet: e => `${e.body} by eye, and in a small telescope`, meteor: () => 'One streak for each meteor in an hour, where it is best', aurora: () => 'Illustration', station: () => 'The path of the light across the sky', asteroid: () => 'A point of light on the move', season: () => 'How sunlight falls on the Earth that day, with the equator across the middle',
 };
 export const caption = e => e.type === 'pair' && e.apart < .45 ? 'The two at their closest' : SAYS[e.type](e);
 
 export function art(e, W, H) {
   const id = `a${++uid}`, rnd = seeded(seedOf(e.id)), sun = e.type === 'solar' ? (e.seen === 'total' || e.seen === 'annular' ? -9 : 10) : e.type === 'aurora' ? -18 : e.sun ?? -12, [top, low] = sky(sun);
   let stars = ''; if (sun < -5) for (let i = 0; i < W * H / 3800; i++) stars += `<circle cx="${f(rnd() * W)}" cy="${f(rnd() * H)}" r="${f(.5 + rnd() ** 4)}" opacity="${f(.25 + .5 * rnd())}"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${caption(e)}"><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${rgb(top)}"/><stop offset="1" stop-color="${rgb(low)}"/></linearGradient><rect width="${W}" height="${H}" fill="${e.type === 'solar' && sun > 0 ? '#131a2c' : `url(#${id})`}"/><g fill="#fff">${stars}</g>${DRAW[e.type](e, W, H, id, rnd)}${e.type === 'solar' ? '' : land(W, H, seedOf(e.id) % 7, H * .15)}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${caption(e)}"><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${rgb(top)}"/><stop offset="1" stop-color="${rgb(low)}"/></linearGradient><rect width="${W}" height="${H}" fill="${e.type === 'solar' && sun > 0 ? '#131a2c' : `url(#${id})`}"/><g fill="#fff">${stars}</g>${DRAW[e.type](e, W, H, id, rnd)}${e.type === 'solar' || e.type === 'season' ? '' : land(W, H, seedOf(e.id) % 7, H * .15)}</svg>`;
 }
 
 // where to look: a piece of the sky as wide as one sees without turning, with the ground, the compass directions and the thing at its own height

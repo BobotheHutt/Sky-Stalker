@@ -139,6 +139,12 @@ export const LOCAL = {
 // how well a star-like thing shows: its brightness less what the air takes from it low in the sky, and against moonlight and twilight
 export const shown = (sky, p, m) => p.mag + .2 * (1 / Math.sin(Math.max(3, p.alt) * RAD) - 1) + Math.max(0, 6.3 - faintest(sky, m));
 Object.assign(LOCAL, {
+  // there is nothing to see: only how long the day is there
+  season(sky, e) {
+    const noon = sky.nightOf(e.peak - DAY / 2) + DAY / 2, up = A.SearchRiseSet(Body.Sun, sky.obs, +1, T(noon - DAY / 2), 1), down = A.SearchRiseSet(Body.Sun, sky.obs, -1, T(noon), 1), polar = !up || !down || ms(up) > noon || ms(down) > noon + DAY / 2;
+    if (polar) return { time: e.peak, here: true, wow: 0, note: sky.at(Body.Sun, noon).alt > 0 && sky.at(Body.Sun, noon + DAY / 2).alt > -.9 ? 'The Sun does not set that day' : sky.at(Body.Sun, noon).alt < 0 ? 'The Sun does not rise that day' : '' };
+    const long = Math.round((ms(down) - ms(up)) / MIN), h = Math.floor(long / 60), m = long % 60; return { time: e.peak, here: true, wow: 0, rise: ms(up), set: ms(down), note: `${h} ${h === 1 ? 'hour' : 'hours'}${m ? ` and ${m} ${m === 1 ? 'minute' : 'minutes'}` : ''} of daylight` };
+  },
   asteroid(sky, e) {
     let best = 99, time = null, a = null, z = null; for (let m = e.peak - 21 * 60 * MIN; m <= e.peak + 12 * 60 * MIN; m += 10 * MIN) { const p = sky.at('Apophis', m); if (p.alt < 8 || p.mag > 8 || sky.at(Body.Sun, m).alt > -6) continue; const f = shown(sky, p, m); if (f < 6.3) { a ??= m; z = m; } if (f < best) { best = f; time = m; } }
     const here = best < 6.3, t = time ?? e.peak; return { body: 'Apophis', time: t, here, wow: here ? .7 * ease(6.3 - best, 0, 3) : 0, ...(here && { mag: Math.round(sky.at('Apophis', t).mag * 10) / 10, window: [a, z] }),
@@ -157,6 +163,7 @@ function looks(b, m) {
 
 const words = e => ({ ...e, title: title(e), what: what(e), why: say(e), gear: gear(e), warn: warn(e) });
 export function localEvent(sky, e) {
+  if (e.type === 'season') return { ...words({ ...e, south: sky.lat < 0 }), ...LOCAL.season(sky, e), night: sky.nightOf(e.peak) };
   const o = { ...words(e), ...LOCAL[e.type](sky, e) }; if (o.alt === undefined) { const p = sky.at(o.body, o.time); o.alt = p.alt; o.az = p.az; }
   return { ...o, dir: direction(o.az), sun: sky.at(Body.Sun, o.time).alt, night: sky.nightOf(o.time) };
 }

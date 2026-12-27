@@ -88,9 +88,9 @@ export function everything(place, files) {
     // one event with all its detail; the next ones of its kind come from as many years as it takes, three at most
     page: async id => { const y = yearOf(id); await years([y]); if (!local.has(id)) return null; const e = local.get(id); for (let n = 1; n <= 3 && local.kin(e).filter(x => x.peak > e.peak).length < 5; n++) await years([y + n]); return local.page(id); },
     // the ids of the events whose words hold every word asked for, of some kinds and in a period, soonest first
-    find: async (from, to, kinds, asked) => { await between(from, to); return local.every().filter(e => kinds.includes(e.type) && e.peak > from && e.peak < to && asked.every(w => plain(words(e, country)).includes(w))).sort((a, b) => a.peak - b.peak).map(e => e.id); },
+    find: async (from, to, kinds, asked) => { const south = place ? place.lat < 0 : undefined; await between(from, to); return local.every().filter(e => kinds.includes(e.type) && e.peak > from && e.peak < to && asked.every(w => plain(words({ ...e, south }, country)).includes(w))).sort((a, b) => a.peak - b.peak).map(e => e.id); },
     // the events under way somewhere in a period, each as seen from the visitor's place if there is one
-    during: async (from, to) => { await between(from - DAY, to + DAY); return local.every().filter(e => e.peak > from - DAY && e.peak < to + DAY).map(e => ({ e, s: span(e) })).filter(x => x.s[1] > from && x.s[0] < to).map(({ e, s }) => ({ ...local.ids([e.id])[0], span: s })).sort((a, b) => a.span[0] - b.span[0]); },
+    during: async (from, to) => { await between(from - DAY, to + DAY); return local.every().filter(e => e.type !== 'season' && e.peak > from - DAY && e.peak < to + DAY).map(e => ({ e, s: span(e) })).filter(x => x.s[1] > from && x.s[0] < to).map(({ e, s }) => ({ ...local.ids([e.id])[0], span: s })).sort((a, b) => a.span[0] - b.span[0]); },
     big: async after => { for (let y = year(after); y <= last; y++) { await years([y]); const e = local.every().filter(e => e.peak > after && (WOW[e.kind] && e.type === 'solar' || e.type === 'lunar' && e.kind === 'total')).sort((a, b) => a.peak - b.peak)[0]; if (e) return { id: e.id, peak: e.peak }; } return null; },
     view: async id => { await named([id]); if (!views.has(id)) views.set(id, local.has(id) ? viewOf(local.get(id)) : null); return views.get(id); },
     // one spot on the Earth: an event there, or the most striking of several
@@ -102,7 +102,7 @@ const regions = new Intl.DisplayNames('en', { type: 'region' }), country = c => 
 // the view of one event from everywhere, 0 to 1 (for a solar eclipse, the part of the Sun covered), rows from the north, and the best point
 export function viewOf(e) {
   const sun = e.type === 'solar', w = sun ? 240 : 36, h = sun ? 121 : 37, grid = new Float32Array(w * h), deep = sun && new Float32Array(w * h), high = sun && new Float32Array(w * h), see = sun && eclipse(e); let best = [0, 0, -1];
-  if (e.type !== 'moon') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lat = clamp(90 - y * 180 / (h - 1), -89.5, 89.5), lon = -180 + x * 360 / w, q = sun && see(lat, lon), v = sun ? q.cover : LOCAL[e.type](quickSky(lat, lon), e).wow; grid[y * w + x] = v; if (sun) { deep[y * w + x] = q.deep; high[y * w + x] = q.high; } if (v > best[2] + 1e-6) best = [lat, lon, v]; }
+  if (e.type !== 'moon' && e.type !== 'season') for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lat = clamp(90 - y * 180 / (h - 1), -89.5, 89.5), lon = -180 + x * 360 / w, q = sun && see(lat, lon), v = sun ? q.cover : LOCAL[e.type](quickSky(lat, lon), e).wow; grid[y * w + x] = v; if (sun) { deep[y * w + x] = q.deep; high[y * w + x] = q.high; } if (v > best[2] + 1e-6) best = [lat, lon, v]; }
   return { w, h, grid, deep, high, best, band: sun ? band(e) : null };
 }
 function spotOf(lat, lon, events) {

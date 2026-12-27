@@ -47,7 +47,7 @@ await test('The published record: unique ids, years to spare, and every place ge
   assert.equal(new Set(world.events.map(e => e.id)).size, world.events.length); assert.ok(world.to > Date.now() + 5 * 365 * DAY, 'add years with tools/build-events.mjs');
   const a = Date.parse('2027-01-01'); for (const [la, lo] of [[71.3, -156.8], [0, 0], [-54, -68], [35.7, 139.7], [-89, 0], [51.5, 179.9]]) {
     const s = makeSky(la, lo), list = eventsFor(la, lo, a, a + 420 * DAY); assert.ok(list.length > 60); assert.ok(tonight(s, a).up);
-    for (const e of list) { assert.ok([e.time, e.alt, e.wow, e.w.wow, e.w.gap].every(Number.isFinite), `${la} ${e.title}`); assert.ok(e.wow >= 0 && e.wow <= 1); if (e.wow > .05) assert.ok(e.alt > 0, `${la} ${e.title} ${e.alt}`); assert.ok(e.here || e.wow === 0, e.title); }
+    for (const e of list) { assert.ok([e.time, e.type === 'season' ? 0 : e.alt, e.wow, e.w.wow, e.w.gap].every(Number.isFinite), `${la} ${e.title}`); assert.ok(e.wow >= 0 && e.wow <= 1); if (e.wow > .05) assert.ok(e.alt > 0, `${la} ${e.title} ${e.alt}`); assert.ok(e.here || e.wow === 0, e.title); }
   }
 });
 await test('The record in the file is the one the code makes', () => { const a = Date.parse('2027-01-01'), b = Date.parse('2027-07-01'), strip = e => { const { near, w, ...x } = e; return JSON.stringify(x); }; assert.deepEqual(world.events.filter(e => e.peak >= a && e.peak < b).map(strip), record(a, b).map(strip)); });
@@ -61,7 +61,7 @@ await test('The front page: the same greatest events everywhere, a section only 
 });
 await test('One set of words for an event, whatever the place, and none of them about a place', () => {
   const a = Date.parse('2027-01-01'), of = p => new Map(localizer(p, world).range(a, a + 400 * DAY).map(e => [e.id, [e.title, e.what, e.why, e.gear, e.warn].join('|')])), none = of(null);
-  for (const p of [{ lat: 34, lon: -118 }, { lat: 51.5, lon: 0 }, { lat: -34, lon: 151 }]) for (const [id, w] of of(p)) if (none.has(id)) assert.equal(w, none.get(id), id);
+  for (const p of [{ lat: 34, lon: -118 }, { lat: 51.5, lon: 0 }, { lat: -34, lon: 151 }]) for (const [id, w] of of(p)) if (none.has(id) && !/solstice|equinox/.test(id)) assert.equal(w, none.get(id), id);      // the seasons are the exception: opposite in the south
   for (const e of world.events) assert.ok(!/\bhere\b|miles away|undefined|NaN/.test(`${say(e)} ${story(e)}`), `${e.id} ${story(e)}`);
   for (const l of localizer(null, world).look(['solar-eclipse-2027-08-02'])) assert.equal(l.seen, 'total');
 });
@@ -128,6 +128,13 @@ await test('Two comets people saw: NEOWISE and Tsuchinshan-ATLAS are told of whe
   const [neo, atlas] = JSON.parse(readFileSync(new URL('./past-comets.json', import.meta.url))), at = (lat, lon, c) => watch(makeSky(lat, lon), c, c.from), day = m => new Date(m).toISOString().slice(0, 10);
   for (const p of [[34.05, -118.24], [51.5, -.13]]) { const n = at(...p, neo), a = at(...p, atlas); assert.ok(n.here && n.kind === 'eyes' && /north/.test(n.dir) && day(n.time) >= '2020-07-05' && day(n.time) <= '2020-07-25', JSON.stringify([n.here, n.kind, n.dir, day(n.time)])); assert.ok(a.here && a.kind === 'eyes' && a.dir === 'west' && day(a.time) >= '2024-10-12' && day(a.time) <= '2024-10-22'); }
   assert.ok(at(34.05, -118.24, neo).wow > at(-33.9, 151.2, neo).wow, 'NEOWISE was a sight of the north');
+});
+await test('The seasons: at the right moment, and the opposite one south of the equator', () => {
+  const l = world.events.filter(e => e.type === 'season'), at = (lat, lon, id) => localEvent(makeSky(lat, lon), l.find(e => e.id === id)), dec = 'december-solstice-2026-12-21', mar = 'march-equinox-2027-03-20'; assert.equal(l.length, 61);
+  near({ time: l[0].peak }, '2026-12-21T20:50Z', 3);
+  assert.equal(at(34.05, -118.24, dec).title, 'First day of winter'); assert.equal(at(-33.9, 151.2, dec).title, 'First day of summer'); assert.equal(at(-33.9, 151.2, mar).title, 'First day of fall');
+  assert.match(at(34.05, -118.24, dec).note, /^9 hours and 5\d minutes of daylight/); assert.match(at(-33.9, 151.2, dec).note, /^14 hours and 2\d minutes/); assert.match(at(51.5, -.13, mar).note, /^12 hours and (9|10|11) minutes/);
+  assert.match(at(69.65, 18.96, dec).note, /does not rise/); assert.match(at(69.65, 18.96, 'june-solstice-2027-06-21').note, /does not set/); assert.match(say(l[0]), /shortest.*north.*longest in the south/);
 });
 await test('Every event has facts of its own, in both kinds of measure, with where they are from', () => {
   const all = JSON.parse(readFileSync(new URL('../site/data/events.json', import.meta.url))).events, seen = new Set();

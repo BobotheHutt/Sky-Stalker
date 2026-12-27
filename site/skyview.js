@@ -22,7 +22,7 @@ export function enter(url) { wanted = url.get('event'); }
 export function leave() { if (!$('skyBox')) return; stop(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
 export function wait() { stop(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
-  sky = makeSky(place.lat, place.lon); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff, comet: () => tail(9999) }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted]))[0] ?? null : null; if (!current()) return;
+  sky = makeSky(place.lat, place.lon); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff, comet: () => tail(9999) }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted])).find(e => e.type !== 'season') ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.top ?? came.time, came); else await tonight();
   try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
 }
@@ -66,7 +66,7 @@ async function open(mid, t, e, keep) {
   stop(); close(); const me = ++turnNo; night = span(mid, e?.day); $('time').min = Math.ceil(night.from / STEP) * STEP; $('time').max = Math.floor(night.to / STEP) * STEP; const stops = []; for (let i = 0; i <= 24; i++) stops.push(horizonColor(sky.at('Sun', night.from + i / 24 * (night.to - night.from)).alt)); $('time').style.setProperty('--night', `linear-gradient(90deg,${stops})`); ticks(+$('time').min, +$('time').max); view.pad = Math.max(118, $('play').parentNode.offsetHeight + 14);
   $('when').textContent = date(night.day ? mid : evening(mid)); $('now').textContent = sky.at('Sun', Date.now()).alt > -9 ? 'Tonight' : 'Now';
   around = e ? [e] : []; at(clamp(t ?? mid + keep, night.from, night.to)); draw(); if (e) aim(e); else home();
-  const got = await ask('range', mid - 24 * DAY, mid + 24 * DAY); if (me !== turnNo) return; around = got.filter(x => x.here); if (e && !around.some(x => x.id === e.id)) around.push(e); draw(); const it = e && list.find(x => x.mark?.id === e.id); if (it && $('card').hidden) light(it);
+  const got = await ask('range', mid - 24 * DAY, mid + 24 * DAY); if (me !== turnNo) return; around = got.filter(x => x.here && x.type !== 'season'); if (e && !around.some(x => x.id === e.id)) around.push(e); draw(); const it = e && list.find(x => x.mark?.id === e.id); if (it && $('card').hidden) light(it);
 }
 function home() { const p = list.filter(x => x.from <= view.t && view.t <= x.to).map(x => spotOf(x, view.t)).find(p => p && p.alt > 8); view.look(p ? p.az : place.lat < 0 ? 0 : 180, view.level(100), 100, false); }
 
