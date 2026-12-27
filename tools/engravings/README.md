@@ -15,4 +15,6 @@ In an empty folder, with opencv-python-headless and numpy:
 Hydra is in two pieces, since one flat picture cannot hold a third of the way around the sky. The head of the snake that Ophiuchus holds comes from
 the picture of Serpens. NOIRLab's photo of the ship (Carina) cuts it off, so `ship.py` takes it from the page of the atlas: public domain, scanned by Polona,
 https://commons.wikimedia.org/wiki/File:Argo_Navis_-_Prodromus_astronomiae_1690_(436433).jpg, made 2,000 pixels wide.
-The rest are made by `tools/figures.py`.
+
+The 15 Hevelius did not draw are thin outlines traced from Bode's Uranographia (1801): `python3 bode.py` draws them from `bode.json`, which holds the
+traced lines and the fit of each page to the sky, so no scans are needed. The pages are XV, XVII, XVIII, XIX and XX, and a close-up of Microscopium.

@@ -1,11 +1,11 @@
 // What the graphics chip draws for the Sky view, on a canvas of its own that sky.js then draws into the sky: the soft color behind the stars, and the
 // figures of the constellations, the one that is picked or all of them, each laid on the curve of the sky. A picture is loaded when it first comes into view.
-// The pictures and where they belong are made by tools/engravings and, for the constellations that have no engraving, tools/figures.py.
+// The pictures and where they belong are made by tools/engravings.
 const SIDE = 12, OF = { Pup: 'Car', Vel: 'Car', Ser: 'Oph' };        // the ship and the man with the snake were cut into several constellations
 export const figureOf = id => OF[id] ?? id;
-const DRAWN = 'Ant Cae Cir For Hor Men Mic Nor Oct Pic Pyx Ret Scl Tel TrA'.split(' ');
+const TRACED = 'Ant Cae Cir For Hor Men Mic Nor Oct Pic Pyx Ret Scl Tel TrA'.split(' ');
 // whose work the figure is, to be shown with it
-export const creditOf = id => DRAWN.includes(figureOf(id)) ? 'Drawing: Johan Meuris/Stellarium' : figureOf(id) === 'Car' ? 'Engraving: J. Hevelius, 1690. Scan: Polona' : 'Engraving: J. Hevelius, 1690. E. Slawik/NOIRLab/NSF/AURA/M. Zamani/J. Hevelius/NASA Universe of Learning/USNO/STScI';
+export const creditOf = id => id === 'Mic' ? 'Traced from J. E. Bode, 1801. Scan: Chermundy, CC BY-SA 4.0' : TRACED.includes(figureOf(id)) ? 'Traced from J. E. Bode, 1801' : figureOf(id) === 'Car' ? 'Engraving: J. Hevelius, 1690. Scan: Polona' : 'Engraving: J. Hevelius, 1690. E. Slawik/NOIRLab/NSF/AURA/M. Zamani/J. Hevelius/NASA Universe of Learning/USNO/STScI';
 const VERTEX = `attribute vec2 at; uniform mat3 place, turn, view; uniform vec4 fit; varying vec2 uv; varying float d;
 void main() { uv = at; vec3 v = view * (turn * normalize(place * vec3(at, 1.))); d = v.z; gl_Position = vec4(v.xy * fit.xy + fit.zw * (1. + d) / 2., 0., (1. + d) / 2.); }`;
 const PIXEL = `precision mediump float; varying vec2 uv; varying float d; uniform sampler2D pic; uniform float level, glow;
