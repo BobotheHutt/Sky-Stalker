@@ -1,7 +1,7 @@
-"""The pictures for the close-up of the Moon and the planets (site/closeup.js) that come in one piece; tools/planet-tiles.py makes the rest.
+"""The pictures for the close-up of the Moon and the planets (site/closeup.js) that come in one piece; tools/planet-tiles.py and tools/venus-clouds.py make the rest.
   python3 tools/planets.py <folder with the sources>      needs opencv-python-headless and numpy
 Sources, by the names they have in the folder:
-  PIA07782 PIA03474 PIA23791 (.jpg)     https://images.nasa.gov/, the original size of each
+  PIA07782 PIA03474 (.jpg)     https://images.nasa.gov/, the original size of each
   saturn saturn-ring (.webp)            https://github.com/johnmorrisdotca/wakusei-planets, textures/*-2048.webp; its NOTICE.md says where each is from
 Maps are 2 to 1 with longitude 0 in the middle and east to the right."""
 import os, sys
@@ -22,6 +22,3 @@ u = ((u.astype(np.float32) - u.mean()) * 1.8 + u.mean()).clip(0, 255); full = np
 for rows_, edge in ((range(top - 1, -1, -1), u[:24]), (range(top + h, 1024), u[-24:])):
     full[list(rows_)] = edge.astype(np.float32).mean((0, 1))
 seam = cv2.GaussianBlur(full, (0, 0), 16); w = np.exp(-(np.minimum(np.abs(np.arange(1024) - top), np.abs(np.arange(1024) - top - h)) / 30.) ** 2)[:, None, None]; save('jupiter-uv', (full * (1 - w) + seam * w).clip(0, 255).astype(np.uint8), 84)
-# Venus's clouds, a photo cut out around the planet, whose middle and half width are given in its own pixels
-i = read('PIA23791.jpg')[..., :3].astype(np.float32); x, y, a, half, size = 1711, 548, 466, 1.05, 1000; s = size / (2 * half * a); o = cv2.warpAffine(i, np.float32([[s, 0, size / 2 - x * s], [0, s, size / 2 - y * s]]), (size, size), flags=cv2.INTER_CUBIC)
-yy, xx = np.mgrid[0:size, 0:size]; alpha = np.clip((1.012 - np.hypot(xx - size / 2, yy - size / 2) / (s * a)) / .03, 0, 1) * 255; save('venus-clouds', np.dstack([o.clip(0, 255), alpha]).astype(np.uint8), 86)

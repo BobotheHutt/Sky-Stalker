@@ -1,8 +1,8 @@
-The pictures in this folder are made by tools/planets.py and tools/planet-tiles.py, which name every source file. All are resized or adapted.
+The pictures in this folder are made by tools/planets.py, tools/planet-tiles.py and tools/venus-clouds.py, which name every source file. All are resized or adapted.
 A name with numbers, such as moon.5-7, is one piece of the sharp map of that name.
 
 NASA and USGS, public domain in the United States, credit as given in site/closeup.js:
-  jupiter (PIA07782), jupiter-uv (PIA03474), venus-clouds (PIA23791), venus-radar (PIA00255, PIA00256, gaps filled from the Magellan map in Wakusei Planets),
+  jupiter (PIA07782), jupiter-uv (PIA03474), venus-radar (PIA00255, PIA00256, gaps filled from the Magellan map in Wakusei Planets),
   moon, moon-relief (CGI Moon Kit, NASA's Scientific Visualization Studio, from LRO), mercury, mercury-color (MESSENGER, NASA/Johns Hopkins APL/Carnegie Institution of Washington, by way of USGS),
   mars (Viking, NASA/JPL/USGS, its color as prepared by Wakusei Planets), mars-height (MOLA, NASA/JPL/GSFC, by way of USGS), saturn-ring (Cassini, NASA/JPL/Space Science Institute, as prepared by Wakusei Planets),
   saturn-infrared, jupiter-infrared (Li, Liming, Robert West, Xun Jiang, and Benjamin Knowles (2023), Cassini ISS Global Maps of Jupiter and Saturn Bundle, NASA Planetary Data System, https://doi.org/10.17189/rkkb-6y30; the colors are added)
@@ -11,6 +11,7 @@ NASA and USGS, public domain in the United States, credit as given in site/close
   mimas (PIA18437), enceladus (PIA18435), tethys (PIA18439), dione (PIA18434), rhea (PIA18438), iapetus (PIA18436): NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute,
   earth (NASA's Scientific Visualization Studio)
 CC BY 4.0, https://creativecommons.org/licenses/by/4.0/:
+  venus-clouds: made from pictures by Akatsuki, ISAS/JAXA: Murakami and others (2018), Venus Climate Orbiter UVI Calibrated Data V1.0, https://doi.org/10.17597/isas.darts/vco-00003; put together as a map, colors added
   neptune, neptune-strong: Solar System Scope, recolored in the first
   saturn: Solar System Scope, pole caps by Nestaeric, as prepared by Wakusei Planets
 MIT:
