@@ -1,0 +1,78 @@
+name: Mars test
+
+# The pieces of the test map of Mars (tools/mars-tiles.py), once, into the R2 bucket under maps/mars-test/1/. Started by hand, or by a change of this file.
+# Three faces at a time, so as not to ask too much of the CDS in Strasbourg, where the pictures come from.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mars-test.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mars-test
+  cancel-in-progress: false
+
+env:
+  TO: maps/mars-test/1
+
+jobs:
+  wide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy healpy opencv-python-headless 'pillow>=12' boto3
+      - name: The credits, which also shows at once whether the bucket can be written
+        run: |
+          mkdir -p credit
+          printf '%s\n' 'Detail: NASA/JPL/MSSS/The Murray Lab, as cut by CDS, Strasbourg (HiPS CDS/P/Mars/MRO-CTX, https://alasky.cds.unistra.fr/CDS_P_Mars_MRO-CTX), ODbL 1.0. Color: NASA/JPL/USGS, Viking. Changed: colored, scaled and cut again. These pieces are under the ODbL 1.0 too: https://opendatacommons.org/licenses/odbl/1-0/' > credit/LICENSE.txt
+          python3 tools/r2-put.py credit "$TO"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: mkdir -p w && python3 -c "import sys, runpy; sys.argv = ['mars-tiles.py', 'wide', 'w']; runpy.run_path('tools/mars-tiles.py', run_name='__main__')"
+      - uses: actions/upload-artifact@v5
+        with: { name: wide, path: w/wide.npz, retention-days: 3, compression-level: 1 }
+  pieces:
+    needs: wide
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        what: [place jezero, place gale, place victoria, face 0, face 1, face 2, face 3, face 4, face 5, face 6, face 7, face 8, face 9, face 10, face 11]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy healpy opencv-python-headless 'pillow>=12' boto3
+      - uses: actions/download-artifact@v6
+        with: { name: wide, path: w }
+      - run: python3 tools/mars-tiles.py ${{ matrix.what }} w
+      - run: python3 tools/r2-put.py w/out "$TO"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: echo "name=$(echo '${{ matrix.what }}' | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+        id: n
+      - uses: actions/upload-artifact@v5
+        with: { name: 'part-${{ steps.n.outputs.name }}', path: w/parts, retention-days: 3, compression-level: 1 }
+  top:
+    needs: pieces
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy healpy opencv-python-headless 'pillow>=12' boto3
+      - uses: actions/download-artifact@v6
+        with: { pattern: 'part-*', path: w/parts, merge-multiple: true }
+      - run: python3 tools/mars-tiles.py top w
+      - run: python3 tools/r2-put.py w/out "$TO"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
