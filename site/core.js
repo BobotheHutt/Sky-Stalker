@@ -122,7 +122,8 @@ function scrollBack(y, current) { if (!y) return; const until = performance.now(
 const ours = ev => { const a = ev.target.closest?.('a[href]'); return a && !a.target && !a.hasAttribute('download') && a.origin === location.origin && routeOf(a.pathname) ? a : null; };
 document.addEventListener('click', ev => { const a = !ev.defaultPrevented && !ev.button && !(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) && ours(ev); if (a) { ev.preventDefault(); go(a.href); } });
 for (const n of ['pointerover', 'focusin']) document.addEventListener(n, ev => { const a = ours(ev); if (a) views[routeOf(a.pathname).view]?.().catch(() => {}); });      // the view of a link comes while the pointer is on it
-addEventListener('popstate', ev => go(location.href, false, ev.state?.y ?? 0));
+// a view may take a step back or forward that stays inside it
+addEventListener('popstate', ev => view?.moved?.(new URL(location.href)) || go(location.href, false, ev.state?.y ?? 0));
 let scrolled; addEventListener('scroll', () => { clearTimeout(scrolled); scrolled = setTimeout(() => history.replaceState({ y: scrollY }, ''), 150); }, { passive: true });
 export async function start(all) {
   views = all; history.scrollRestoration = 'manual'; const to = routeOf(location.pathname) ?? { view: 'front' }, y = history.state?.y ?? 0; place = settings.place?.tz ? session() ?? settings.place : session();

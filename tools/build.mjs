@@ -35,6 +35,7 @@ const FILES = {
   stars: file('stars.bin', gzipSync(Buffer.concat([b, Buffer.from(JSON.stringify({ names: s.stars.map((x, i) => x[4] && [i, x[4]]).filter(Boolean), lines: s.lines, cons: s.cons }))]), { level: 9 })),
   photos: folder('photos', readdirSync(new URL('data/photos/', src)).sort().map(f => [f, read(`data/photos/${f}`)])),
   figures: folder('figures', readdirSync(new URL('data/figures/', src)).sort().filter(f => !f.endsWith('.txt')).map(f => [f, read(`data/figures/${f}`)])),
+  planets: folder('planets', readdirSync(new URL('data/planets/', src)).sort().filter(f => !f.endsWith('.txt')).map(f => [f, read(`data/planets/${f}`)])),
   land: file('land.png', read('data/land.png')), lights: file('lights.webp', read('data/lights.webp')), globe: '/f/maplibre-6.23.1',
 };
 cpSync(new URL('vendor/maplibre-6.23.1/', src), new URL('f/maplibre-6.23.1/', out), { recursive: true });
