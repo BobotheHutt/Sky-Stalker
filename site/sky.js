@@ -180,7 +180,7 @@ export class SkyView {
       if (!this.show.bodies && !on(n)) continue;
       const p = B[n].alt > 0 && dark && this.put(B[n].v); if (!this.inside(p, 10)) continue; const seen = this.sheet ? clamp((5.2 - A.Illumination(n, time).mag - this.sheet.thick * this.cloudAt(B[n].v)) / 3, 0, 1) : 1; const grow = clamp(Math.sqrt(100 / this.fov), .9, 1.5), eye = this.show.real && point(A.Illumination(n, time).mag, grow), q = eye ? eye.r : r * grow, c = eye ? PALE[n] : color;
       const s = g.createRadialGradient(...p, 0, ...p, q * 3.2); s.addColorStop(0, c); s.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = (eye ? .2 : .4) * seen; g.fillStyle = s; g.beginPath(); g.arc(...p, q * 3.2, 0, TAU); g.fill(); g.globalAlpha = seen * (eye ? eye.a : 1); g.fillStyle = c; g.beginPath(); g.arc(...p, q, 0, TAU); g.fill(); g.globalAlpha = 1;
-      hit(n, p, 22); this.seat[n] = { p, r: q }; if (pair(n)) continue; if (mark(n)) this.ring(p, q + 8, lead(on(n)) === n ? on(n).label : n, on(n)); else if (this.picked?.body === n) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(...p, q + 7, 0, TAU); g.stroke(); this.labels.push({ p, t: n, o: 1, c: '#fff', dx: q + 12 }); } else if (this.show.bodies) this.labels.push({ p, t: n, o: 1, c: `rgba(255,255,255,${.45 + .55 * seen})`, dx: q + 6 });
+      hit(n, p, 22); this.seat[n] = { p, r: q }; if (pair(n)) continue; if (mark(n)) this.ring(p, q + 8, lead(on(n)) === n ? on(n).label : n, on(n)); else if (this.picked?.body === n) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(...p, q + 7, 0, TAU); g.stroke(); this.labels.push({ p, t: n, o: 1, c: '#fff', dx: q + 12 }); } else if (this.show.bodies) { if (seen < .4) { g.strokeStyle = `rgba(255,255,255,${.65 - seen})`; g.lineWidth = 1.3; g.setLineDash([3, 3]); g.beginPath(); g.arc(...p, q + 3, 0, TAU); g.stroke(); g.setLineDash([]); } this.labels.push({ p, t: n, o: 1, c: `rgba(255,255,255,${.6 + .4 * seen})`, dx: q + 8 }); }      // behind clouds: a faint ring where it is
     }
     let s = B.Sun.alt > -1 && this.put(B.Sun.v), m = B.Moon.alt > -1 && this.put(B.Moon.v);
     if (s) { if (Math.abs(s[0]) < 1e5) { const q = g.createRadialGradient(...s, R, ...s, R * 6); q.addColorStop(0, 'rgba(255,244,206,.75)'); q.addColorStop(1, 'rgba(255,244,206,0)'); g.fillStyle = q; g.beginPath(); g.arc(...s, R * 6, 0, TAU); g.fill(); g.fillStyle = '#fff6d6'; g.beginPath(); g.arc(...s, R * .98, 0, TAU); g.fill(); }
@@ -197,11 +197,11 @@ export class SkyView {
     hit('Moon', m, R + 10); this.seat.Moon = { p: m, r: R }; if (pair('Moon')) return; if (mark('Moon')) this.ring(m, R + 8, lead(on('Moon')) === 'Moon' ? on('Moon').label : 'Moon', on('Moon')); else if (this.show.bodies) this.labels.push({ p: m, t: 'Moon', o: 1, c: `rgba(255,255,255,${.45 + .55 * clamp((8.5 - veil) / 7, 0, 1)})`, dx: R + 6 });
   }
   names() {
-    const { g } = this, used = []; g.textBaseline = 'middle';
+    const { g } = this, used = []; this.words = []; g.textBaseline = 'middle';
     for (const l of this.labels.sort((a, b) => a.o - b.o)) {
       g.font = l.f ?? (l.o === 1 ? '600 14px system-ui, sans-serif' : '13px system-ui, sans-serif'); const w = g.measureText(l.t).width; let x = l.mid ? l.p[0] - w / 2 : l.left ? l.p[0] - l.dx - w : l.p[0] + l.dx; let y = l.p[1]; if (!l.mid && !l.left && x + w > this.w - 6) x = l.p[0] - l.dx - w;
       const b = [x - 4, y - 10, x + w + 4, y + 10], hits = u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1];
-      if (used.some(hits)) { if (l.o) continue; while (used.some(hits)) { y += 6; b[1] += 6; b[3] += 6; } } used.push(b); g.fillStyle = l.c; if (l.o < 2) { g.shadowColor = 'rgba(4,8,20,.9)'; g.shadowBlur = 5; } g.fillText(l.t, x, y); g.shadowBlur = 0;
+      if (used.some(hits)) { if (l.o) continue; while (used.some(hits)) { y += 6; b[1] += 6; b[3] += 6; } } used.push(b); this.words.push({ b, p: l.p }); g.fillStyle = l.c; if (l.o < 2) { g.shadowColor = 'rgba(4,8,20,.9)'; g.shadowBlur = 5; } g.fillText(l.t, x, y); g.shadowBlur = 0;
     }
   }
   land(sun) {                                                  // everything outside the horizon's outline is ground
@@ -212,19 +212,23 @@ export class SkyView {
   // the directions along the horizon, but not where the list or the compass lies over them
   compass() { const { g } = this, q = this.g.canvas.getBoundingClientRect(), over = ['up', 'dialBox', 'lock'].map(k => document.getElementById(k)?.getBoundingClientRect()).filter(l => l?.height), under = (x, y) => over.some(l => x + q.left > l.left - 16 && x + q.left < l.right + 16 && y + q.top > l.top - 4 && y + q.top < l.bottom + 16); g.textAlign = 'center'; for (let i = 0; i < 8; i++) { const p = this.put(hor(i * 45, -2.4)); if (!this.inside(p, 20)) continue; const y = Math.min(p[1], this.h - this.pad - 14); if (under(p[0], y)) continue; g.font = `${i % 2 ? 400 : 700} ${i % 2 ? 14 : 17}px system-ui, sans-serif`; g.fillStyle = i % 2 ? '#a9b4c9' : '#ffd467'; g.fillText(WINDS[i], p[0], y); } g.textAlign = 'left'; }
 
-  tap(e) {                                                     // the nearest thing under the finger, events before planets before stars before constellations
-    const b = this.c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, d = h => Math.hypot(h.p[0] - x, h.p[1] - y), wide = e.pointerType === 'touch' ? 10 : 0;
-    const under = (this.hits ?? []).filter(h => d(h) < h.r + wide).sort((p, q) => p.z - q.z || d(p) - d(q)); let hit = under[0] ?? null;
+  // what is at a point: the nearest thing, events before planets before stars before constellations; a name counts as the thing it names
+  find(x, y, wide = 0) {
+    const d = h => Math.hypot(h.p[0] - x, h.p[1] - y), word = (this.words ?? []).find(({ b }) => x > b[0] - wide / 2 && x < b[2] + wide / 2 && y > b[1] - wide / 2 && y < b[3] + wide / 2), named = word && this.hits.find(h => h.p === word.p);
+    const under = (this.hits ?? []).filter(h => d(h) < h.r + wide).sort((p, q) => p.z - q.z || d(p) - d(q)); let hit = named && !(under[0]?.z < 2 && d(under[0]) < 12) ? named : under[0] ?? null;
     if (!hit || hit.con) {                                     // the lines of a constellation, and so every star in its figure, count as the constellation
       const off = ([[a, b], [c, e]]) => { const u = c - a, v = e - b, t = clamp(((x - a) * u + (y - b) * v) / (u * u + v * v || 1), 0, 1); return Math.hypot(x - a - u * t, y - b - v * t); }, near = this.segs.map(s => [off(s), s[2]]).sort((p, q) => p[0] - q[0])[0];
       if (near && near[0] < 9 + wide) { const rot = A.Rotation_EQJ_HOR(A.MakeTime(new Date(this.t)), this.sky.obs).rot, away = c => { const p = this.put(turn(rot, c.v)); return p ? Math.hypot(p[0] - x, p[1] - y) : 1e9; }; hit = { con: this.data.cons.filter(c => c.id === near[1]).sort((p, q) => away(p) - away(q))[0] }; }
     }
-    this.onTap?.(hit, [x, y]);
+    return hit;
+  }
+  tap(e) { const b = this.c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; this.onTap?.(this.find(x, y, e.pointerType === 'touch' ? 10 : 0), [x, y]);
   }
   input() {
     const c = this.c, on = new Map(); let gap = 0, down = null;
     c.addEventListener('pointerdown', e => { cancelAnimationFrame(this.raf); on.set(e.pointerId, [e.clientX, e.clientY]); down = on.size === 1 ? [e.clientX, e.clientY] : null; try { c.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ } gap = 0; });
     c.addEventListener('pointermove', e => {
+      if (!on.size && e.pointerType === 'mouse' && this.b) { const b = c.getBoundingClientRect(); c.style.cursor = this.find(e.clientX - b.left, e.clientY - b.top) ? 'pointer' : ''; }
       const p = on.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; on.set(e.pointerId, [e.clientX, e.clientY]);
       if (on.size === 2) { const [a, b] = [...on.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) { const was = { fov: this.fov, alt: this.alt }; this.fov = clamp(this.fov * gap / d, NEAR, WIDE); this.alt = this.tilt(this.fov, was); } gap = d; }
       else { this.az = (this.az - dx / this.scale / RAD / Math.max(.3, Math.cos(this.alt * RAD)) + 360) % 360; this.alt = clamp(this.alt + dy / this.scale / RAD, this.low, 89); }
