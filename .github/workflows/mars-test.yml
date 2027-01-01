@@ -1,6 +1,6 @@
 name: Mars test
 
-# The pieces of the test map of Mars (tools/mars-tiles.py), once, into the R2 bucket under maps/mars-test/1/. Started by hand, or by a change of this file.
+# The pieces of the test map of Mars (tools/mars-tiles.py), once, into the R2 bucket under maps/mars-test/2/. Started by hand, or by a change of this file.
 # Three faces at a time, so as not to ask too much of the CDS in Strasbourg, where the pictures come from.
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TO: maps/mars-test/1
+  TO: maps/mars-test/2
 
 jobs:
   wide:
@@ -57,6 +57,9 @@ jobs:
       - run: python3 tools/r2-put.py w/out "$TO"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - uses: actions/upload-artifact@v5
+        if: startsWith(matrix.what, 'face')
+        with: { name: 'gray-${{ strategy.job-index }}', path: w/gray, retention-days: 30, compression-level: 0 }
       - run: echo "name=$(echo '${{ matrix.what }}' | tr ' ' '-')" >> "$GITHUB_OUTPUT"
         id: n
       - uses: actions/upload-artifact@v5

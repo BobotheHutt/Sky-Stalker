@@ -13,7 +13,7 @@ import cv2
 import healpy as hp
 import numpy as np
 from PIL import Image
-CTX, ROOT = 'https://alasky.cds.unistra.fr/CDS_P_Mars_MRO-CTX', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SAME, Q = .962, 62
+CTX, ROOT = 'https://alasky.cds.unistra.fr/CDS_P_Mars_MRO-CTX', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SAME, Q = .962, 72      # 72: likeness to the original .956; 62 gave .936, hardly better than the maps of before
 PLACES = {'jezero': (77.45, 18.42, 26), 'gale': (137.4, -4.75, 26), 'victoria': (-5.5, -2.07, 12)}      # where rovers landed: east longitude, latitude, kilometers around
 pool = ThreadPoolExecutor(5)
 def get(url):
@@ -69,10 +69,14 @@ def save(folder, name, i, q=Q): os.makedirs(os.path.dirname(f'{folder}/out/{name
 def cells(i, k): s = i.shape[0] // k; return {(x, y): i[x * s:x * s + s, y * s:y * s + s] for x in range(k) for y in range(k)}
 def number(x, y): return sum((x >> b & 1) << 2 * b | (y >> b & 1) << 2 * b + 1 for b in range(12))
 def under_places(): return {(L, int(p)) for lon, lat, r in PLACES.values() for L in range(3, 7) for p in hp.query_disc(2 ** L, hp.ang2vec(lon, lat, lonlat=True), r / 3390 * 1.1, inclusive=True, nest=True)}
+def gray(folder, n):                                           # the pictures of a cell of order 3, kept nearly as they came, so that another color or compression does not ask Strasbourg again
+    f = f'{folder}/gray/{n}'
+    if os.path.exists(f + '.avif'): a = np.load(f + '.npy'); return np.array(Image.open(f + '.avif').convert('L')), cv2.resize(a.astype(np.uint8), (4096, 4096), interpolation=cv2.INTER_NEAREST) > 0
+    g, ok = raw(3, n, 3); os.makedirs(f'{folder}/gray', exist_ok=True); np.save(f + '.npy', cv2.erode(ok.astype(np.uint8), np.ones((9, 9)))[::8, ::8] > 0); Image.fromarray(g).save(f + '.avif', quality=90, speed=8); return g, ok
 def face(f, folder, only=None):
     W = wide(folder); must = under_places(); have = []; tops = {}; tried = [0, 0]
     for n in only or range(f * 64, f * 64 + 64):
-        g, ok = raw(3, n, 3); i5 = paint(3, n, g, ok, W); i4 = half(i5); i3 = half(i4); save(folder, f'3/{n}', i3); have.append((3, n)); tops[n] = half(i3); up4 = cells(cv2.resize(i4, (4096, 4096), interpolation=cv2.INTER_CUBIC), 4); up3 = cells(cv2.resize(i3, (2048, 2048), interpolation=cv2.INTER_CUBIC), 2); c5 = cells(i5, 4); fine = set()
+        g, ok = gray(folder, n); i5 = paint(3, n, g, ok, W); i4 = half(i5); i3 = half(i4); save(folder, f'3/{n}', i3); have.append((3, n)); tops[n] = half(i3); up4 = cells(cv2.resize(i4, (4096, 4096), interpolation=cv2.INTER_CUBIC), 4); up3 = cells(cv2.resize(i3, (2048, 2048), interpolation=cv2.INTER_CUBIC), 2); c5 = cells(i5, 4); fine = set()
         jobs = []
         for (x, y), i in c5.items():
             m = n * 16 + number(x, y); tried[1] += 1
