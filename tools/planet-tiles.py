@@ -7,6 +7,10 @@ Sources, by the names they have in the folder:
                    https://planetarymaps.usgs.gov/mosaic/
   Io_, Europa_, Ganymede_, Callisto_, Titan_, Triton_, Charon_, Pluto_ and Ceres_*.tif, by the names in WORLDS    https://planetarymaps.usgs.gov/mosaic/
   PIA18434.img to PIA18439.img, PIA11707.img, PIA01400.img, PIA18182.img, PIA14602.img    https://images.nasa.gov/, the original size
+  the files in HEIGHTS                              https://planetarymaps.usgs.gov/mosaic/, and ldem_64_uint.tif as above
+  LDAM_GRGM1200A_002_700_16PPD-0centered.jpg        https://science.nasa.gov/svs/grail-primary-mission-gravity-maps-agu-2012/
+  BlackMarble_2016_global_7km.png                   https://science.nasa.gov/svs/black-marble-2016/
+  PIA24027.img                                      https://images.nasa.gov/, the original size
   flat_earth_Largest_still-0330.jpg                 https://svs.gsfc.nasa.gov/3615
   neptune-2k.webp                                   https://www.solarsystemscope.com/textures/, 2k_neptune, as kept by https://github.com/JackieTsiHuang/MoonClaw
   PIA00255.jpg PIA00256.jpg PIA17386.jpg            https://images.nasa.gov/, the original size
@@ -108,7 +112,30 @@ def world(name):
 def neptune():                                                 # the map in the strong blue it is known for, and one in its real color: about that of Uranus, a little bluer (Irwin and others, 2024)
     i = cv2.imread(os.path.join(SRC, 'neptune-2k.webp')).astype(np.float32); save('neptune-strong', byte(i), 86); u = cv2.imread(os.path.join(SRC, 'PIA18182.img')); u = np.median(u[700:1020, 700:1020].reshape(-1, 3), 0); l = i.mean(2); print('uranus, blue green red', u, flush=True)
     d = cv2.cvtColor(np.uint8([[u]]), cv2.COLOR_BGR2HSV)[0, 0].astype(int); base = cv2.cvtColor(np.uint8([[[d[0] + 4, min(255, d[1] + 34), d[2]]]]), cv2.COLOR_HSV2BGR)[0, 0].astype(np.float32); save('neptune', byte(base * .78 * (1 + .32 * (l / l.mean() - 1))[..., None]), 86); t = cv2.imread(os.path.join(SRC, 'PIA14602.img')); g = t.max(2) > 90; y, x = np.nonzero(g); print('titan, blue green red', np.median(t[int(y.mean()) - 120:int(y.mean()) + 120, int(x.mean()) - 120:int(x.mean()) + 120].reshape(-1, 3), 0), flush=True)
-JOBS = {f.__name__: f for f in (moon, relief, mars, mercury, enhanced, height, venus, infrared, neptune)}
+# heights: file, the longitude in the middle of it, how many pieces wide, the radius it is measured on, how much steeper to draw it, how it is squashed (polar radius)
+HEIGHTS = {
+    'moon': ('ldem_64_uint.tif', 0, 12, 1737400, 3), 'mercury': ('Mercury_Messenger_USGS_DEM_Global_665m_v2.tif', 180, 12, 2439400, 4), 'venus': ('Venus_Magellan_Topography_Global_4641m_v02.tif', 0, 6, 6051800, 12),
+    'ceres': ('Ceres_Dawn_FC_HAMO_DTM_DLR_Global_60ppd_Oct2016.tif', 180, 8, 470000, 2, 445940), 'pluto': ('Pluto_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif', 180, 10, 1188300, 4), 'charon': ('Charon_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif', 0, 8, 606000, 2),
+}
+LOW_TO_HIGH = np.array([(70, 30, 130), (44, 60, 200), (40, 150, 225), (50, 200, 140), (110, 210, 60), (240, 225, 70), (240, 150, 50), (205, 75, 50), (190, 140, 130), (250, 250, 250)], np.float32)      # in the order of the map of Mars
+def terrain(name):
+    file, mid, cols, R, steep, *polar = HEIGHTS[name]; a = tif(file); W, H = cols * IN, cols * IN // 2; h = np.zeros((H, W), np.float32); ok = np.zeros((H, W), bool)
+    for y in range(0, H, 126): s = np.asarray(a[y * a.shape[0] // H:(y + 126) * a.shape[0] // H]).astype(np.float32); k = (s > -32000).astype(np.float32); d = cv2.resize(k, (W, 126), interpolation=cv2.INTER_AREA); h[y:y + 126] = cv2.resize(s * k, (W, 126), interpolation=cv2.INTER_AREA) / np.maximum(d, .5); ok[y:y + 126] = d > .99
+    if mid: h, ok = np.roll(h, W // 2, 1), np.roll(ok, W // 2, 1)
+    if name == 'moon': h /= 2                                  # in half meters
+    lat = np.radians(90 - (np.arange(H) + .5) / H * 180)
+    if polar: h -= (1 / np.sqrt((np.cos(lat) / 482100) ** 2 + (np.sin(lat) / polar[0]) ** 2) - R).astype(np.float32)[:, None]
+    some = np.sort(h[ok][::997]); lo, hi = np.percentile(some, [.3, 99.8]); h[~ok] = np.median(some); step = 2 * np.pi * R / W; out = np.zeros((H, W, 3), np.uint8)
+    for y in range(0, H, 504):                                 # the color is half by height and half by rank, so that no color is wasted; the light is from the upper left
+        q = h[max(0, y - 1):y + 505]; top = y - max(0, y - 1); dx = (np.roll(q, -1, 1) - np.roll(q, 1, 1)) / (2 * step); dy = -np.gradient(q, axis=0) / step; cut_ = slice(top, top + 504); q, dx, dy = q[cut_], dx[cut_] / np.maximum(np.cos(lat[y:y + 504]), .05)[:, None] * steep, dy[cut_] * steep
+        x = .5 * ((q - lo) / (hi - lo)).clip(0, 1) + .5 * np.searchsorted(some, q) / len(some); light = (.45 + .75 * (dx * .5 - dy * .35 + .79) / np.sqrt(1 + dx * dx + dy * dy)).clip(.25, 1.35); out[y:y + 504] = np.stack([byte(np.interp(x, np.linspace(0, 1, 10), LOW_TO_HIGH[:, k]) * light) for k in (2, 1, 0)], 2)
+    out[~ok] = 105; cut(name + '-height', out, 62); whole(name + '-height', out, 76); print(name, 'heights from', round(float(lo)), 'to', round(float(hi)), 'meters, known for', round(float((ok * np.cos(lat)[:, None]).mean() / np.cos(lat).mean()), 2), flush=True)
+def extras():
+    i = cv2.imread(os.path.join(SRC, 'LDAM_GRGM1200A_002_700_16PPD-0centered.jpg')); whole('moon-gravity', i, 78)
+    i = cv2.imread(os.path.join(SRC, 'BlackMarble_2016_global_7km.png'))[:2880].astype(np.float32); i = cv2.resize(i, (6 * IN, 3 * IN), interpolation=cv2.INTER_CUBIC).clip(0, 255) / 255; warm = (i[..., 2] - i[..., 0] * .95).clip(0, 1); warm = (warm * 2.6 + cv2.GaussianBlur(warm, (0, 0), 3) * 3.2)[..., None] * np.float32((.62, .84, 1)); i = byte(255 * (i ** .8 * 1.1 + warm)); cut('earth-night', i, 72); whole('earth-night', i, 82)      # brighter than it came
+    i = cv2.imread(os.path.join(SRC, 'PIA24027.img')); i = cv2.resize(i, (8 * IN, 4 * IN), interpolation=cv2.INTER_AREA); cut('enceladus-infrared', i, 72); whole('enceladus-infrared', i, 82)
+JOBS = {f.__name__: f for f in (moon, relief, mars, mercury, enhanced, height, venus, infrared, neptune, extras)}
+JOBS.update({n + '-height': (lambda n=n: terrain(n)) for n in HEIGHTS})
 def run(n): world(n) if n in WORLDS else JOBS[n](); return n
 if __name__ == '__main__':
     with Pool(3) as p:

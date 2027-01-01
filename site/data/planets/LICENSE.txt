@@ -9,7 +9,9 @@ NASA and USGS, public domain in the United States, credit as given in site/close
   io, europa, ganymede, callisto (Galileo and Voyager, NASA/JPL/USGS; the color of europa and callisto is added), titan (Cassini, NASA/JPL-Caltech/Space Science Institute, by way of USGS), triton (Voyager 2, NASA/JPL/USGS),
   pluto, charon (New Horizons, NASA/Johns Hopkins APL/Southwest Research Institute, by way of USGS; the color of pluto from PIA11707), ceres (Dawn, NASA/JPL-Caltech/UCLA/MPS/DLR/IDA, by way of USGS),
   mimas (PIA18437), enceladus (PIA18435), tethys (PIA18439), dione (PIA18434), rhea (PIA18438), iapetus (PIA18436): NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute,
-  earth (NASA's Scientific Visualization Studio)
+  earth (NASA's Scientific Visualization Studio), earth-night (Black Marble 2016, NASA Earth Observatory, brightened), moon-gravity (GRAIL, NASA's Scientific Visualization Studio),
+  enceladus-infrared (PIA24027, NASA/JPL-Caltech/University of Arizona/LPG/CNRS/University of Nantes/Space Science Institute),
+  moon-height, mercury-height, venus-height, ceres-height, pluto-height, charon-height (drawn from heights measured by LRO, MESSENGER, Magellan, Dawn and New Horizons, by way of NASA's Scientific Visualization Studio and USGS)
 CC BY 4.0, https://creativecommons.org/licenses/by/4.0/:
   venus-clouds: made from pictures by Akatsuki, ISAS/JAXA: Murakami and others (2018), Venus Climate Orbiter UVI Calibrated Data V1.0, https://doi.org/10.17597/isas.darts/vco-00003; put together as a map, colors added
   neptune, neptune-strong: Solar System Scope, recolored in the first
