@@ -36,6 +36,7 @@ const FILES = {
   photos: folder('photos', readdirSync(new URL('data/photos/', src)).sort().map(f => [f, read(`data/photos/${f}`)])),
   figures: folder('figures', readdirSync(new URL('data/figures/', src)).sort().filter(f => !f.endsWith('.txt')).map(f => [f, read(`data/figures/${f}`)])),
   planets: folder('planets', readdirSync(new URL('data/planets/', src)).sort().filter(f => !f.endsWith('.txt')).map(f => [f, read(`data/planets/${f}`)])),
+  worlds: folder('worlds', readdirSync(new URL('data/worlds/', src)).sort().map(f => [f, read(`data/worlds/${f}`)])),
   land: file('land.png', read('data/land.png')), lights: file('lights.webp', read('data/lights.webp')), globe: '/f/maplibre-6.23.1',
 };
 cpSync(new URL('vendor/maplibre-6.23.1/', src), new URL('f/maplibre-6.23.1/', out), { recursive: true });
@@ -51,20 +52,21 @@ const fonts = Object.fromEntries(['bricolage-latin.woff2', 'bricolage-accents.wo
 
 /* ---- pages ---- */
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), swap = (s, a, b) => { if (!a.test(s)) throw new Error(`not in index.html: ${a}`); return s.replace(a, () => b); };
-const VIEW = { front: 'front.js', list: 'list.js', event: 'event.js', sky: 'skyview.js', earth: 'earth.js', about: 'about.js' }, shell = view => { let s = swap(read('index.html').toString(), /"\/app\.css"/, `"${css}"`); s = swap(s, /"\/vendor\/bricolage-latin\.woff2"/, `"${fonts['bricolage-latin.woff2']}"`); s = swap(s, /"\/app\.js"/, `"${web(main)}"`); s = swap(s, / data-view="front"/, ` data-worker="${worker}" data-view="front"`); return swap(s, /<\/head>/, `${needs(VIEW[view]).map(p => `<link rel="modulepreload" href="${p}">`).join('\n')}\n</head>`); }, shells = {};
+const VIEW = { front: 'front.js', list: 'list.js', event: 'event.js', sky: 'skyview.js', earth: 'earth.js', about: 'about.js', worlds: 'worlds.js' }, shell = view => { let s = swap(read('index.html').toString(), /"\/app\.css"/, `"${css}"`); s = swap(s, /"\/vendor\/bricolage-latin\.woff2"/, `"${fonts['bricolage-latin.woff2']}"`); s = swap(s, /"\/app\.js"/, `"${web(main)}"`); s = swap(s, / data-view="front"/, ` data-worker="${worker}" data-view="front"`); return swap(s, /<\/head>/, `${needs(VIEW[view]).map(p => `<link rel="modulepreload" href="${p}">`).join('\n')}\n</head>`); }, shells = {};
 function page({ path, name, text, view, id, body }) {
   let s = shells[view] ??= shell(view); if (name) { s = swap(s, /<title>.*?<\/title>/, `<title>${esc(name)}</title>`); s = swap(s, /(?<=<meta name="description" content=").*?(?=")/, esc(text)); s = swap(s, /(?<=property="og:title" content=").*?(?=")/, esc(name)); s = swap(s, /(?<=property="og:description" content=").*?(?=")/, esc(text));
     s = swap(s, /(?<=rel="canonical" href="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, /(?<=property="og:url" content="https:\/\/skystalker\.net\/)(?=")/, path); s = swap(s, / data-view="front"/, ` data-view="${view}"${id ? ` data-id="${id}"` : ''}`); s = swap(s, / aria-current="page"/, ''); }
   // the picture that goes with a shared link (tools/share.mjs)
   if (id) s = swap(s, /(?<=property="og:image" content="https:\/\/data\.skystalker\.net\/share\/1\/)home(?=\.jpg")/, id);
   if (body) s = swap(s, /(?<=<div id="view" tabindex="-1">)(?=<\/div>)/, body);
-  if (['events', 'sky', 'earth'].includes(path)) s = swap(s, new RegExp(`<a href="/${path}">`), `<a href="/${path}" aria-current="page">`); writeFileSync(new URL(`${path}.html`, out), s);
+  if (['events', 'sky', 'earth', 'planets'].includes(path)) s = swap(s, new RegExp(`<a href="/${path}">`), `<a href="/${path}" aria-current="page">`); writeFileSync(new URL(`${path}.html`, out), s);
 }
 for (const f of ['vendor/bricolage-LICENSE.txt', 'data/stars-LICENSE.txt']) cpSync(new URL(f, src), new URL(`f/${f.split('/')[1]}`, out));
 cpSync(new URL('favicon.svg', src), new URL('favicon.svg', out)); mkdirSync(new URL('event/', out)); page({ path: 'index', view: 'front' });
 page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every eclipse, meteor shower, planet, close pair, full moon and season to 2041.' });
 page({ path: 'sky', view: 'sky', name: PAGES.sky[1], text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
 page({ path: 'earth', view: 'earth', name: PAGES.earth[1], text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
+page({ path: 'planets', view: 'worlds', name: PAGES.worlds[1], text: 'The planets and their moons in 3D. Turn them, and zoom in on real maps of each.' });
 page({ path: 'about', view: 'about', name: PAGES.about[1], text: 'What SkyStalker shows, how it is worked out, and where the data comes from.', body: read('about.html').toString() });
 page({ path: 'event/space-station', view: 'event', id: 'space-station', name: nameOf({ type: 'station' }), text: 'When the International Space Station crosses the sky where you are, and where to look.' });
 page({ path: 'event/rocket-launch', view: 'event', id: 'rocket-launch', name: nameOf({ type: 'launch' }), text: 'The rocket launches of the next two weeks, and which ones you might see from where you are.' });
@@ -75,7 +77,7 @@ for (const e of events) {
   page({ path: `event/${e.id}`, view: 'event', id: e.id, name: nameOf(e), text: `${d}. ${story(e)}`, body: sheet(e, { ...(hasPhoto(e) && { pic: photo(e, 1200, 560, { base: FILES.photos, sizes: '(max-width: 1240px) 100vw, 1192px', soon: true }), cap: photoCaption(e) }), on: say({ weekday: 'long' }), peak: say({ weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) }) });
 }
 // for search engines: every page there is
-const all = ['', 'events', 'earth', 'sky', 'about', 'event/aurora', 'event/space-station', 'event/rocket-launch', 'event/comet', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+const all = ['', 'events', 'earth', 'sky', 'planets', 'about', 'event/aurora', 'event/space-station', 'event/rocket-launch', 'event/comet', ...events.map(e => `event/${e.id}`)]; writeFileSync(new URL('sitemap.xml', out), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${all.map(p => `<url><loc>https://skystalker.net/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(new URL('robots.txt', out), 'User-agent: *\nAllow: /\nSitemap: https://skystalker.net/sitemap.xml\n');
 
 /* ---- everything in /f/ may be kept for good by browsers and Cloudflare, so the list of it stays outside.

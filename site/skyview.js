@@ -185,8 +185,8 @@ function pick(x, spot) {
 /* ---- a planet or the Moon up close, with its own address: /sky?near=saturn. The back button, Escape and its own button all lead back to the sky ---- */
 const nearUrl = n => { const u = new URL(location.href); n ? u.searchParams.set('near', n.toLowerCase()) : u.searchParams.delete('near'); return u; };
 async function closer(name, push = false) {
-  const me = ++nearing; let m; try { m = await import('./closeup.js'); } catch { $('note').textContent = 'The close-up could not be loaded.'; return; } const body = m.bodyOf(name); if (me !== nearing || !$('skyBox') || !sky || !body || !m.canShow(body)) return;
-  near?.end(); if (push) { history.pushState({ y: 0 }, '', nearUrl(body)); pushed = true; } $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('skyBox').classList.add('nearer'); near = new m.Closeup($('skyBox'), body, sky, view.data?.stars, view.t, further); hush();
+  const me = ++nearing; let m; try { m = await import('./closeup.js'); } catch { $('note').textContent = 'The close-up could not be loaded.'; return; } const body = m.bodyOf(name); if (me !== nearing || !$('skyBox') || !sky || !NEAR.includes(body) || !m.canShow(body)) return;
+  near?.end(); if (push) { history.pushState({ y: 0 }, '', nearUrl(body)); pushed = true; } $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('skyBox').classList.add('nearer'); near = new m.Closeup($('skyBox'), body, { t: view.t, back: further, words: 'Back to the sky', sky, stars: view.data?.stars }); hush();
 }
 function shut() { nearing++; if (!near) return; near.end(); near = null; $('skyBox')?.classList.remove('nearer'); if (view && sky) view.draw(); }
 function further() { if (pushed) history.back(); else { history.replaceState(history.state, '', nearUrl()); shut(); } }

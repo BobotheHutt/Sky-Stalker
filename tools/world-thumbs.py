@@ -1,0 +1,17 @@
+"""The small pictures of the worlds on the page Planets and moons: site/data/worlds/, from the maps in site/data/planets/.
+  python3 tools/world-thumbs.py      needs opencv-python-headless and numpy; after tools/planets.py and tools/planet-tiles.py"""
+import os
+import cv2
+import numpy as np
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../site/data/'); os.makedirs(D + 'worlds', exist_ok=True); SUN = np.array((-.45, .25, .86)); SUN = SUN / np.linalg.norm(SUN)
+def ball(name, lon=0, lat=10, n=360, flat=0, ring=0, color=None):
+    """lon, lat: the spot on the map that is in the middle"""
+    W, H = int(n * (2.4 if ring else 1.02)), int(n * (1.104 if ring else 1.02)); y, x = np.mgrid[0:H, 0:W]; X = (x - W / 2 + .5) / (n / 2); Y = -(y - H / 2 + .5) / (n / 2) / (1 - flat); r = X * X + Y * Y; Z = np.sqrt(np.clip(1 - r, 0, 1)); a = np.radians(lat); y2, z2 = Y * np.cos(a) + Z * np.sin(a), -Y * np.sin(a) + Z * np.cos(a)
+    if color: c = np.ones((H, W, 3), np.float32) * np.float32(color[::-1]) * 255
+    else: m = cv2.imread(D + f'planets/{name}.webp')[..., :3]; h, w = m.shape[:2]; c = cv2.remap(m, (((np.arctan2(X, z2) + np.radians(lon)) / (2 * np.pi) + .5) % 1 * (w - 1)).astype(np.float32), ((.5 - np.arcsin(np.clip(y2, -1, 1)) / np.pi) * (h - 1)).astype(np.float32), cv2.INTER_AREA).astype(np.float32)
+    l = np.clip(X * SUN[0] + Y * SUN[1] + Z * SUN[2], 0, 1) ** .75; c *= (.05 + 1.12 * l)[..., None]; al = np.clip((1 - np.sqrt(r)) * n / 2 + .5, 0, 1)
+    if ring: g = cv2.imread(D + 'planets/saturn-ring.webp', -1)[0].astype(np.float32); q = np.hypot(X, Y * (1 - flat) / np.sin(np.radians(ring))); t = (q - 1.241) / (2.274 - 1.241); R = g[np.clip(t * 2047, 0, 2047).astype(int)]; k = R[..., 3] / 255 * ((t > 0) & (t < 1)) * ((Y < 0) | (al <= 0)); c = c * al[..., None] * (1 - k[..., None]) + R[..., :3] * k[..., None]; al = np.maximum(al, k); c /= np.maximum(al, 1e-3)[..., None]
+    i = np.dstack([c.clip(0, 255), al * 255]).astype(np.uint8); w = 720 if ring else 320; cv2.imwrite(D + f'worlds/{name}.webp', cv2.resize(i, (w, round(w * H / W)), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 86])
+for n, k in {'mercury': {}, 'moon': dict(lat=0), 'mars': dict(lon=-70), 'earth': dict(lon=-40, lat=20), 'ceres': {}, 'jupiter': dict(lon=-60, lat=3, flat=.065), 'io': dict(lon=80), 'europa': dict(lon=60), 'ganymede': dict(lon=170), 'callisto': dict(lon=-50), 'saturn': dict(lat=18, flat=.098, ring=18), 'titan': dict(color=(.76, .6, .3)), 'rhea': dict(lon=90), 'iapetus': dict(lon=-10),
+             'dione': dict(lon=90), 'tethys': dict(lon=-140), 'enceladus': dict(lon=90, lat=-20), 'mimas': dict(lon=-100), 'uranus': dict(color=(.64, .775, .79)), 'neptune': dict(lon=15, lat=-10), 'triton': dict(lat=-30), 'pluto': dict(lon=175, lat=30), 'charon': dict(lat=35)}.items(): ball(n, **k)
+v = cv2.imread(D + 'planets/venus-clouds.webp', -1); h = v.shape[0]; o = round(h * (1 - 1 / 1.05) / 2); cv2.imwrite(D + 'worlds/venus.webp', cv2.resize(v[o:h - o, o:h - o], (320, 320), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 86])

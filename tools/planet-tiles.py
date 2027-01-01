@@ -5,6 +5,10 @@ Sources, by the names they have in the folder:
   mars_1km.jpg     https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m, the version of 1 km; only its detail is used, on the color of our own map
   Mercury_MESSENGER_MDIS_Basemap_BDR_Mosaic_Global_166m.tif, Mercury_MESSENGER_MDIS_Basemap_EnhancedColor_Mosaic_Global_665m.tif, Mars_MGS_MOLA_ClrShade_merge_global_463m.tif
                    https://planetarymaps.usgs.gov/mosaic/
+  Io_, Europa_, Ganymede_, Callisto_, Titan_, Triton_, Charon_, Pluto_ and Ceres_*.tif, by the names in WORLDS    https://planetarymaps.usgs.gov/mosaic/
+  PIA18434.img to PIA18439.img, PIA11707.img, PIA01400.img, PIA18182.img, PIA14602.img    https://images.nasa.gov/, the original size
+  flat_earth_Largest_still-0330.jpg                 https://svs.gsfc.nasa.gov/3615
+  neptune-2k.webp                                   https://www.solarsystemscope.com/textures/, 2k_neptune, as kept by https://github.com/JackieTsiHuang/MoonClaw
   PIA00255.jpg PIA00256.jpg PIA17386.jpg            https://images.nasa.gov/, the original size
   mars.webp venus.webp                              https://github.com/johnmorrisdotca/wakusei-planets, textures/*-2048.webp
   Cassini_ISS_MT2_Saturn_global_map.fits Cassini_ISS_MT3_Jupiter_global_map_1.fits
@@ -76,8 +80,36 @@ def infrared():                                                # Cassini's maps 
         stops = np.array(colors, np.float32); pos = np.linspace(0, 1, len(stops)); out = np.stack([np.interp(v, pos, stops[:, k]) for k in (2, 1, 0)], 2); whole(name, byte(out), 82)
     one('saturn-infrared', 'Cassini_ISS_MT2_Saturn_global_map.fits', [(28, 24, 66), (40, 78, 130), (70, 150, 158), (196, 196, 138), (255, 232, 190)], .5)
     one('jupiter-infrared', 'Cassini_ISS_MT3_Jupiter_global_map_1.fits', [(40, 6, 14), (120, 22, 18), (196, 70, 24), (246, 160, 60), (255, 238, 190)], .4)
-JOBS = {f.__name__: f for f in (moon, relief, mars, mercury, enhanced, height, venus, infrared)}
-def run(n): JOBS[n](); return n
+# the other worlds: file, the longitude in the middle of it, how many pieces wide (0: none), and the color to give a map that is black and white, by the brightness of a photo
+WORLDS = {
+    'io': ('Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif', 0, 10), 'europa': ('Europa_Voyager_GalileoSSI_global_mosaic_500m.tif', 180, 10, (610, 296, 150)), 'ganymede': ('Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif', 180, 10),
+    'callisto': ('Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif', 180, 10, (1632, 296, 190)), 'titan': ('Titan_ISS_P19658_Mosaic_Global_4km.tif', 180, 0), 'mimas': ('PIA18437.img', 180, 6), 'enceladus': ('PIA18435.img', 180, 10), 'tethys': ('PIA18439.img', 180, 10),
+    'dione': ('PIA18434.img', 180, 10), 'rhea': ('PIA18438.img', 180, 10), 'iapetus': ('PIA18436.img', 180, 10), 'triton': ('Triton_Voyager2_ClrMosaic_GlobalFill_600m.tif', 0, 10), 'charon': ('Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif', 0, 10),
+    'pluto': ('Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif', 180, 12), 'ceres': ('Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif', 180, 6), 'earth': ('flat_earth_Largest_still-0330.jpg', 0, 8),
+}
+def filled(i, gap):                                            # what was never seen is left plain: the color of what is near it, without detail
+    w = (~gap).astype(np.float32); out = i.astype(np.float32); s = i.shape[1] // 512; small = cv2.resize(i.astype(np.float32) * w[..., None], None, fx=1 / s, fy=1 / s, interpolation=cv2.INTER_AREA); ws = cv2.resize(w, None, fx=1 / s, fy=1 / s, interpolation=cv2.INTER_AREA); near = np.zeros_like(small); got = np.zeros_like(ws)
+    lat = np.cos(np.radians(90 - (np.arange(small.shape[0]) + .5) / small.shape[0] * 180)); ws *= np.maximum(lat, .05)[:, None]; small *= np.maximum(lat, .05)[:, None, None]
+    for sig in (6, 20, 60, 160): a = cv2.GaussianBlur(np.tile(small, (1, 3, 1)), (0, 0), sig)[:, small.shape[1]:-small.shape[1]]; b = cv2.GaussianBlur(np.tile(ws, (1, 3)), (0, 0), sig)[:, ws.shape[1]:-ws.shape[1]]; k = np.clip((b - .02) / .1, 0, 1) * (1 - got); near += a / np.maximum(b, 1e-5)[..., None] * k[..., None]; got += k
+    near = cv2.GaussianBlur(near / np.maximum(got, 1e-3)[..., None], (0, 0), 4); near = cv2.resize(near, (i.shape[1], i.shape[0]), interpolation=cv2.INTER_CUBIC); k = cv2.GaussianBlur(cv2.dilate(gap.astype(np.float32), np.ones((9, 9))), (0, 0), 6); k = np.maximum(k, gap)[..., None]; return byte(out * (1 - k) + near * k)
+def world(name):
+    file, mid, cols, *tint = WORLDS[name]; a = tif(file) if file.endswith('.tif') else cv2.imread(os.path.join(SRC, file))[..., ::-1]; i = shrink(a, cols or 4); i = np.repeat(i.reshape(i.shape[0], i.shape[1], -1), 3, 2) if i.ndim == 2 or i.shape[2] == 1 else i[..., 2::-1]; i = i.copy()
+    if mid: i = np.roll(i, i.shape[1] // 2, 1)
+    gap = cv2.morphologyEx((i.max(2) < 2).astype(np.uint8), cv2.MORPH_OPEN, np.ones((25, 25))) > 0
+    if name == 'pluto':                                        # its color is from an earlier, coarser map, the detail from this one
+        c = np.roll(cv2.imread(os.path.join(SRC, 'PIA11707.img')).astype(np.float32), 5926 // 2, 1); c = cv2.resize(c, (4096, 2048), interpolation=cv2.INTER_AREA); l = c.max(2); seen = (cv2.erode((l > 14).astype(np.uint8), np.ones((25, 25)))).astype(np.float32); g = cv2.resize(i[..., 0], (4096, 2048), interpolation=cv2.INTER_AREA)
+        shift, sure = cv2.phaseCorrelate(cv2.GaussianBlur(np.float64(g[400:1100]), (0, 0), 3), cv2.GaussianBlur(np.float64(c[400:1100].mean(2)), (0, 0), 3)); print('pluto: the two maps are off by', np.round(shift, 1), 'of 4096, sure', round(sure, 2), flush=True)
+        soft = lambda x: cv2.GaussianBlur(x, (0, 0), 5); w = soft(seen); hue = soft(c * seen[..., None]) / np.maximum(soft(c.mean(2) * seen), 1)[..., None]; mean = (hue[seen > 0]).mean(0); hue = np.where(w[..., None] > .02, hue, mean); hue = hue * w[..., None] + mean * (1 - w[..., None]); i = (i * .86 + 26) * cv2.resize(hue, (i.shape[1], i.shape[0]))
+    if name in ('europa', 'callisto'):
+        p = cv2.imread(os.path.join(SRC, 'PIA01400.img')).astype(np.float32); x, y, r = tint[0]; yy, xx = np.mgrid[0:p.shape[0], 0:p.shape[1]]; q = p[np.hypot(xx - x, yy - y) < r * .8]; v = q.mean(1); o = np.argsort(v); q = q[o]; n = len(q); steps = np.linspace(.02, .98, 24); lut = np.array([q[int((s - .02) * n):int((s + .02) * n) + 1].mean(0) for s in steps]); ok = ~gap; g = cv2.GaussianBlur(i[..., 0], (0, 0), 2); at = np.quantile(g[ok][::97], steps)
+        hue = lut / lut.mean(1, keepdims=True); hue = (hue - 1) * .8 + 1 if name == 'europa' else np.tile(np.array([.86, .98, 1.16]), (24, 1)); i = np.stack([i[..., 0] * np.interp(g, at, hue[:, k]) for k in range(3)], 2) * (1.05 if name == 'europa' else 1.45)
+    i = filled(byte(i), gap); whole(name, i, 80)
+    if cols: cut(name, i, 64)
+def neptune():                                                 # the map in the strong blue it is known for, and one in its real color: about that of Uranus, a little bluer (Irwin and others, 2024)
+    i = cv2.imread(os.path.join(SRC, 'neptune-2k.webp')).astype(np.float32); save('neptune-strong', byte(i), 86); u = cv2.imread(os.path.join(SRC, 'PIA18182.img')); u = np.median(u[700:1020, 700:1020].reshape(-1, 3), 0); l = i.mean(2); print('uranus, blue green red', u, flush=True)
+    d = cv2.cvtColor(np.uint8([[u]]), cv2.COLOR_BGR2HSV)[0, 0].astype(int); base = cv2.cvtColor(np.uint8([[[d[0] + 4, min(255, d[1] + 34), d[2]]]]), cv2.COLOR_HSV2BGR)[0, 0].astype(np.float32); save('neptune', byte(base * .78 * (1 + .32 * (l / l.mean() - 1))[..., None]), 86); t = cv2.imread(os.path.join(SRC, 'PIA14602.img')); g = t.max(2) > 90; y, x = np.nonzero(g); print('titan, blue green red', np.median(t[int(y.mean()) - 120:int(y.mean()) + 120, int(x.mean()) - 120:int(x.mean()) + 120].reshape(-1, 3), 0), flush=True)
+JOBS = {f.__name__: f for f in (moon, relief, mars, mercury, enhanced, height, venus, infrared, neptune)}
+def run(n): world(n) if n in WORLDS else JOBS[n](); return n
 if __name__ == '__main__':
     with Pool(3) as p:
-        for n in p.imap_unordered(run, sys.argv[2:] or JOBS): print(n, flush=True)
+        for n in p.imap_unordered(run, sys.argv[2:] or [*JOBS, *WORLDS]): print(n, flush=True)
