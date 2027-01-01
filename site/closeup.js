@@ -96,7 +96,7 @@ export class Closeup {
   }
   // what is taken at the top, where the words need the whole width, and at the bottom
   high() { return this.el.clientWidth < 700 ? this.el.querySelector('.nearsay').offsetHeight + 14 : 40; }
-  low() { const bar = this.el.parentElement?.querySelector('.skybar')?.offsetHeight ?? 6; this.el.style.setProperty('--bar', `${bar + 8}px`); return bar + (this.el.querySelector('.nearset').offsetHeight || 46) + 14; }
+  low() { const bar = this.el.parentElement?.querySelector('.skybar')?.offsetHeight ?? 6; const set = this.el.querySelector('.nearset').offsetHeight || 46; this.el.style.setProperty('--bar', `${bar + 8}px`); this.el.style.setProperty('--set', `${set + 6}px`); return bar + set + 14; }
   most() { return this.body.lights[this.light].zoom ?? 3; }
   // closer by so many times, or farther; from the other sizes the first step is to Up close
   closer(k, ms = 0) {
