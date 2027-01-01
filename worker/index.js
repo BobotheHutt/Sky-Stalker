@@ -27,8 +27,8 @@ export async function aurora(env, now = Date.now()) {
 /* ---- the jobs at GitHub: its own schedule runs hours late or not at all, so they are started from here ---- */
 const REPO = 'https://api.github.com/repos/BobotheHutt/sky-stalker/actions/workflows';
 // clouds after each of NOAA's four runs, the satellite once an hour when its image is out, the space station's path four times a day,
-// rocket launches every half hour, since their times keep changing; comets once a day
-export function due(t) { const d = new Date(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return [...(m === 45 ? ['satellite.yml'] : []), ...(h % 6 === 5 && m === 25 ? ['clouds.yml'] : []), ...(h % 6 === 2 && m === 15 ? ['station.yml'] : []), ...(m === 5 || m === 35 ? ['launches.yml'] : []), ...(h === 8 && m === 40 ? ['comets.yml'] : [])]; }
+// rocket launches every half hour, since their times keep changing; comets once a day, and the Sun twice
+export function due(t) { const d = new Date(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return [...(m === 45 ? ['satellite.yml'] : []), ...(h % 6 === 5 && m === 25 ? ['clouds.yml'] : []), ...(h % 6 === 2 && m === 15 ? ['station.yml'] : []), ...(m === 5 || m === 35 ? ['launches.yml'] : []), ...(h === 8 && m === 40 ? ['comets.yml'] : []), ...(h % 12 === 1 && m === 20 ? ['sun.yml'] : [])]; }
 export async function start(env, file) {
   if (!env.GH_TOKEN) return `${file}: no token`;
   const r = await fetch(`${REPO}/${file}/dispatches`, { method: 'POST', headers: { authorization: `Bearer ${env.GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'SkyStalker', 'x-github-api-version': '2022-11-28' }, body: '{"ref":"main"}', signal: AbortSignal.timeout(15000) }); r.body?.cancel(); if (!r.ok) throw new Error(`${file}: GitHub answered ${r.status}`); return `${file} started`;

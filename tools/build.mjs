@@ -66,7 +66,7 @@ cpSync(new URL('favicon.svg', src), new URL('favicon.svg', out)); mkdirSync(new 
 page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every eclipse, meteor shower, planet, close pair, full moon and season to 2041.' });
 page({ path: 'sky', view: 'sky', name: PAGES.sky[1], text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });
 page({ path: 'earth', view: 'earth', name: PAGES.earth[1], text: 'Where on Earth each event can be seen: eclipse paths, the aurora and the night, moving across the globe.' });
-page({ path: 'planets', view: 'worlds', name: PAGES.worlds[1], text: 'The planets and their moons in 3D. Turn them, and zoom in on real maps of each.' });
+page({ path: 'planets', view: 'worlds', name: PAGES.worlds[1], text: 'The Sun, the planets and their moons in 3D. Turn them, and zoom in on real maps of each.' });
 page({ path: 'about', view: 'about', name: PAGES.about[1], text: 'What SkyStalker shows, how it is worked out, and where the data comes from.', body: read('about.html').toString() });
 page({ path: 'event/space-station', view: 'event', id: 'space-station', name: nameOf({ type: 'station' }), text: 'When the International Space Station crosses the sky where you are, and where to look.' });
 page({ path: 'event/rocket-launch', view: 'event', id: 'rocket-launch', name: nameOf({ type: 'launch' }), text: 'The rocket launches of the next two weeks, and which ones you might see from where you are.' });

@@ -148,7 +148,7 @@ async function fromNWS() {
 }
 /* ---- aurora: NOAA's Kp forecast against the Kp this place needs, as a degree and not a cutoff ---- */
 // our own copy, one small file kept by the Worker for everyone; NOAA itself when that copy is missing or was not checked lately; an old copy, with its age, when both fail
-const DATA = 'https://data.skystalker.net', API = 'https://api.skystalker.net', load1 = async (url, wait = 6000) => { const r = await fetch(url, { signal: AbortSignal.timeout(wait) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+export const DATA = 'https://data.skystalker.net'; const API = 'https://api.skystalker.net', load1 = async (url, wait = 6000) => { const r = await fetch(url, { signal: AbortSignal.timeout(wait) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 async function kpForecast() {
   let kept = null; try { const a = await load1(`${DATA}/live/aurora.json`); kept = { made: a.made, list: a.kp.map(([h, kp]) => ({ t: h * HOUR, kp })) }; if (Date.now() - a.checked < 3 * HOUR) return kept; } catch { /* on to the source */ }
   try { return { made: Date.now(), list: (await load1('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', 10000)).map(x => ({ t: Date.parse(x.time_tag + 'Z'), kp: +x.kp })) }; } catch (e) { if (kept) return { ...kept, old: true }; throw e; }

@@ -1,0 +1,44 @@
+name: The Sun
+
+# The Sun all the way around as it is today (pipeline/sun.py), twice a day, into the R2 bucket, for its close-up in Planets and moons. The index is replaced
+# last; when anything fails, the maps before stay, and a rule of the bucket deletes them after 10 days. The Worker starts it (worker/index.js); GitHub's own
+# schedule is only a slow reserve. Uses the Worker's secret CLOUDFLARE_API_TOKEN.
+on:
+  schedule:
+    - cron: '40 15 * * *'
+  push:
+    branches: [main]
+    paths: ['pipeline/sun.py', '.github/workflows/sun.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sun
+  cancel-in-progress: false
+
+jobs:
+  sun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: pip install -q numpy opencv-python-headless
+      - run: python3 pipeline/sun.py out
+      - run: npm ci
+        working-directory: worker
+      - name: Publish
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx wrangler r2 bucket lifecycle list skystalker-data | grep -q 'live/sun/' || npx wrangler r2 bucket lifecycle add skystalker-data sun live/sun/ --expire-days 10 -y
+          for f in $(cd ../out && ls *.webp); do npx wrangler r2 object put "skystalker-data/live/sun/$f" --remote -y --file "../out/$f" --content-type image/webp --cache-control 'public, max-age=864000, immutable'; done
+          npx wrangler r2 object put skystalker-data/live/sun.json --remote -y --file ../out/sun.json --content-type application/json --cache-control 'public, max-age=600'
