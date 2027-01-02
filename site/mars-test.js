@@ -3,7 +3,7 @@ import { Tiles } from './tiles.js';
 const $ = id => document.getElementById(id), RAD = Math.PI / 180, R = 3389500, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), base = new URLSearchParams(location.search).get('from') ?? 'https://data.skystalker.net/maps/mars-test/3';
 const PLACES = { 'All of Mars': [-70, 5, 0], 'Olympus Mons': [-133.5, 18.6, 700], 'Valles Marineris': [-70, -11, 900], 'Jezero crater': [77.43, 18.43, 42], 'Gale crater': [137.4, -4.75, 40], 'Victoria crater': [-5.53, -2.05, 5] };      // east longitude, latitude, kilometers across the window
 let since = performance.now(), sharp = false, newer = null, aim = 0, from = 0, fly = null; const c = $('mars'), whole = () => 2.5 * Math.max(1, c.clientWidth / c.clientHeight), start = [-70, 5];
-const mars = new Tiles(c, base, { R, lon: start[0], lat: start[1], across: 4, onDraw: q => {
+const mars = new Tiles(c, base, { R, mark: '?2', lon: start[0], lat: start[1], across: 4, onDraw: q => {
   $('dot').textContent = `${q.meters >= 1000 ? `${(q.meters / 1000).toFixed(1)} km` : `${Math.max(1, Math.round(q.meters))} m`}`; $('size').textContent = `${(q.bytes / 1e6).toFixed(1)} MB`; if (q.waiting && sharp) { sharp = false; since = performance.now(); } if (!q.waiting && !sharp && mars.index) { sharp = true; $('took').textContent = `${((performance.now() - since) / 1000).toFixed(2)} s`; } if (q.waiting) $('took').textContent = '\u2026'; globalThis.STATE = q;
 } });
 mars.across = whole(); aim = mars.across;

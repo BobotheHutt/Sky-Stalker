@@ -15,16 +15,16 @@ layout(location=0) in vec3 at; layout(location=1) in vec2 uv; uniform vec2 size;
 precision highp float; in vec2 q; in float up; uniform sampler2D pic; uniform float much; out vec4 color; void main() { color = vec4(texture(pic, q).rgb * (.63 + .4 * max(up, 0.)), much); }`;
 const GRID = 16, EDGE = 1024, MELT = 380;      // MELT: milliseconds in which a level takes over from another, since each is drawn in its own way
 export class Tiles {
-  // canvas; base: where the pieces are; R: the radius in meters; lon, lat, and across: the radii the canvas is wide
-  constructor(canvas, base, { R, lon = 0, lat = 0, across = 4, onDraw } = {}) {
-    Object.assign(this, { canvas, base, R, lon, lat, across, onDraw, has: new Map(), nodes: new Map(), set: '', busy: 0, came: 0, bytes: 0 }); const g = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: true }), p = g.createProgram();
+  // canvas; base: where the pieces are; mark: put after their names, another one when they were made again, since browsers keep them for a year; R: the radius in meters; lon, lat, and across: the radii the canvas is wide
+  constructor(canvas, base, { R, lon = 0, lat = 0, across = 4, onDraw, mark = '' } = {}) {
+    Object.assign(this, { canvas, base, mark, R, lon, lat, across, onDraw, has: new Map(), nodes: new Map(), set: '', busy: 0, came: 0, bytes: 0 }); const g = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: true }), p = g.createProgram();
     for (const [k, s] of [[g.VERTEX_SHADER, VERTEX], [g.FRAGMENT_SHADER, PIXEL]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(o)); g.attachShader(p, o); } g.linkProgram(p); g.useProgram(p); this.u = { size: g.getUniformLocation(p, 'size'), part: g.getUniformLocation(p, 'part'), much: g.getUniformLocation(p, 'much') }; g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); this.since = new Map();
     const uv = [], ix = []; for (let i = 0; i <= GRID; i++) for (let j = 0; j <= GRID; j++) uv.push(j / GRID, i / GRID); for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) { const a = i * (GRID + 1) + j; ix.push(a, a + 1, a + GRID + 1, a + 1, a + GRID + 2, a + GRID + 1); }
     this.place = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, this.place); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 3, g.FLOAT, false, 0, 0); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(uv), g.STATIC_DRAW); g.enableVertexAttribArray(1); g.vertexAttribPointer(1, 2, g.FLOAT, false, 0, 0); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), g.STATIC_DRAW); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
     this.phone = matchMedia('(pointer: coarse)').matches; this.room = this.phone ? 30 : 110; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.ready = this.open(); new ResizeObserver(() => this.draw()).observe(canvas);
   }
   async open() {
-    const index = fetch(`${this.base}/index.json`).then(r => r.json()); const im = await this.load(`${this.base}/start.avif`), g = this.gl; this.start = this.texture(im); im.close?.(); this.draw(); const j = await index; this.index = Object.fromEntries(Object.entries(j).map(([L, l]) => [L, unpack(l)])); this.deep = Math.max(...Object.keys(j)); this.draw();
+    const index = fetch(`${this.base}/index.json`).then(r => r.json()); const im = await this.load(`${this.base}/start.avif${this.mark}`), g = this.gl; this.start = this.texture(im); im.close?.(); this.draw(); const j = await index; this.index = Object.fromEntries(Object.entries(j).map(([L, l]) => [L, unpack(l)])); this.deep = Math.max(...Object.keys(j)); this.draw();
   }
   async load(url, signal) { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(r.status); const b = await r.blob(); this.bytes += b.size; return createImageBitmap(b, { colorSpaceConversion: 'none' }); }
   texture(im) { const g = this.gl, t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGB8, g.RGB, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); const a = this.soft ??= g.getExtension('EXT_texture_filter_anisotropic') ?? 0; if (a) g.texParameterf(g.TEXTURE_2D, a.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t; }
@@ -70,7 +70,7 @@ export class Tiles {
   }
   async fetch(k, o, seen) {
     const t = { seen, stop: new AbortController() }; this.has.set(k, t); this.busy++;
-    try { const im = await this.load(`${this.base}/${k}.avif`, t.stop.signal); if (this.has.get(k) !== t || this.over) return; t.tex = this.texture(im); im.close?.(); this.came++; this.busy--; }
+    try { const im = await this.load(`${this.base}/${k}.avif${this.mark}`, t.stop.signal); if (this.has.get(k) !== t || this.over) return; t.tex = this.texture(im); im.close?.(); this.came++; this.busy--; }
     catch (e) { if (this.has.get(k) !== t) return; this.busy--; setTimeout(() => { if (this.has.get(k) === t) { this.has.delete(k); this.draw(); } }, 4000); } this.draw();
   }
 }
