@@ -37,11 +37,11 @@ export class Tiles {
   }
   draw() { if (this.due || this.over) return; this.due = requestAnimationFrame(() => { this.due = 0; this.paint(); }); }
   end() { this.over = true; cancelAnimationFrame(this.due); clearTimeout(this.later); for (const t of this.has.values()) t.stop?.abort(); this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
-  // view: E, N, T: right, up and toward us, and S: to the Sun, as directions on the world (z: its north pole, x: longitude 0); half: how many of its radii fit in half the width; lift: how far above the middle it is, in radii; whole: lit all over; moved: by the visitor
+  // view: E, N, T: right, up and toward us, and S: to the Sun, as directions on the world (z: its north pole, x: longitude 0); half: how many of its radii fit in half the width; lift: how far above the middle it is, in radii; whole: lit all over; moved: by the visitor; goal: the view it is on its way to, if any
   show(view) { this.view = view; cancelAnimationFrame(this.due); this.due = 0; this.paint(); }
   paint() {
     const { canvas: c, gl: g } = this, d = Math.min(2, Math.max(1, devicePixelRatio || 1)), W = c.clientWidth, H = c.clientHeight; if (!W || !H || !this.start || !this.view || this.over) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const b = this.view, w = b.half, h = w * H / W, dots = W * d / w / 2; this.now = performance.now();
-    g.viewport(0, 0, c.width, c.height); g.clearColor(.012, .024, .059, 1); g.clear(g.COLOR_BUFFER_BIT); g.uniform3f(this.u.size, w, h, b.lift); g.uniform1f(this.u.whole, b.whole ? 1 : 0); g.enable(g.CULL_FACE); g.cullFace(g.BACK); g.frontFace(g.CW); const see = this.index ? this.pick(b, w, h, dots, 0, 1, b.lift) : Array.from({ length: 12 }, (_, f) => this.node(0, f));
+    g.viewport(0, 0, c.width, c.height); g.clearColor(.012, .024, .059, 1); g.clear(g.COLOR_BUFFER_BIT); g.uniform3f(this.u.size, w, h, b.lift); g.uniform1f(this.u.whole, b.whole ? 1 : 0); g.enable(g.CULL_FACE); g.cullFace(g.BACK); g.frontFace(g.CW); const see = this.index ? this.pick(b, w, h, dots / (b.goal ? 2 : 1), 0, 1, b.lift) : Array.from({ length: 12 }, (_, f) => this.node(0, f));
     // what is drawn, from below: for every piece in view what stands in for it (the piece above it, and while it comes in the ones below it that were there before), then the piece
     // itself, melting in. A seam between levels shows what is under it
     const list = [], still = new Map(), coarse = Math.sqrt(Math.PI / 3) / 512 * dots < 1.3; let melting = false;      // coarse: the starting picture is sharp enough
@@ -58,11 +58,12 @@ export class Tiles {
   sharpest() { if (!this.index || !this.view) return 1; const b = this.view, w = b.half, h = w * this.canvas.clientHeight / this.canvas.clientWidth; return Math.sqrt(Math.PI / 3) / 2 ** Math.max(0, ...this.pick(b, w * .6, h * .6, 1e12, 0, 1, b.lift).map(o => o.L)) / EDGE; }
   ask(see, b, w, h, dots) {
     const need = new Map(), add = (o, p) => { const k = o.k; if (!this.has.has(k) && !need.has(k)) need.set(k, [o, p]); const t = this.has.get(k); if (t) t.seen = Math.max(t.seen, this.now - p); };
-    // what is in view, and under it a wider piece if nothing is there yet
-    for (const o of see) { add(o, 0); if (o.L > 2) { let any = false; for (let L = o.L, n = o.n; L > 0 && !any; L--, n = Math.floor(n / 4)) any = !!this.has.get(`${L}/${n}`)?.tex; if (!any) add(this.node(o.L - 2, Math.floor(o.n / 16)), -1); } }
+    // on the way to a place: what is there, sharp, and only coarse pieces of what one passes. Else what is in view, and under it a wider piece if nothing is there yet
+    if (b.goal) { const q = b.goal, k = q.half / w; for (const o of this.pick(q, w * k, h * k, dots / k, 0, 1, q.lift).slice(0, 14)) { add(o, 1); if (o.L > 4) add(this.node(o.L - 2, Math.floor(o.n / 16)), 0); } }
+    for (const o of see) { add(o, b.goal ? 2 : 0); if (o.L > 2 && !b.goal) { let any = false; for (let L = o.L, n = o.n; L > 0 && !any; L--, n = Math.floor(n / 4)) any = !!this.has.get(`${L}/${n}`)?.tex; if (!any) add(this.node(o.L - 2, Math.floor(o.n / 16)), -1); } }
     // once it rests: the next level in the middle, and a little beyond the edges
     this.stirred ||= b.moved; const view = `${b.T},${w}`; if (view !== this.was) { this.was = view; this.rest = this.now; clearTimeout(this.later); if (this.stirred) this.later = setTimeout(() => this.draw(), 750); }
-    if (this.stirred && this.now - this.rest > 700 && ![...need.values()].some(x => x[1] <= 0)) { for (const o of this.pick(b, w * .3, h * .3, dots, 1, 1, b.lift).slice(0, 4)) add(o, 5); for (const o of this.pick(b, w, h, dots, 0, 1.12, b.lift).slice(0, 14)) add(o, 8); }
+    if (this.stirred && !b.goal && this.now - this.rest > 700 && ![...need.values()].some(x => x[1] <= 0)) { for (const o of this.pick(b, w * .3, h * .3, dots, 1, 1, b.lift).slice(0, 4)) add(o, 5); for (const o of this.pick(b, w, h, dots, 0, 1.12, b.lift).slice(0, 14)) add(o, 8); }
     for (const [k, t] of this.has) if (!t.tex && t.stop && !see.some(o => o.k === k) && t.seen < this.now - 400) { t.stop.abort(); this.has.delete(k); this.busy--; }      // no longer wanted
     for (const [k, [o, p]] of [...need].sort((x, y) => x[1][1] - y[1][1])) { if (this.busy >= (p <= 0 ? 12 : 4)) break; this.fetch(k, o, this.now - p); }
     if (this.has.size > this.room) for (const [k, t] of [...this.has].filter(x => x[1].tex && x[1].seen < this.now - 50).sort((x, y) => x[1].seen - y[1].seen).slice(0, this.has.size - this.room)) { this.gl.deleteTexture(t.tex); this.has.delete(k); }
