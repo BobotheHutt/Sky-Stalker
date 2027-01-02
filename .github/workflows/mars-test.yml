@@ -1,6 +1,6 @@
 name: Mars test
 
-# The pieces of the test map of Mars, each distance drawn for itself (tools/mars-draw.py), into the R2 bucket under maps/mars-test/3/. Started by hand.
+# The pieces of the map of Mars, each distance drawn for itself (tools/mars-draw.py), into the R2 bucket under maps/mars-test/3/. Started by hand.
 # The photos come from the files that an earlier run kept (PHOTOS), not from Strasbourg again; without them, tools/mars-photos.py fetches them anew.
 on:
   workflow_dispatch:

@@ -5,10 +5,11 @@
 import * as A from './vendor/astronomy.js';
 import { DATA, far } from './core.js';
 import { FACTS } from './world-facts.js';
+import { Tiles } from './tiles.js';
 const RAD = Math.PI / 180, AU = 149597870.7, LIGHT = 299.792458, EARTH = 6378, SUN = 695700, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = v => { const n = Math.hypot(...v); return v.map(x => x / n); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], clamp = (x, a, b) => Math.min(b, Math.max(a, x)), list = v => [v.x, v.y, v.z];
 const NASA = 'NASA/JPL';
 // r: kilometers to the equator; flat: how much shorter it is from pole to pole. cols: how many pieces the sharp map is wide, half as many high; zoom: how far
-// in it goes. always: lit all over, whatever the Sun does. live: a map of the Sun of today,
+// in it goes. tiles: a map at many levels instead (tiles.js), which goes in as far as there is more to see. always: lit all over, whatever the Sun does. live: a map of the Sun of today,
 // made twice a day by pipeline/sun.py; glow: the light around it
 // of: the planet a moon goes around. spin: where its north pole points and how it turns, in degrees: right ascension, declination, the turn at noon on January 1, 2000, and per day
 // how it is seen, in a few words, and what its colors mean: the colors from one end to the other, and a word for each end
@@ -23,7 +24,7 @@ const BODIES = {
   Moon: { r: 1737.4, flat: 0, lights: { Normal: { map: 'moon', small: true, relief: 'moon-relief', cols: 16, zoom: 10, by: 'NASA Scientific Visualization Studio, LRO' }, 'Terrain height': { map: 'moon-height', small: true, cols: 12, zoom: 8, say: LASER, scale: HEIGHT, by: 'NASA Scientific Visualization Studio, LRO' }, Gravity: { map: 'moon-gravity', small: true, zoom: 4, say: 'Gravity anomalies, from the GRAIL spacecraft.', scale: { colors: ['#1e2878', '#2878aa', '#50b414', '#f0e600', '#ff0000'], ends: ['Weaker', 'Stronger'] }, by: 'NASA Scientific Visualization Studio, GRAIL' } } },
   Mercury: { r: 2440.5, flat: 0, lights: { Normal: { map: 'mercury', small: true, cols: 16, zoom: 10, by: 'NASA/Johns Hopkins APL/Carnegie Institution of Washington' }, 'Enhanced color': { map: 'mercury-color', small: true, cols: 10, zoom: 7, say: 'Shows differences in the composition of the rock.', by: 'NASA/Johns Hopkins APL/Carnegie Institution of Washington' }, 'Terrain height': { map: 'mercury-height', small: true, cols: 12, zoom: 8, say: STEREO, scale: HEIGHT, by: 'NASA/Johns Hopkins APL/Carnegie Institution of Washington/USGS' } } },
   Venus: { r: 6051.8, flat: 0, lights: { Normal: { color: [.94, .91, .875], say: 'The cloud tops are nearly featureless.', by: '' }, Clouds: { map: 'venus-clouds', say: 'Cloud tops in ultraviolet, 365 nm. Mosaic of images from May 13 to 18, 2016. False color.', scale: { colors: ['#966846', '#c49870', '#e0c4a4', '#f0e4d2', '#faf8f4'], ends: ['Darker', 'Brighter'] }, by: 'Made from Akatsuki pictures by ISAS/JAXA, CC BY 4.0' }, Radar: { map: 'venus-radar', small: true, cols: 8, zoom: 6, say: 'Synthetic aperture radar, through the clouds.', scale: { colors: ['#2a1204', '#a45510', '#ffdc96'], ends: ['Smooth', 'Rough'] }, by: `${NASA}, Magellan` }, 'Terrain height': { map: 'venus-height', small: true, cols: 6, zoom: 5, say: `Radar altimetry.${GRAY}`, scale: HEIGHT, by: 'NASA/JPL/USGS, Magellan' } } },
-  Mars: { r: 3396.2, flat: .00589, lights: { Normal: { map: 'mars', small: true, cols: 16, zoom: 10, by: `${NASA}/USGS, Viking` }, 'Terrain height': { map: 'mars-height', small: true, cols: 12, zoom: 8, say: LASER, scale: HEIGHT, by: `${NASA}/GSFC` } } },
+  Mars: { r: 3396.2, flat: .00589, lights: { Normal: { tiles: 'maps/mars-test/3', mark: '?2', say: 'Measured color. Relief from laser altimetry, exaggerated.', by: 'NASA/JPL/MSSS/The Murray Lab, by way of CDS (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>). Heights: MOLA, NASA/USGS. Color: McCord and Westphal 1971 (<a href="https://doi.org/10.5281/zenodo.17470005">CC BY 4.0</a>)' }, 'Terrain height': { map: 'mars-height', small: true, cols: 12, zoom: 8, say: LASER, scale: HEIGHT, by: `${NASA}/GSFC` } } },
   Jupiter: { r: 71492, flat: .06487, lights: { Normal: { say: 'Cassini image mosaic, December 2000. The clouds are not current.', map: 'jupiter', small: true, by: `${NASA}/Space Science Institute, Cassini` }, Infrared: { map: 'jupiter-infrared', small: true, say: 'Near-infrared, 889 nm methane band. False color.', scale: { colors: ['#28060e', '#781612', '#c44618', '#f6a03c', '#ffeebe'], ends: ['Darker', 'Brighter'] }, by: `${NASA}/Space Science Institute, Cassini. Map: Liming Li and others` }, Ultraviolet: { map: 'jupiter-uv', say: 'Stratosphere in ultraviolet.', scale: SHADES, by: `${NASA}/Southwest Research Institute` } } },
   Saturn: { r: 60268, flat: .09796, ring: [74794 / 60268, 137035 / 60268], lights: { Normal: { map: 'saturn', by: `Solar System Scope, CC BY 4.0. Poles: Nestaeric, CC BY 4.0. Rings: ${NASA}/Space Science Institute` }, Infrared: { map: 'saturn-infrared', small: true, say: 'Near-infrared, 727 nm methane band. False color.', scale: { colors: ['#1c1842', '#284e82', '#46969e', '#c4c48a', '#ffe8be'], ends: ['Darker', 'Brighter'] }, by: `${NASA}/Space Science Institute, Cassini. Map: Liming Li and others` } } },
   Earth: { r: 6378.1, flat: .00335, lights: { Normal: { say: 'Satellite image mosaic. The clouds are not current.', map: 'earth', small: true, cols: 8, zoom: 6, by: 'NASA Scientific Visualization Studio' }, 'City lights': { map: 'earth-night', small: true, cols: 6, zoom: 5, always: true, say: 'Night lights, 2016 composite.', by: 'NASA Earth Observatory' } } },
@@ -79,7 +80,7 @@ void main() {
 class Ball {
   constructor(name, t, dark) { Object.assign(this, { name, t, dark, body: BODIES[name], light: 'Normal', pics: new Map(), yaw: 0, pitch: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }); }
   begin(box, el) { box.append(el); this.el = el; this.ball = el.querySelector('.ball'); this.dots = el.querySelector('.dots'); this.start(); new ResizeObserver(() => this.draw()).observe(el); }
-  end() { cancelAnimationFrame(this.raf); this.over = true; this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.el.remove(); }
+  end() { cancelAnimationFrame(this.raf); this.over = true; this.tiles?.end(); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.el.remove(); }
   words() {}
   // what is taken at the top and at the bottom, in dots
   high() { return 0; }
@@ -112,6 +113,11 @@ class Ball {
     im.onload = () => { if (this.over) return; const t = g.createTexture(); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); const e = g.getExtension('EXT_texture_filter_anisotropic'); if (e && !name.includes('ring')) g.texParameterf(g.TEXTURE_2D, e.TEXTURE_MAX_ANISOTROPY_EXT, 4); p.ready = t; if (this.lost === name) { this.lost = null; this.words(); } this.draw(); };
     im.onerror = () => { this.pics.delete(name); this.lost = name; if (!this.over) this.words(); }; im.crossOrigin = 'anonymous'; im.src = `${from}/${file}.webp`; return p;
   }
+  // the world drawn by tiles.js, on a canvas of its own under the others, where its light has such a map
+  ground(s, l, half, lift, ball) {
+    const on = !!l.tiles && ball > .8; if (on && !this.tiles) { const c = document.createElement('canvas'); this.el.prepend(c); this.tiles = new Tiles(c, `${DATA}/${l.tiles}`, { flat: this.body.flat, mark: l.mark, onDraw: () => { if (this.lost === l.tiles) { this.lost = null; this.words(); } }, lost: () => { this.lost = l.tiles; this.words(); } }); }
+    if (!this.tiles) return; this.tiles.canvas.hidden = !on; if (!on) return; const at = v => [dot(v, s.X), dot(v, s.Y), dot(v, s.N)]; this.tiles.show({ E: at(s.R), N: at(s.U), T: at(s.T), S: at(s.S), half, lift, whole: !this.dark, moved: this.zoom > 1 || !!(this.yaw || this.pitch) });
+  }
   // the sharp pieces of the map for what is in view, nearest to the middle first: kept in one stack, with a small map that says which piece is where in it
   pieces(s, l, half, tall, lift, ball) {
     if (!l.cols || ball * 2 < 1100) return false; const g = this.gl, parts = l.relief ? 2 : 1, room = this.el.clientWidth < 700 ? 20 : 36, rows = l.cols / 2;
@@ -132,7 +138,7 @@ class Ball {
     this.shown = this.half ?? this.wanted(); const half = this.shown * s.km / body.r, tall = half * h / w, px = half * 2 / (w * d), lift = tall * (this.low() - this.high()) / h, ball = w / 2 / half;      // in the planet's own half widths; ball: how many dots on the screen it is
     for (const c of [this.ball, this.dots]) if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
     if (g) {
-      g.viewport(0, 0, this.ball.width, this.ball.height); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const main = l.color ? { ready: true } : !l.live ? this.pic(l.map, l.small) : this.maps?.[l.live] ? this.pic(this.maps[l.live].file, true, `${DATA}/live/sun`) : {}, ring = body.ring && this.pic('saturn-ring'), bump = l.relief && this.pic(l.relief, l.small);
+      g.viewport(0, 0, this.ball.width, this.ball.height); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const main = l.color ? { ready: true } : l.tiles ? {} : !l.live ? this.pic(l.map, l.small) : this.maps?.[l.live] ? this.pic(this.maps[l.live].file, true, `${DATA}/live/sun`) : {}, ring = body.ring && this.pic('saturn-ring'), bump = l.relief && this.pic(l.relief, l.small);
       if (main.ready && (!ring || ring.ready) && ball > .8) {
         [[0, main], [1, ring], [2, bump]].forEach(([n, t]) => { if (t?.ready?.constructor?.name !== 'WebGLTexture') return; g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, t.ready); }); g.activeTexture(g.TEXTURE0);
         for (const k of ['N', 'X', 'Y', 'S', 'R', 'U', 'T']) g.uniform3fv(u(k), s[k]); g.uniform2f(u('size'), half, tall); g.uniform1f(u('lift'), lift); g.uniform1f(u('px'), px); g.uniform1f(u('flat_'), body.flat); g.uniform1i(u('kind'), l.color ? 1 : 0); g.uniform3fv(u('tint'), l.color ?? [1, 1, 1]); g.uniform1f(u('whole'), this.dark && !l.always ? 0 : 1); g.uniform3fv(u('glow'), l.glow ?? [0, 0, 0]); g.uniform1f(u('dim'), this.name === 'Moon' ? .035 : .012); g.uniform1i(u('cols'), this.pieces(s, l, half, tall, lift, ball * d) ? l.cols : 0);
@@ -140,6 +146,7 @@ class Ball {
         const m = s.moons.map(x => x.dark ? 0 : Math.max(x.r, px * 2.6 * d / 1.5)); while (m.length < 4) m.push(0); g.uniform1fv(u('ms'), m); g.uniform3fv(u('mp'), [...s.moons.flatMap(x => x.at), ...Array(12).fill(0)].slice(0, 12)); g.uniform3fv(u('mc'), [...s.moons.flatMap(x => x.c), ...Array(12).fill(0)].slice(0, 12)); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
       }
     }
+    this.ground(s, l, half, lift, ball);
     // the stars around it, its own light where it is only a point, and the names of its moons
     const c = this.dots.getContext('2d'), mid = [w / 2, h / 2 - lift / tall * h / 2], deg = half * body.r / s.km; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); const glow = (x, y, r, a, k = '255,246,225') => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${k},${a})`); q.addColorStop(1, `rgba(${k},0)`); c.fillStyle = q; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
     if (deg > .5 * RAD) for (const q of this.stars ?? []) { const k = dot(q.v, s.to); if (k < .8) continue; const x = mid[0] + dot(q.v, s.east) / k / deg * w / 2, y = mid[1] - dot(q.v, s.north) / k / deg * w / 2; if (x < 0 || y < 0 || x > w || y > h || Math.hypot(x - mid[0], y - mid[1]) < ball) continue; c.fillStyle = q.c; c.globalAlpha = clamp(1.1 - q.m * .13, .3, 1); c.beginPath(); c.arc(x, y, clamp(2.3 - q.m * .3, .6, 2.6), 0, 7); c.fill(); } c.globalAlpha = 1;
@@ -177,24 +184,31 @@ export class Closeup extends Ball {
   // what is taken at the top, where the words need the whole width, and at the bottom
   high() { return this.el.clientWidth < 700 ? this.el.querySelector('.nearsay').offsetHeight + 14 : 40; }
   low() { return (this.el.querySelector('.nearset').offsetHeight || 46) + 20; }
-  most() { return this.body.lights[this.light].zoom ?? 3; }
-  closer(k, ms = 0) { this.zoom = clamp(this.zoom * k, 1, this.most()); this.words(); if (ms) this.fly(ms); else { cancelAnimationFrame(this.raf); this.half = null; this.draw(); } }
+  // how far in: with tiles to where a dot of the map is two on the screen, and never less than one is now
+  most() { const l = this.body.lights[this.light]; if (!l.tiles) return l.zoom ?? 3; const k = this.tiles?.sharpest() ?? 1, d = this.el.clientWidth * Math.min(2, Math.max(1, devicePixelRatio || 1)); return Math.max(4, k < 1 ? this.whole() * this.km / this.body.r * 4 / d / k : 4); }
+  // at: a point on the screen, right and up of the middle of the world in dots, that stays where it is
+  closer(k, ms = 0, at = null) {
+    const was = this.zoom; this.zoom = clamp(was * k, 1, Math.max(was, this.most())); const r = at ? this.wanted() * this.km / this.body.r / (this.el.clientWidth / 2) : 0; if (at && Math.hypot(...at) * r < .9 && this.zoom !== was) { const less = r * (this.zoom / was - 1); this.spin(this.yaw + at[0] * less / Math.max(.05, Math.cos(this.pitch)), this.pitch + at[1] * less); }
+    this.words(); if (ms) this.fly(ms); else { cancelAnimationFrame(this.raf); this.half = null; this.draw(); }
+  }
   spin(yaw, pitch) { this.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); this.pitch = clamp(pitch, -1.5, 1.5); this.words(); this.draw(); }
   turned() {
     const c = this.dots, on = new Map(); let gap = 0; const dots = () => this.el.clientWidth / 2 / (this.shown * this.km / this.body.r);      // the planet's half width on the screen
     c.onpointerdown = ev => { on.set(ev.pointerId, [ev.clientX, ev.clientY]); gap = 0; c.setPointerCapture(ev.pointerId); };
     c.onpointermove = ev => {
       const was = on.get(ev.pointerId); if (!was) return; const now = [ev.clientX, ev.clientY], x = now[0] - was[0], y = now[1] - was[1]; on.set(ev.pointerId, now);
-      if (on.size === 2) { const [a, b] = [...on.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.closer(g / gap); gap = g; } else this.spin(this.yaw - x / dots(), this.pitch + y / dots());
+      if (on.size === 2) { const [a, b] = [...on.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.closer(g / gap); gap = g; } else this.spin(this.yaw - x / dots() / Math.max(.05, Math.cos(this.pitch)), this.pitch + y / dots());
     };
-    c.onpointerup = c.onpointercancel = ev => { on.delete(ev.pointerId); gap = 0; }; c.addEventListener('wheel', ev => { ev.preventDefault(); this.closer(Math.exp(-clamp(ev.deltaY * (ev.deltaMode ? 30 : 1), -240, 240) * (ev.ctrlKey ? .01 : .0018))); }, { passive: false });
+    c.onpointerup = c.onpointercancel = ev => { on.delete(ev.pointerId); gap = 0; }; c.addEventListener('wheel', ev => { ev.preventDefault(); this.closer(Math.exp(-clamp(ev.deltaY * (ev.deltaMode ? 30 : 1), -240, 240) * (ev.ctrlKey ? .01 : .0018)), 0, this.from(ev)); }, { passive: false });
   }
+  // where a pointer is, right and up of the middle of the world, in dots
+  from(ev) { const q = this.el.getBoundingClientRect(); return [ev.clientX - q.left - q.width / 2, q.top + q.height / 2 - (this.low() - this.high()) / 2 - ev.clientY]; }
   words() {
     const { name, light } = this, l = this.body.lights[light], s = this.scene(), moon = name === 'Moon', shadow = s.eclipse && Math.hypot(...s.eclipse.earth.map((x, i) => x - s.eclipse.axis[i] * dot(s.eclipse.earth, s.eclipse.axis))) < s.eclipse.shade[0] + 1;
     const state = this.dark && shadow ? 'It is in the shadow of the Earth.' : '';
     const put = (q, html) => { const e = this.el.querySelector(q); if (e.innerHTML !== html) e.innerHTML = html; }, by = l.by ?? 'Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams', now = !l.live ? '' : this.maps === null ? ' The images could not be loaded.' : this.maps?.[l.live] ? ` 27-day mosaic, newest image ${new Date(this.maps[l.live].t).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.` : '', c = l.scale;
     this.el.parentElement?.classList.toggle('deep', this.zoom > 1); put('.state', state); this.el.querySelector('.state').hidden = !state; this.el.querySelector('#face').hidden = !(this.yaw || this.pitch); this.dots.setAttribute('aria-label', `${moon ? 'The Moon' : name}. ${light}.`); this.dots.style.cursor = 'grab';
-    put('.nearhow', `<b>${light === 'Normal' ? 'Visible light' : light}</b><p>${l.say ?? VISIBLE}${now}${this.lost && [l.map, this.maps?.[l.live]?.file].includes(this.lost) ? ' The picture could not be loaded.' : ''}</p>${c ? `<div class="scale"><i style="background:linear-gradient(90deg,${c.colors.join()})"></i><span>${c.ends[0]}</span><span>${c.ends[1]}</span></div>` : ''}${by ? `<small>${by}</small>` : ''}`);
+    put('.nearhow', `<b>${light === 'Normal' ? 'Visible light' : light}</b><p>${l.say ?? VISIBLE}${now}${this.lost && [l.map, l.tiles, this.maps?.[l.live]?.file].includes(this.lost) ? ' The picture could not be loaded.' : ''}</p>${c ? `<div class="scale"><i style="background:linear-gradient(90deg,${c.colors.join()})"></i><span>${c.ends[0]}</span><span>${c.ends[1]}</span></div>` : ''}${by ? `<small>${by}</small>` : ''}`);
     const k = this.el.querySelector('#darkSide'); if (k) k.disabled = !!l.always; this.el.querySelector('#nearer').disabled = this.zoom >= this.most(); this.el.querySelector('#farther').disabled = this.zoom <= 1;
   }
 }

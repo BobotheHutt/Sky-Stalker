@@ -2,7 +2,6 @@
   python3 tools/planet-tiles.py <folder with the sources> [names]      needs opencv-python-headless, numpy, tifffile, imagecodecs; after tools/planets.py
 Sources, by the names they have in the folder:
   lroc_color_16bit_srgb_16k.tif ldem_64_uint.tif    https://svs.gsfc.nasa.gov/4720, NASA's CGI Moon Kit: color from LRO's camera, heights from its laser
-  mars_1km.jpg     https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m, the version of 1 km; only its detail is used, on the color of our own map
   Mercury_MESSENGER_MDIS_Basemap_BDR_Mosaic_Global_166m.tif, Mercury_MESSENGER_MDIS_Basemap_EnhancedColor_Mosaic_Global_665m.tif, Mars_MGS_MOLA_ClrShade_merge_global_463m.tif
                    https://planetarymaps.usgs.gov/mosaic/
   Io_, Europa_, Ganymede_, Callisto_, Titan_, Triton_, Charon_, Pluto_ and Ceres_*.tif, by the names in WORLDS    https://planetarymaps.usgs.gov/mosaic/
@@ -14,7 +13,7 @@ Sources, by the names they have in the folder:
   flat_earth_Largest_still-0330.jpg                 https://svs.gsfc.nasa.gov/3615
   neptune-2k.webp                                   https://www.solarsystemscope.com/textures/, 2k_neptune, as kept by https://github.com/JackieTsiHuang/MoonClaw
   PIA00255.jpg PIA00256.jpg PIA17386.jpg            https://images.nasa.gov/, the original size
-  mars.webp venus.webp                              https://github.com/johnmorrisdotca/wakusei-planets, textures/*-2048.webp
+  venus.webp                                        https://github.com/johnmorrisdotca/wakusei-planets, textures/*-2048.webp
   Cassini_ISS_MT2_Saturn_global_map.fits Cassini_ISS_MT3_Jupiter_global_map_1.fits
                    https://pds-atmospheres.nmsu.edu/PDS/data/PDS4/co_iss_global-maps/data_derived/, doi 10.17189/rkkb-6y30: October 23, 2009 and December 6, 2000
 A piece is 1024 wide with a border of 8 that repeats its neighbors, so 1008 of it count. <name>/<row>-<column>.webp, from the north and from 180 degrees west."""
@@ -49,9 +48,6 @@ def relief():                                                  # which way the g
     def tilt(h, step, wide=1):
         x = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * step * np.maximum(np.cos(np.radians(90 - (np.arange(h.shape[0]) + .5) / h.shape[0] * 180)), .02))[:, None]; y = np.gradient(h, axis=0) / -step; x, y = -2 * x, -2 * y; n = np.sqrt(x * x + y * y + 1); return byte(np.stack([np.full_like(x, 128), y / n * 127.5 + 127.5, x / n * 127.5 + 127.5], 2) + .5)
     cut('moon-relief', tilt(h, step), 74); s = cv2.resize(h, (4096, 2048), interpolation=cv2.INTER_AREA); t = tilt(s, step * W / 4096); save('moon-relief', t, 82); save('moon-relief-small', cv2.resize(t, (2048, 1024), interpolation=cv2.INTER_AREA), 84)
-def mars():
-    g = shrink(cv2.imread(os.path.join(SRC, 'mars_1km.jpg'), cv2.IMREAD_GRAYSCALE), 16); H, W = g.shape; base = cv2.imread(os.path.join(SRC, 'mars.webp')).astype(np.float32); low = cv2.resize(cv2.resize(g, (2048, 1024), interpolation=cv2.INTER_AREA), (W, H), interpolation=cv2.INTER_CUBIC); ratio = ((g + 12) / (low + 12)).clip(.4, 2.2)
-    i = np.stack([byte(cv2.resize(base[..., k], (W, H), interpolation=cv2.INTER_CUBIC) * ratio) for k in range(3)], 2); cut('mars', i, 70); whole('mars', i, 80)
 def mercury():
     g = shrink(tif('Mercury_MESSENGER_MDIS_Basemap_BDR_Mosaic_Global_166m.tif'), 16); g = g.reshape(g.shape[:2]); ok = g > 0; lo, hi = np.percentile(g[ok], [.5, 99.7]); i = byte(30 + ((g - lo) / (hi - lo)).clip(0, 1) ** .62 * 222); i[~ok] = np.median(i[ok]); cut('mercury', i, 68); whole('mercury', i, 80)
 def enhanced():
@@ -134,7 +130,7 @@ def extras():
     i = cv2.imread(os.path.join(SRC, 'LDAM_GRGM1200A_002_700_16PPD-0centered.jpg')); whole('moon-gravity', i, 78)
     i = cv2.imread(os.path.join(SRC, 'BlackMarble_2016_global_7km.png'))[:2880].astype(np.float32); i = cv2.resize(i, (6 * IN, 3 * IN), interpolation=cv2.INTER_CUBIC).clip(0, 255) / 255; warm = (i[..., 2] - i[..., 0] * .95).clip(0, 1); warm = (warm * 2.6 + cv2.GaussianBlur(warm, (0, 0), 3) * 3.2)[..., None] * np.float32((.62, .84, 1)); i = byte(255 * (i ** .8 * 1.1 + warm)); cut('earth-night', i, 72); whole('earth-night', i, 82)      # brighter than it came
     i = cv2.imread(os.path.join(SRC, 'PIA24027.img')); i = cv2.resize(i, (8 * IN, 4 * IN), interpolation=cv2.INTER_AREA); cut('enceladus-infrared', i, 72); whole('enceladus-infrared', i, 82)
-JOBS = {f.__name__: f for f in (moon, relief, mars, mercury, enhanced, height, venus, infrared, neptune, extras)}
+JOBS = {f.__name__: f for f in (moon, relief, mercury, enhanced, height, venus, infrared, neptune, extras)}
 JOBS.update({n + '-height': (lambda n=n: terrain(n)) for n in HEIGHTS})
 def run(n): world(n) if n in WORLDS else JOBS[n](); return n
 if __name__ == '__main__':
