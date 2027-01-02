@@ -1,0 +1,29 @@
+name: Deep sky test
+
+# The places Hubble and Webb photographed (tools/deep.py), once, into the R2 bucket under maps/deep-test/1/, for a test page that nothing links to. Started by hand, or by a change of this file.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/deep-test.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deep-test
+  cancel-in-progress: true
+
+jobs:
+  places:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy 'pillow>=12' boto3
+      - run: python3 tools/deep.py w
+      - run: python3 tools/r2-put.py w/out maps/deep-test/1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
