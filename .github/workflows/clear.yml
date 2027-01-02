@@ -1,0 +1,23 @@
+name: Clear a test map
+
+# Takes a test set of map pieces out of the R2 bucket (tools/r2-clear.py). Started by hand, and only when nothing reads it any more.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: which, such as maps/moon-test/1
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  clear:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q boto3
+      - run: python3 tools/r2-clear.py "$WHAT"
+        env:
+          WHAT: ${{ inputs.what }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
