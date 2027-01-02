@@ -34,6 +34,7 @@ Read `docs/BRAINSTORM.md` next. It says which step the project is on and what ha
 
 - Plain wording. The test for every line: would someone say it to a friend? No measures only specialists use (Kp, degrees, "full moons apart"), and no "from here". Such numbers go in "The numbers" on an event's page, which is never folded away. No slang, filler or instructions on how to use the page.
 - Planets and moons, and the close-ups, are different: say what a thing is in the proper term (gas giant, near-infrared, false color) and stop. No sentences explaining it, no comparisons, nothing dumbed down. Link to NASA's page for the rest (owner, 2027-01-01).
+- Colors of worlds are as close to the real ones as measurements allow: "don't lie to make it pretty" (owner, 2027-01-02). Lighting all of a world to show it is fine; changing its color is not.
 - The front page is a news page put together by the algorithm in `site/rank.js`: how striking an event is and how soon. Each top story has a clip that makes the event appealing (`site/clips.js`), the same for everyone. Never add words about the visitor's location to them; that is what the section "What you can see in ..." is for (owner, 2026-12-26, and again 2026-12-27 after it was done anyway).
 - Do not describe an experimental part as proven. No test numbers on the public site.
 - Never suggest that any moment of a solar eclipse is safe to watch without eclipse glasses, totality included (owner, 2026-12-27).

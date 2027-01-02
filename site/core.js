@@ -109,9 +109,10 @@ const load = async () => { await settle(); return open(); };
 /* ---- from page to page without loading anew. Any failure, such as a file of an older version that is gone, falls back to an ordinary load ---- */
 let views = {}, going = 0;
 function enter(module, { view: name, id }, query) {
-  view = module; Object.assign(document.body.dataset, { view: name, id: id ?? '' }); if (PAGES[name]) document.title = PAGES[name][1];
-  for (const a of document.querySelectorAll('nav a')) if (a.pathname === PAGES[name]?.[0]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); view.enter?.(query, id);
+  view = module; Object.assign(document.body.dataset, { view: name, id: id ?? '' }); tabOf(name); view.enter?.(query, id);
 }
+// the title, and which of the tabs is lit
+export function tabOf(name) { if (PAGES[name]) document.title = PAGES[name][1]; for (const a of document.querySelectorAll('nav a')) if (a.pathname === PAGES[name]?.[0]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
 async function go(address, push = true, y = 0) {
   const u = new URL(address, location.href), to = routeOf(u.pathname), me = ++going; let next; try { next = await views[to.view](); } catch { location.href = u.href; return; } if (me !== going) return;
   if (push) { history.replaceState({ y: scrollY }, ''); history.pushState({ y: 0 }, '', u); }

@@ -1,6 +1,6 @@
 // Sky view: the sky from the visitor's place, tonight or on the night of an event. The words come first (what is up, when and where), the
 // drawn sky after them. Events are marked against the constellations; anything tapped opens a small card, and an event's card leads to its page.
-import { $, DAY, HOUR, settings, change, place, glow, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, comets, comet, tail, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
+import { $, tabOf, DAY, HOUR, settings, change, place, glow, clouds, storm, station, rockets, flown, flyby, flight, course, liftoff, lift, comets, comet, tail, ask, esc, cap, fmt, clock, date, cloudAt, noClouds, chanceOf, skies } from './core.js';
 import { SLIDERS, FULL, EXIT, CLOUD, NOCLOUD, BRIGHT, DIM, LOCK, OPEN } from './icons.js';
 import { direction, clamp, UP } from './rank.js';
 import { darkness, enough, DARKSITE, LOW } from './see.js';
@@ -11,6 +11,7 @@ import { along } from './station.js';
 import { stand } from './comet.js';
 import { SkyView, horizonColor, vec, turn } from './sky.js';
 import { creditOf } from './figures.js';
+import { Planet } from './planet.js';
 import { dateBox, timeBar, dates, dayNo, speeds, clockAt, ticks, playing as face } from './timebar.js';
 import * as A from './vendor/astronomy.js';
 
@@ -18,17 +19,17 @@ const MIN = 6e4, STEP = UP.step, RAD = Math.PI / 180;
 const NEAR = ['Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
 const SPEEDS = [1, 2, 4, .5], START = { feed: true, events: true, bodies: true, lines: true, names: true, all: false, glow: true, stars: true, color: true, clouds: true, real: false, north: true, site: 'dark' }, SWITCHES = { feed: 'Event panel', events: 'Event outlines', bodies: 'Moon and planets', lines: 'Constellation lines', names: 'Constellation names', all: 'All constellations', glow: 'Constellation glow', stars: 'Star names', color: 'Background color' };
 const show = () => { const s = { ...START, ...settings.sky }; return { ...s, site: s.site === 'dark' || glow === undefined ? 'dark' : 'here' }; };
-let near = null, nearing = 0, pushed = false; let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
+let glass = null; let sky, view, stars, night, list = [], came = null, card = null, playing = 0, speed = 1, around = [], turnNo = 0, wanted = null;
 
 export const NEEDS = { title: 'Sky view', why: 'The sky is different from every place on Earth, so Sky view needs a location.' };
 export function enter(url) { wanted = url.get('event'); }
-export function leave() { if (!$('skyBox')) return; stop(); shut(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
-export function wait() { stop(); shut(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
+export function leave() { if (!$('skyBox')) return; stop(); sky = null; planet.away(); unglass(); turnNo++; full(false); if (document.fullscreenElement) document.exitFullscreen(); $('view').innerHTML = ''; view = night = came = card = null; list = around = []; }
+export function wait() { stop(); planet.away(); sky = null; list = []; if (!$('skyBox')) build(); $('say').textContent = 'Loading the sky\u2026'; $('up').innerHTML = ''; close(); }
 export async function load(current) {
   sky = makeSky(place.lat, place.lon, glow); view.sky = sky; const live = { 'space-station': flyby, 'rocket-launch': liftoff, comet: () => tail(9999) }[wanted]; if (live) await flown; came = live ? live() : wanted ? (await ask('ids', [wanted])).find(e => e.type !== 'season') ?? null : null; if (!current()) return;
   if (came?.here) await open(came.day ? came.time : came.night, came.top ?? came.time, came); else await tonight();
   try { stars ??= await starsFrom(FILES.stars); if (!current()) return; view.setStars(stars); } catch { $('note').textContent = 'The stars could not be loaded.'; }
-  const n = new URLSearchParams(location.search).get('near'); if (n) closer(n);
+  const n = new URLSearchParams(location.search).get('near'); if (n) { history.replaceState(history.state, '', planet.home()); await planet.show(n, true); }      // an address of before 2027-01-02
 }
 // after a switch, the clouds or the aurora change
 export function draw() { if (!night) return; const s = show(); view.show = s; const b = $('bright'); b.innerHTML = s.real ? DIM : BRIGHT; b.setAttribute('aria-pressed', !s.real); b.setAttribute('aria-label', 'Enhanced brightness'); b.title = s.real ? 'Realistic brightness. Switch to enhanced' : 'Enhanced brightness. Switch to realistic'; $('site').hidden = glow === undefined; $('site').querySelector('span').textContent = place.name; for (const i of $('site').querySelectorAll('input')) i.checked = i.value === s.site; $('lock').innerHTML = s.north ? LOCK : OPEN; $('lock').setAttribute('aria-pressed', !!s.north); $('lock').setAttribute('aria-label', 'Keep north at the top'); $('lock').title = s.north ? 'North stays at the top. Unlock to turn the compass with the view' : 'The compass turns with the view. Lock north at the top'; view.cover = cloudAt(view.t); marks(); words(); say(); view.draw(); if (card && !$('card').hidden && card.clouds !== clouds) pick(card.x, card.spot); }
@@ -36,7 +37,7 @@ export function draw() { if (!night) return; const s = show(); view.show = s; co
 // the browser's own full screen where it has one, and the whole window where it does not (iPhones)
 const full = on => { document.documentElement.classList.toggle('skyfull', on); $('fill').innerHTML = on ? EXIT : FULL; $('fill').title = on ? 'Exit full screen' : 'Full screen'; $('fill').setAttribute('aria-label', $('fill').title); };
 document.addEventListener('fullscreenchange', () => { if ($('skyBox') && !document.fullscreenElement) full(false); });
-addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key !== 'Escape') return; if (near) further(); else if (!$('card').hidden) hush(); else if (!$('switches').hidden) $('layers').click(); else if (document.documentElement.classList.contains('skyfull')) $('fill').click(); });
+addEventListener('keydown', ev => { if (!$('skyBox')) return; if (ev.key !== 'Escape') return; if (planet.near) planet.back(); else if (!$('card').hidden) hush(); else if (!$('switches').hidden) $('layers').click(); else if (document.documentElement.classList.contains('skyfull')) $('fill').click(); });
 
 // the compass at the lower right, with the way one is looking in the middle. Locked, north stays at the top and the pointer goes around; unlocked, the
 // pointer stays at the top and the dial turns
@@ -45,7 +46,7 @@ function build() {
   $('view').innerHTML = `<div class="skymap" id="skyBox"><canvas id="canvas" tabindex="0" role="img"></canvas><div class="skysay"><h1 id="skyH">Tonight</h1>${dateBox('Night')}<p id="say" role="status"></p><p id="note"></p></div>
 <div class="skytools"><button id="cloudy" hidden></button><button id="bright"></button><button id="layers" aria-label="Show or hide" title="Show or hide" aria-expanded="false" aria-controls="switches">${SLIDERS}</button><button id="fill" aria-label="Full screen" title="Full screen">${FULL}</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">\u2212</button></div><div id="switches" hidden></div><div id="card" role="region" aria-label="Selected" hidden></div>
 <div class="skybar">${DIAL}<button id="upBtn" aria-expanded="false" aria-controls="up"></button><ol id="up" aria-label="In the sky this night"></ol>${timeBar('Time of night')}</div></div>`;
-  view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show(), [ring, ...letters] = $('dial').querySelectorAll('g'); view.turned = (az, way) => {
+  $('skyBox').onclick = ev => planet.click(ev); view = new SkyView($('canvas'), say, tap); view.pad = 118; const s = show(), [ring, ...letters] = $('dial').querySelectorAll('g'); view.turned = (az, way) => {
     const turn = show().north ? 0 : az; ring.setAttribute('transform', `rotate(${-turn})`); for (const l of letters) l.firstChild.setAttribute('transform', `rotate(${turn - 90 * letters.indexOf(l)})`); $('dial').querySelector('.tip').setAttribute('transform', `rotate(${az - turn})`); $('dial').lastChild.textContent = way;
   };
   $('switches').innerHTML = Object.entries(SWITCHES).map(([k, t]) => `<label><input type="checkbox" value="${k}" ${s[k] ? 'checked' : ''}>${t}</label>`).join('') + `<fieldset id="site"><legend>Lights around you</legend><label><input type="radio" name="site" value="dark">Dark sky</label><label><input type="radio" name="site" value="here"><span></span></label></fieldset>`;
@@ -163,8 +164,8 @@ const SPELT = { 'Corona Austrina': 'coronaaustralis', 'Piscis Austrinus': 'pisci
 const guide = n => `https://noirlab.edu/public/education/constellations/${SPELT[n] ?? n.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase()}/`;
 const tap = (hit, at) => { if (!hit) return $('card').hidden ? close() : hush(); stop(); pick(hit.mark ? list.find(x => x.mark?.id === hit.mark.id) ?? hit.mark : hit.body ? list.find(x => x.id === hit.body) ?? { id: hit.body, body: hit.body, title: hit.body } : hit.con ? { id: hit.con.id, con: hit.con, title: hit.con.n } : { id: hit.star.n, star: hit.star, title: hit.star.n }, at); };
 // puts the card away, and what is picked stays lit; close() lets go of both
-function hush() { $('card').hidden = true; }
-function close() { if (!$('card')) return; $('card').hidden = true; if (view?.picked) { view.picked = null; view.draw(); } }
+function hush() { $('card').hidden = true; unglass(); }
+function close() { if (!$('card')) return; hush(); if (view?.picked) { view.picked = null; view.draw(); } }
 // beside the point clicked, or beside the thing itself when it was picked from the list; always wholly inside the sky (on narrow screens the style puts it at the bottom)
 let aimed = null;
 function put(x, at) {
@@ -179,19 +180,20 @@ function pick(x, spot) {
   if (e && needs(e)) facts.push(['You need', needs(e)]); if (c && !x.con && p?.alt > 0) facts.push(['Clouds', skies(chanceOf(e ?? { body: x.body }, view.t))]);
   const about = x.con ? `A constellation.${inside.length ? ` ${cap(inside.length < 2 ? inside[0] : `${inside.slice(0, -1).join(', ')} and ${inside.at(-1)}`)} ${inside.length > 1 ? 'are' : 'is'} in it ${isTonight() ? 'tonight' : 'that night'}.` : ''}` : x.star ? `A star${a.name ? ` in the constellation ${a.name}` : ''}.` : e ? e.type === 'meteor' ? `${x.note ?? `${few(x.dark)} under a dark sky`}.` : e.why : a.name ? `In the constellation ${a.name}.` : '';
   const balls = 'WebGL2RenderingContext' in globalThis ? (x.bodies?.length ? x.bodies : x.body ? [x.body] : []).filter(n => NEAR.includes(n)) : [];
-  $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${about ? `<p>${about}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${balls.map(n => `<button class="btn main" data-near="${n}">${balls.length > 1 ? `${n} up close` : 'See it up close'}</button>`).join('')}${e ? `<a class="btn${balls.length ? '' : ' main'}" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${figure ? `<a class="btn" href="${guide(figure)}" target="_blank" rel="noopener">More about ${figure}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}${x.con ? `<small>${creditOf(x.con.id)}</small>` : ''}`;
-  card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = hush; for (const b of $('card').querySelectorAll('[data-near]')) b.onclick = () => closer(b.dataset.near, true); $('card').scrollTop = 0; put(x, spot); light(x);
+  unglass(); $('card').innerHTML = `<button id="cardX" aria-label="Close">\u00d7</button><h2>${esc(x.title)}</h2>${about ? `<p>${about}</p>` : ''}<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${balls.length === 1 ? `<div class="seen"><fieldset><legend>How it looks</legend>${['By eye', 'Binoculars', 'Telescope'].map(k => `<label><input type="radio" name="seen" value="${k}"><span>${k}</span></label>`).join('')}</fieldset><div id="glass" data-of="${balls[0]}" hidden></div><p id="glassSay" role="status"></p></div>` : ''}${balls.map(n => `<button class="btn main" data-near="${n}">${balls.length > 1 ? `${n} up close` : 'See it up close'}</button>`).join('')}${e ? `<a class="btn${balls.length ? '' : ' main'}" href="/event/${e.id}">Open its page</a>` : x.body ? `<a class="btn" href="/events?q=${x.body === 'Moon' ? 'moon' : x.body.toLowerCase()}">Events with ${x.body === 'Moon' ? 'the Moon' : x.body}</a>` : ''}${figure ? `<a class="btn" href="${guide(figure)}" target="_blank" rel="noopener">More about ${figure}</a>` : ''}${also.map(y => `<a class="btn" href="/event/${y.id}">${esc(y.title)}</a>`).join('')}${x.con ? `<small>${creditOf(x.con.id)}</small>` : ''}`;
+  card = { x, spot, clouds }; $('card').hidden = false; $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('cardX').onclick = hush; for (const b of $('card').querySelectorAll('[data-near]')) b.onclick = () => planet.show(b.dataset.near, true); $('card').querySelector('.seen')?.addEventListener('change', ev => look(balls[0], ev.target.value)); $('card').scrollTop = 0; put(x, spot); light(x);
 }
-/* ---- a planet or the Moon up close, with its own address: /sky?near=saturn. The back button, Escape and its own button all lead back to the sky ---- */
-const nearUrl = n => { const u = new URL(location.href); n ? u.searchParams.set('near', n.toLowerCase()) : u.searchParams.delete('near'); return u; };
-async function closer(name, push = false) {
-  const me = ++nearing; let m; try { m = await import('./closeup.js'); } catch { $('note').textContent = 'The close-up could not be loaded.'; return; } const body = m.bodyOf(name); if (me !== nearing || !$('skyBox') || !sky || !NEAR.includes(body) || !m.canShow(body)) return;
-  near?.end(); if (push) { history.pushState({ y: 0 }, '', nearUrl(body)); pushed = true; } $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('skyBox').classList.add('nearer'); near = new m.Closeup($('skyBox'), body, { t: view.t, back: further, words: 'Back to the sky', sky, stars: view.data?.stars }); hush();
+/* ---- a planet or a moon up close: its page (planet.js), over the sky, which stays as it is behind it. The back button, Escape and its own button all lead back to the sky ---- */
+const planet = new Planet({ box: () => sky && $('skyBox'), words: 'Back to the sky', dark: true, time: () => view.t, home: () => `/sky${wanted ? `?event=${wanted}` : ''}`,
+  open() { stop(); hush(); $('switches').hidden = true; $('layers').setAttribute('aria-expanded', false); $('skyBox').classList.add('nearer'); }, shut() { if (!$('skyBox')) return; $('skyBox').classList.remove('nearer'); tabOf('sky'); if (view && sky) view.draw(); } });
+// a step back or forward that only opens or closes it needs no new page
+export function moved(u) { if (!$('skyBox') || !sky) return false; const n = u.searchParams.get('near'); if (u.pathname === '/planets' && n) { planet.show(n); return true; } if (u.pathname !== '/sky' || u.searchParams.get('event') !== wanted) return false; planet.away(); return true; }
+// how a planet looks by eye, in binoculars and in a telescope, in its card, once asked for
+function unglass() { glass?.end(); glass = null; }
+async function look(name, size) {
+  let m; try { m = await import('./closeup.js'); } catch { $('glassSay').textContent = 'It could not be loaded.'; return; } const box = $('glass'); if (!box || box.dataset.of !== name || box.parentElement.querySelector(':checked')?.value !== size) return;
+  box.hidden = false; if (glass) glass.show(size); else glass = new m.Glass(box, name, { t: view.t, sky, stars: view.data?.stars, size }); $('glassSay').textContent = glass.say(); if (card) put(card.x, card.spot);
 }
-function shut() { nearing++; if (!near) return; near.end(); near = null; $('skyBox')?.classList.remove('nearer'); if (view && sky) view.draw(); }
-function further() { if (pushed) history.back(); else { history.replaceState(history.state, '', nearUrl()); shut(); } }
-// a step back or forward that only opens or closes the close-up needs no new page
-export function moved(u) { if (!$('skyBox') || !sky || u.pathname !== '/sky' || u.searchParams.get('event') !== wanted) return false; pushed = false; const n = u.searchParams.get('near'); n ? closer(n) : shut(); return true; }
 function light(x) { view.picked = { id: x.id, body: x.body, star: x.star, con: x.con?.id }; view.draw(); }
 
 /* ---- time and direction ---- */
@@ -201,7 +203,7 @@ function aim(x) { const p = spotOf(x.e ? x : { ...x, body: x.body, radiant: x.ra
   if (across) { const mid = ($('say').getBoundingClientRect().bottom + up.top) / 2 - box.top, y = a => view.where(p, { az: p.az, alt: a, fov })?.[1] ?? 0; while (alt > view.low && y(alt) > mid) alt -= .5; while (alt < 85 && y(alt) < mid - 8) alt += .5; }
   aimed = { id: x.id, at: view.where(p, { az: p.az, alt, fov }) }; view.look(p.az, alt, fov); }
 function say() { if (!night) return; $('canvas').setAttribute('aria-label', `The sky facing ${direction(view.az)}, ${date(view.t)}, ${clock(view.t)}. Drag, or use the arrow keys, to look around.`); }
-function at(t) { view.t = t; view.cover = cloudAt(t); clockAt(t, clock(t)); near ? near.at(t) : view.draw(); say(); feed(); }
+function at(t) { view.t = t; view.cover = cloudAt(t); clockAt(t, clock(t)); view.draw(); glass?.at(t); say(); feed(); }
 // at 1x a quarter of an hour goes by each second, so a night takes about a minute
 function play() { hush(); if (view.t > night.to - 3 * STEP) at(night.from); face(true); let last = performance.now(); const go = n => { const t = view.t + Math.min(100, n - last) / 1000 * HOUR / 4 * speed; last = n; if (t >= night.to) return stop(); at(t); playing = requestAnimationFrame(go); }; playing = requestAnimationFrame(go); }
 function stop() { cancelAnimationFrame(playing); playing = 0; face(false); }

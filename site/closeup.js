@@ -41,7 +41,7 @@ const BODIES = {
   Pluto: { r: 1188.3, flat: 0, lights: { Normal: { map: 'pluto', small: true, cols: 12, zoom: 8, say: `${VISIBLE}${PLAIN}`, by: 'NASA/Johns Hopkins APL/Southwest Research Institute, by way of USGS' }, 'Terrain height': { map: 'pluto-height', small: true, cols: 10, zoom: 7, say: `${STEREO}${GRAY}`, scale: HEIGHT, by: 'NASA/Johns Hopkins APL/Southwest Research Institute/USGS' } } },
   Charon: { r: 606, flat: 0, of: 'Pluto', spin: [132.931, -6.149, 122.589, 56.3625258], lights: { Normal: { map: 'charon', small: true, cols: 10, zoom: 6, say: `Spacecraft image mosaic, grayscale.${PLAIN}`, by: 'NASA/Johns Hopkins APL/Southwest Research Institute, by way of USGS' }, 'Terrain height': { map: 'charon-height', small: true, cols: 8, zoom: 6, say: `${STEREO}${GRAY}`, scale: HEIGHT, by: 'NASA/Johns Hopkins APL/Southwest Research Institute/USGS' } } },
 };
-const MOONS = [['Io', 1821.6, [1, .9, .62]], ['Europa', 1560.8, [.95, .91, .84]], ['Ganymede', 2631.2, [.8, .76, .7]], ['Callisto', 2410.3, [.64, .6, .56]]], SIZES = ['By eye', 'Binoculars', 'Telescope', 'Up close'];
+const MOONS = [['Io', 1821.6, [1, .9, .62]], ['Europa', 1560.8, [.95, .91, .84]], ['Ganymede', 2631.2, [.8, .76, .7]], ['Callisto', 2410.3, [.64, .6, .56]]];
 // Ceres around the Sun, from its orbit in 2030 by JPL Horizons: kilometers, in the J2000 frame
 function ceres(time) { const e = .07941098, a = 413838916, [i, node, peri] = [10.58389, 80.17404, 72.29476].map(x => x * RAD), M = (194.3600757 + .2142126923 * (time.ut - 10957.5)) * RAD; let E = M; for (let k = 0; k < 8; k++) E = M + e * Math.sin(E); const x = a * (Math.cos(E) - e), y = a * Math.sqrt(1 - e * e) * Math.sin(E), c = Math.cos(peri), s = Math.sin(peri), u = x * c - y * s, v = x * s + y * c, p = [u * Math.cos(node) - v * Math.cos(i) * Math.sin(node), u * Math.sin(node) + v * Math.cos(i) * Math.cos(node), v * Math.sin(i)], t = 23.4392911 * RAD; return [p[0], p[1] * Math.cos(t) - p[2] * Math.sin(t), p[1] * Math.sin(t) + p[2] * Math.cos(t)]; }
 export const canShow = name => name in BODIES && 'WebGL2RenderingContext' in globalThis;
@@ -75,24 +75,15 @@ void main() {
   color = vec4(col, 1.);
 }`;
 
-export class Closeup {
-  // box: where to put it; t: the time; back: what its button does, and its words. In Sky view: the sky of the place and its stars, and a choice of sizes. In
-  // Planets and moons: below, the others of its family. dark: whether the side away from the Sun is dark
-  constructor(box, name, { t, back, words, sky = null, stars = null, below = '', dark = !!sky }) {
-    Object.assign(this, { name, sky, stars, t, dark, body: BODIES[name], light: 'Normal', size: 'Up close', pics: new Map(), yaw: 0, pitch: 0, zoom: 1 }); const d = this.el = document.createElement('div'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; d.id = 'near'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', `${name}, up close`);
-    const group = (n, title, all, on) => `<fieldset><legend>${title}</legend>${all.map(k => `<label><input type="radio" name="${n}" value="${k}"${k === on ? ' checked' : ''}><span>${k}</span></label>`).join('')}</fieldset>`, lights = Object.keys(this.body.lights);
-    d.innerHTML = `<canvas id="ball"></canvas><canvas id="dots" role="img"></canvas><div class="nearsay"><button class="btn main" id="nearBack">\u2190 ${words}</button><h2>${['Moon', 'Sun'].includes(name) ? `The ${name}` : name}</h2><b class="kind">${FACTS[name].kind}</b>${this.facts()}<a class="more" href="https://science.nasa.gov/${FACTS[name].page}/" target="_blank" rel="noopener">${['Moon', 'Sun'].includes(name) ? `The ${name}` : name} at NASA \u2197</a><p class="state" role="status"></p><button id="face" hidden>Recenter</button></div><div class="nearzoom"><button aria-label="Zoom in" id="nearer">+</button><button aria-label="Zoom out" id="farther">\u2212</button></div><div class="nearset"><div class="nearhow" role="status"></div>${lights.length > 1 ? group('nearLight', 'Kind of light', lights, 'Normal') : ''}${this.body.lights.Normal.live ? '' : `<label class="dark"><input type="checkbox" role="switch" id="darkSide"${dark ? ' checked' : ''}><span>Dark side</span></label>`}${sky ? group('nearSize', 'Size', SIZES, 'Up close') : below}</div>`;
-    box.append(d); this.ball = d.querySelector('#ball'); this.dots = d.querySelector('#dots'); d.querySelector('#nearBack').onclick = back; if (document.activeElement?.closest?.('#card, .worlds, .family')) d.querySelector('#nearBack').focus({ preventScroll: true }); d.querySelector('#face').onclick = () => this.spin(0, 0, true);
-    d.onchange = ev => { if (ev.target.id === 'darkSide') this.dark = ev.target.checked; else if (ev.target.name === 'nearLight') this.light = ev.target.value; else { this.size = ev.target.value; this.yaw = this.pitch = 0; this.zoom = 1; this.fly(700); } this.zoom = Math.min(this.zoom, this.most()); this.words(); this.draw(); };
-    if (this.body.lights.Normal.live) this.today();
-    this.calm = calm; d.querySelector('#nearer').onclick = () => this.closer(1.7, 300); d.querySelector('#farther').onclick = () => this.closer(1 / 1.7, 300); this.turned(); this.start(); new ResizeObserver(() => this.draw()).observe(d); this.half = calm ? null : 12 * RAD; this.words(); this.fly(1100); setTimeout(() => this.draw(), 50);
-  }
-  // how wide it is, and how long it takes: a moon goes around its planet in the time it turns once
-  facts() { const { name, body } = this, f = FACTS[name], d = 360 / Math.abs(body.spin?.[3] ?? 13.17636), of = name === 'Moon' ? 'Earth' : body.of, rows = [['Diameter', far(2 * body.r)], ...(of ? [['Orbital period', d < 2 ? `${Math.round(d * 24)} hours` : `${Math.round(d * 10) / 10} days`]] : [['Rotation', f.turn], ...(f.year ? [['Orbital period', f.year]] : [])])]; return `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`; }
-  // the maps of the Sun of today
-  async today() { try { const q = await fetch(`${DATA}/live/sun.json`, { signal: AbortSignal.timeout(15000) }); if (!q.ok) throw 0; this.maps = await q.json(); } catch { this.maps = null; } if (!this.over) { this.words(); this.draw(); } }
-  end() { cancelAnimationFrame(this.raf); this.over = true; this.el.parentElement?.classList.remove('deep'); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.el.remove(); }
-  at(t) { this.t = t; this.words(); this.draw(); }
+// a world as it is at a time: where it stands, how it is turned and lit, and the drawing of it
+class Ball {
+  constructor(name, t, dark) { Object.assign(this, { name, t, dark, body: BODIES[name], light: 'Normal', pics: new Map(), yaw: 0, pitch: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }); }
+  begin(box, el) { box.append(el); this.el = el; this.ball = el.querySelector('.ball'); this.dots = el.querySelector('.dots'); this.start(); new ResizeObserver(() => this.draw()).observe(el); }
+  end() { cancelAnimationFrame(this.raf); this.over = true; this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.el.remove(); }
+  words() {}
+  // what is taken at the top and at the bottom, in dots
+  high() { return 0; }
+  low() { return 0; }
   // where everything is at this time: directions in the J2000 frame, lengths in the planet's own half width
   scene() {
     const { name, body, t } = this, time = A.MakeTime(new Date(t)), obs = this.sky?.obs, main = body.of ?? name, geo = list(A.GeoVector('Sun', time, true)).map(x => x * AU);
@@ -105,43 +96,12 @@ export class Closeup {
     if (name === 'Moon') { const g = list(A.GeoVector('Moon', time, true)).map(x => x * AU), s = list(A.GeoVector('Sun', time, true)).map(x => x * AU), d = Math.hypot(...s), axis = unit(s.map(x => -x)), along = dot(g, axis), air = EARTH * 1.015; o.eclipse = along > 0 && Math.hypot(...g.map((x, i) => x - axis[i] * along)) < 11500 && { earth: g.map(x => x / body.r), axis, shade: [air - along * (SUN - EARTH) / d, air + along * (SUN + EARTH) / d].map(x => x / body.r) }; }
     return o;
   }
-  // half the width of the view for a size, as an angle
-  wanted(size = this.size) {
-    const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1, r = this.body.r / (this.km ??= this.scene().km), ring = this.body.ring ? 2.34 : 1.14, room = Math.max(150, h - this.low() - this.high() - 24), fit = Math.max(ring * r, 1.16 * r * w / room);
-    return size === 'By eye' ? 20 * RAD : size === 'Binoculars' ? 3 * RAD : size === 'Telescope' ? Math.max(.17 * RAD, fit * 1.35) : fit / this.zoom;
-  }
-  // what is taken at the top, where the words need the whole width, and at the bottom
-  high() { return this.el.clientWidth < 700 ? this.el.querySelector('.nearsay').offsetHeight + 14 : 40; }
-  low() { const bar = this.el.parentElement?.querySelector('.skybar')?.offsetHeight ?? 6; const set = this.el.querySelector('.nearset').offsetHeight || 46; this.el.style.setProperty('--bar', `${bar + 8}px`); return bar + set + 14; }
-  most() { return this.body.lights[this.light].zoom ?? 3; }
-  // closer by so many times, or farther; from the other sizes the first step is to Up close
-  closer(k, ms = 0) {
-    if (this.size !== 'Up close') { if (k > 1) { this.size = 'Up close'; this.el.querySelector('[value="Up close"]').checked = true; this.zoom = 1; this.hold = performance.now() + 900; this.words(); this.fly(700); } return; } if (performance.now() < this.hold) return;
-    this.zoom = clamp(this.zoom * k, 1, this.most()); this.words(); if (ms) this.fly(ms); else { cancelAnimationFrame(this.raf); this.half = null; this.draw(); }
-  }
+  // half the width of the view that holds all of it, as an angle
+  whole() { const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1, r = this.body.r / (this.km ??= this.scene().km), ring = this.body.ring ? 2.34 : 1.14, room = Math.max(150, h - this.low() - this.high() - 24); return Math.max(ring * r, 1.16 * r * w / room); }
   fly(ms) {
     if (this.calm) ms = 0; cancelAnimationFrame(this.raf); const a = this.half ?? this.shown, t0 = performance.now(), step = n => { const k = ms && a ? clamp((n - t0) / ms, 0, 1) : 1, e = k * k * (3 - 2 * k), b = this.wanted(); this.half = k < 1 ? a * (b / a) ** e : null; this.paint(); if (k < 1) this.raf = requestAnimationFrame(step); }; this.raf = requestAnimationFrame(step);
   }
   draw() { if (this.busy || this.over) return; this.busy = true; requestAnimationFrame(() => { this.busy = false; this.paint(); }); }
-  spin(yaw, pitch) { this.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); this.pitch = clamp(pitch, -1.5, 1.5); this.words(); this.draw(); }
-  turned() {
-    const c = this.dots, on = new Map(); let gap = 0; const dots = () => this.el.clientWidth / 2 / (this.shown * this.km / this.body.r);      // the planet's half width on the screen
-    c.onpointerdown = ev => { on.set(ev.pointerId, [ev.clientX, ev.clientY]); gap = 0; c.setPointerCapture(ev.pointerId); };
-    c.onpointermove = ev => {
-      const was = on.get(ev.pointerId); if (!was) return; const now = [ev.clientX, ev.clientY], x = now[0] - was[0], y = now[1] - was[1]; on.set(ev.pointerId, now);
-      if (on.size === 2) { const [a, b] = [...on.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.closer(g / gap); gap = g; } else if (this.size === 'Up close') this.spin(this.yaw - x / dots(), this.pitch + y / dots());
-    };
-    c.onpointerup = c.onpointercancel = ev => { on.delete(ev.pointerId); gap = 0; }; c.addEventListener('wheel', ev => { ev.preventDefault(); this.closer(Math.exp(-clamp(ev.deltaY * (ev.deltaMode ? 30 : 1), -240, 240) * (ev.ctrlKey ? .01 : .0018))); }, { passive: false });
-  }
-  words() {
-    const { name, size, light } = this, l = this.body.lights[light], s = this.scene(), lit = `${Math.round(s.lit * 100)}% lit by the Sun at this time.`, moon = name === 'Moon', shadow = s.eclipse && Math.hypot(...s.eclipse.earth.map((x, i) => x - s.eclipse.axis[i] * dot(s.eclipse.earth, s.eclipse.axis))) < s.eclipse.shade[0] + 1;
-    const state = !this.sky || !this.dark ? '' : shadow ? 'It is in the shadow of the Earth.' : ['Moon', 'Mercury', 'Venus'].includes(name) ? lit : '';
-    const size_ = { 'By eye': moon ? 'This is how large it looks without any help.' : 'Without any help, it is a point of light.', Binoculars: moon ? 'This is how large it looks in binoculars.' : name === 'Jupiter' ? 'In binoculars it is still tiny, with its moons as dots beside it.' : 'In binoculars it is still tiny.', Telescope: 'About the size it has in a small telescope.' }[size];
-    const put = (q, html) => { const e = this.el.querySelector(q); if (e.innerHTML !== html) e.innerHTML = html; }, by = l.by ?? 'Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams', now = !l.live ? '' : this.maps === null ? ' The images could not be loaded.' : this.maps?.[l.live] ? ` 27-day mosaic, newest image ${new Date(this.maps[l.live].t).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.` : '', c = l.scale;
-    put('.state', state); this.el.querySelector('.state').hidden = !state; this.el.querySelector('#face').hidden = !(this.yaw || this.pitch); this.dots.setAttribute('aria-label', `${moon ? 'The Moon' : name}. ${light}.`); this.dots.style.cursor = size === 'Up close' ? 'grab' : '';
-    put('.nearhow', `<b>${light === 'Normal' ? 'Visible light' : light}</b><p>${size_ ? `${size_} ` : ''}${l.say ?? VISIBLE}${now}${this.lost && [l.map, this.maps?.[l.live]?.file].includes(this.lost) ? ' The picture could not be loaded.' : ''}</p>${c ? `<div class="scale"><i style="background:linear-gradient(90deg,${c.colors.join()})"></i><span>${c.ends[0]}</span><span>${c.ends[1]}</span></div>` : ''}${by ? `<small>${by}</small>` : ''}`);
-    const k = this.el.querySelector('#darkSide'); if (k) k.disabled = !!l.always; this.el.querySelector('#nearer').disabled = size === 'Up close' && this.zoom >= this.most(); this.el.querySelector('#farther').disabled = size !== 'Up close' || this.zoom <= 1;
-  }
   start() {
     const g = this.gl = this.ball.getContext('webgl2', { antialias: false, alpha: false }); if (!g) return; const p = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, VERTEX], [g.FRAGMENT_SHADER, PIXEL]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(o)); g.attachShader(p, o); }
     g.bindAttribLocation(p, 0, 'at'); g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); this.place = new Map(); this.u = k => { if (!this.place.has(k)) this.place.set(k, g.getUniformLocation(p, k)); return this.place.get(k); };
@@ -154,7 +114,7 @@ export class Closeup {
   }
   // the sharp pieces of the map for what is in view, nearest to the middle first: kept in one stack, with a small map that says which piece is where in it
   pieces(s, l, half, tall, lift, ball) {
-    if (!l.cols || this.size !== 'Up close' || ball * 2 < 1100) return false; const g = this.gl, parts = l.relief ? 2 : 1, room = this.el.clientWidth < 700 ? 20 : 36, rows = l.cols / 2;
+    if (!l.cols || ball * 2 < 1100) return false; const g = this.gl, parts = l.relief ? 2 : 1, room = this.el.clientWidth < 700 ? 20 : 36, rows = l.cols / 2;
     if (!this.stack) { const wrap = k => { g.texParameteri(k, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(k, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); }; this.stack = { all: g.createTexture(), map: g.createTexture(), has: new Map(), free: Array.from({ length: room }, (_, i) => i) }; g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D_ARRAY, this.stack.all); g.texStorage3D(g.TEXTURE_2D_ARRAY, 8, g.RGBA8, 1024, 1024, room); g.texParameteri(g.TEXTURE_2D_ARRAY, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); wrap(g.TEXTURE_2D_ARRAY); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, this.stack.map); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST); wrap(g.TEXTURE_2D); g.activeTexture(g.TEXTURE0); }
     const { has, free, map } = this.stack, want = new Map(); for (let i = -12; i <= 12; i++) for (let j = -8; j <= 8; j++) { const x = i / 12 * half, y = j / 8 * tall - lift, q = x * x + y * y; if (q > .98) continue; const z = Math.sqrt(1 - q), v = s.T.map((t, k) => x * s.R[k] + y * s.U[k] + z * t), c = Math.floor((Math.atan2(dot(v, s.Y), dot(v, s.X)) / (2 * Math.PI) + .5) * l.cols) % l.cols, n = Math.floor((.5 - Math.asin(clamp(dot(v, s.N), -1, 1)) / Math.PI) * rows - 1e-9), id = `${n}-${c}`; want.set(id, Math.min(want.get(id) ?? 9, q)); }
     const now = [...want].sort((a, b) => a[1] - b[1]).slice(0, Math.floor(room / parts)).flatMap(([id]) => [l.map, l.relief].slice(0, parts).map(n => `${n}.${id}`)), use = new Set(now);
@@ -184,6 +144,57 @@ export class Closeup {
     const c = this.dots.getContext('2d'), mid = [w / 2, h / 2 - lift / tall * h / 2], deg = half * body.r / s.km; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); const glow = (x, y, r, a, k = '255,246,225') => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${k},${a})`); q.addColorStop(1, `rgba(${k},0)`); c.fillStyle = q; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
     if (deg > .5 * RAD) for (const q of this.stars ?? []) { const k = dot(q.v, s.to); if (k < .8) continue; const x = mid[0] + dot(q.v, s.east) / k / deg * w / 2, y = mid[1] - dot(q.v, s.north) / k / deg * w / 2; if (x < 0 || y < 0 || x > w || y > h || Math.hypot(x - mid[0], y - mid[1]) < ball) continue; c.fillStyle = q.c; c.globalAlpha = clamp(1.1 - q.m * .13, .3, 1); c.beginPath(); c.arc(x, y, clamp(2.3 - q.m * .3, .6, 2.6), 0, 7); c.fill(); } c.globalAlpha = 1;
     if (ball < 9 && this.name !== 'Moon') { const k = clamp(1 - (ball - 4) / 5, 0, 1), r = clamp(3.4 - s.mag * .5, 2, 6); glow(...mid, r * 3.4, .5 * k); c.globalAlpha = k; c.fillStyle = { Mars: '#ffc9a2', Jupiter: '#fff3dc', Saturn: '#ffeecb' }[this.name] ?? '#fffdf4'; c.beginPath(); c.arc(...mid, Math.max(r * .8, ball), 0, 7); c.fill(); c.globalAlpha = 1; }
-    if (ball < 60 && deg < 4 * RAD) { c.font = '600 14px system-ui, sans-serif'; c.textAlign = 'center'; for (const m of s.moons) { const x = mid[0] + m.at[0] * ball, y = mid[1] - m.at[1] * ball; if (m.dark || m.at[2] < 0 && Math.hypot(m.at[0], m.at[1]) < 1) continue; if (ball < .8 || deg > RAD) { c.fillStyle = '#fff3dc'; c.beginPath(); c.arc(x, y, 1.3, 0, 7); c.fill(); } else if (ball > 12) { c.fillStyle = '#cdd8ee'; c.fillText(m.n, x, y + Math.max(m.r * ball, 4) + 18); } } }
+    if (ball < 60 && deg < 4 * RAD) { c.font = '600 14px system-ui, sans-serif'; c.textAlign = 'center'; for (const m of s.moons) { const x = mid[0] + m.at[0] * ball, y = mid[1] - m.at[1] * ball; if (m.dark || m.at[2] < 0 && Math.hypot(m.at[0], m.at[1]) < 1) continue; if (ball < .8 || deg > RAD) { c.fillStyle = '#fff3dc'; c.beginPath(); c.arc(x, y, 1.3, 0, 7); c.fill(); } else if (ball > 24) { c.fillStyle = '#cdd8ee'; c.fillText(m.n, x, y + Math.max(m.r * ball, 4) + 18); } } }
+  }
+}
+// how it looks from the ground, small, in the box of Sky view: by eye and through glass, turned as it hangs over the place
+export class Glass extends Ball {
+  constructor(box, name, { t, sky, stars, size }) { super(name, t, true); Object.assign(this, { sky, stars, size }); const d = document.createElement('div'); d.className = 'glass'; d.innerHTML = '<canvas class="ball"></canvas><canvas class="dots" role="img"></canvas>'; this.begin(box, d); this.dots.setAttribute('aria-label', `${name}, as it looks: ${size}`); this.draw(); }
+  show(size) { this.size = size; this.fly(700); }
+  at(t) { this.t = t; this.draw(); }
+  high() { return -12; }
+  low() { return -12; }
+  wanted() { return this.size === 'By eye' ? 20 * RAD : this.size === 'Binoculars' ? 3 * RAD : Math.max(.065 * RAD, this.whole() * 1.35); }
+  say() { const moon = this.name === 'Moon'; return { 'By eye': moon ? 'This is how large it looks without any help.' : 'Without any help, it is a point of light.', Binoculars: moon ? 'This is how large it looks in binoculars.' : this.name === 'Jupiter' ? 'In binoculars it is still tiny, with its moons as dots beside it.' : 'In binoculars it is still tiny.', Telescope: 'About the size it has in a small telescope.' }[this.size]; }
+}
+// the page of a world, the same from wherever one comes (site/planet.js)
+export class Closeup extends Ball {
+  constructor(box, name, { t, back, words, below = '', dark = false }) {
+    super(name, t, dark); this.zoom = 1; const d = document.createElement('div'); d.id = 'near'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', `${name}, up close`);
+    const group = (n, title, all, on) => `<fieldset><legend>${title}</legend>${all.map(k => `<label><input type="radio" name="${n}" value="${k}"${k === on ? ' checked' : ''}><span>${k}</span></label>`).join('')}</fieldset>`, lights = Object.keys(this.body.lights);
+    d.innerHTML = `<canvas class="ball"></canvas><canvas class="dots" role="img"></canvas><div class="nearsay"><button class="btn main" id="nearBack">\u2190 ${words}</button><h2>${['Moon', 'Sun'].includes(name) ? `The ${name}` : name}</h2><b class="kind">${FACTS[name].kind}</b>${this.facts()}<a class="more" href="https://science.nasa.gov/${FACTS[name].page}/" target="_blank" rel="noopener">${['Moon', 'Sun'].includes(name) ? `The ${name}` : name} at NASA \u2197</a><p class="state" role="status"></p><button id="face" hidden>Recenter</button></div><div class="nearzoom"><button aria-label="Zoom in" id="nearer">+</button><button aria-label="Zoom out" id="farther">\u2212</button></div><div class="nearset"><div class="nearhow" role="status"></div>${lights.length > 1 ? group('nearLight', 'Kind of light', lights, 'Normal') : ''}${this.body.lights.Normal.live ? '' : `<label class="dark"><input type="checkbox" role="switch" id="darkSide"${dark ? ' checked' : ''}><span>Dark side</span></label>`}${below}</div>`;
+    this.begin(box, d); d.querySelector('#nearBack').onclick = back; if (document.activeElement?.closest?.('#card, .worlds, .family')) d.querySelector('#nearBack').focus({ preventScroll: true }); d.querySelector('#face').onclick = () => this.spin(0, 0, true);
+    d.onchange = ev => { if (ev.target.id === 'darkSide') this.dark = ev.target.checked; else this.light = ev.target.value; this.zoom = Math.min(this.zoom, this.most()); this.words(); this.draw(); };
+    if (this.body.lights.Normal.live) this.today();
+    d.querySelector('#nearer').onclick = () => this.closer(1.7, 300); d.querySelector('#farther').onclick = () => this.closer(1 / 1.7, 300); this.turned(); this.half = this.calm ? null : 12 * RAD; this.words(); this.fly(1100); setTimeout(() => this.draw(), 50);
+  }
+  // how wide it is, and how long it takes: a moon goes around its planet in the time it turns once
+  facts() { const { name, body } = this, f = FACTS[name], d = 360 / Math.abs(body.spin?.[3] ?? 13.17636), of = name === 'Moon' ? 'Earth' : body.of, rows = [['Diameter', far(2 * body.r)], ...(of ? [['Orbital period', d < 2 ? `${Math.round(d * 24)} hours` : `${Math.round(d * 10) / 10} days`]] : [['Rotation', f.turn], ...(f.year ? [['Orbital period', f.year]] : [])])]; return `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`; }
+  // the maps of the Sun of today
+  async today() { try { const q = await fetch(`${DATA}/live/sun.json`, { signal: AbortSignal.timeout(15000) }); if (!q.ok) throw 0; this.maps = await q.json(); } catch { this.maps = null; } if (!this.over) { this.words(); this.draw(); } }
+  end() { this.el.parentElement?.classList.remove('deep'); super.end(); }
+  wanted() { return this.whole() / this.zoom; }
+  // what is taken at the top, where the words need the whole width, and at the bottom
+  high() { return this.el.clientWidth < 700 ? this.el.querySelector('.nearsay').offsetHeight + 14 : 40; }
+  low() { return (this.el.querySelector('.nearset').offsetHeight || 46) + 20; }
+  most() { return this.body.lights[this.light].zoom ?? 3; }
+  closer(k, ms = 0) { this.zoom = clamp(this.zoom * k, 1, this.most()); this.words(); if (ms) this.fly(ms); else { cancelAnimationFrame(this.raf); this.half = null; this.draw(); } }
+  spin(yaw, pitch) { this.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); this.pitch = clamp(pitch, -1.5, 1.5); this.words(); this.draw(); }
+  turned() {
+    const c = this.dots, on = new Map(); let gap = 0; const dots = () => this.el.clientWidth / 2 / (this.shown * this.km / this.body.r);      // the planet's half width on the screen
+    c.onpointerdown = ev => { on.set(ev.pointerId, [ev.clientX, ev.clientY]); gap = 0; c.setPointerCapture(ev.pointerId); };
+    c.onpointermove = ev => {
+      const was = on.get(ev.pointerId); if (!was) return; const now = [ev.clientX, ev.clientY], x = now[0] - was[0], y = now[1] - was[1]; on.set(ev.pointerId, now);
+      if (on.size === 2) { const [a, b] = [...on.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) this.closer(g / gap); gap = g; } else this.spin(this.yaw - x / dots(), this.pitch + y / dots());
+    };
+    c.onpointerup = c.onpointercancel = ev => { on.delete(ev.pointerId); gap = 0; }; c.addEventListener('wheel', ev => { ev.preventDefault(); this.closer(Math.exp(-clamp(ev.deltaY * (ev.deltaMode ? 30 : 1), -240, 240) * (ev.ctrlKey ? .01 : .0018))); }, { passive: false });
+  }
+  words() {
+    const { name, light } = this, l = this.body.lights[light], s = this.scene(), moon = name === 'Moon', shadow = s.eclipse && Math.hypot(...s.eclipse.earth.map((x, i) => x - s.eclipse.axis[i] * dot(s.eclipse.earth, s.eclipse.axis))) < s.eclipse.shade[0] + 1;
+    const state = this.dark && shadow ? 'It is in the shadow of the Earth.' : '';
+    const put = (q, html) => { const e = this.el.querySelector(q); if (e.innerHTML !== html) e.innerHTML = html; }, by = l.by ?? 'Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams', now = !l.live ? '' : this.maps === null ? ' The images could not be loaded.' : this.maps?.[l.live] ? ` 27-day mosaic, newest image ${new Date(this.maps[l.live].t).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.` : '', c = l.scale;
+    this.el.parentElement?.classList.toggle('deep', this.zoom > 1); put('.state', state); this.el.querySelector('.state').hidden = !state; this.el.querySelector('#face').hidden = !(this.yaw || this.pitch); this.dots.setAttribute('aria-label', `${moon ? 'The Moon' : name}. ${light}.`); this.dots.style.cursor = 'grab';
+    put('.nearhow', `<b>${light === 'Normal' ? 'Visible light' : light}</b><p>${l.say ?? VISIBLE}${now}${this.lost && [l.map, this.maps?.[l.live]?.file].includes(this.lost) ? ' The picture could not be loaded.' : ''}</p>${c ? `<div class="scale"><i style="background:linear-gradient(90deg,${c.colors.join()})"></i><span>${c.ends[0]}</span><span>${c.ends[1]}</span></div>` : ''}${by ? `<small>${by}</small>` : ''}`);
+    const k = this.el.querySelector('#darkSide'); if (k) k.disabled = !!l.always; this.el.querySelector('#nearer').disabled = this.zoom >= this.most(); this.el.querySelector('#farther').disabled = this.zoom <= 1;
   }
 }
