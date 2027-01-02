@@ -17,7 +17,7 @@ const NASA = 'NASA/JPL';
 const LOW = ['#461e82', '#2c3cc8', '#2896e1', '#32c88c', '#6ed23c', '#f0e146', '#f09632', '#cd4b32', '#be8c82', '#fafafa'], HEIGHT = { colors: LOW, ends: ['Lowest', 'Highest'] }, SHADES = { colors: ['#000', '#fff'], ends: ['Darker', 'Brighter'] }, glows = (...c) => ({ colors: ['#000', ...c], ends: ['Fainter', 'Brighter'] });
 const LASER = 'Laser altimetry.', STEREO = 'Stereo photogrammetry.', GRAY = ' Gray: no data.', VISIBLE = 'Spacecraft image mosaic.', PLAIN = ' Areas never imaged are left blank.';
 const ICY = (map, cols, of, r, spin, flat = 0, more = {}) => ({ r, flat, of, spin, lights: { Normal: { map, small: true, cols, zoom: 8, say: 'Cassini image mosaic, near-ultraviolet to near-infrared. Enhanced color.', by: `${NASA}-Caltech/Space Science Institute/Lunar and Planetary Institute` }, ...more } }), USGS = `${NASA}/USGS`, GREY = 'Grayscale mosaic, colorized from a photo.';
-const BODIES = {
+export const BODIES = {
   Sun: { r: 695700, flat: 0, lights: {
     Normal: { live: 'normal', glow: [1, .74, .36], zoom: 5, say: 'Photosphere with sunspots, continuum at 617 nm. False color.' }, Chromosphere: { live: 'red', glow: [.9, .16, .04], zoom: 5, say: 'Extreme ultraviolet, 304 \u00c5. False color.', scale: glows('#960000', '#ff7828', '#ffe6b4') },
     'Corona (171 \u00c5)': { live: 'gold', glow: [.85, .62, .1], zoom: 5, say: 'Extreme ultraviolet, showing coronal loops. False color.', scale: glows('#825a00', '#ffc840', '#fff8dc') }, 'Corona (193 \u00c5)': { live: 'bronze', glow: [.75, .5, .3], zoom: 5, say: 'Extreme ultraviolet. The dark areas are coronal holes. False color.', scale: glows('#784014', '#dca064', '#fff5e6') },

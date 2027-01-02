@@ -62,8 +62,8 @@ function page({ path, name, text, view, id, body }) {
   if (['events', 'sky', 'earth', 'planets'].includes(path)) s = swap(s, new RegExp(`<a href="/${path}">`), `<a href="/${path}" aria-current="page">`); writeFileSync(new URL(`${path}.html`, out), s);
 }
 for (const f of ['vendor/bricolage-LICENSE.txt', 'data/stars-LICENSE.txt']) cpSync(new URL(f, src), new URL(`f/${f.split('/')[1]}`, out));
-// test pages, not linked and not in the sitemap: the deep sky (2027-01-02). Take it out with its files when it is on the site
-for (const n of ['deep-test']) { const t = await build({ entryPoints: [new URL(`${n}.js`, src).pathname], bundle: true, format: 'esm', minify: true, target: 'es2022', charset: 'utf8', define: { FILES: JSON.stringify(FILES) }, write: false }); let h = read(`${n}.html`).toString(); h = swap(h, new RegExp(`"/${n}\\.js"`), `"${file(`${n}.js`, Buffer.from(t.outputFiles[0].contents))}"`); writeFileSync(new URL(`${n}.html`, out), swap(h, /"\/app\.css"/, `"${css}"`)); }
+// test pages, not linked and not in the sitemap: the deep sky and the sharper Moon (2027-01-02). Take each out with its files when it is on the site
+for (const n of ['deep-test', 'moon-test']) { const t = await build({ entryPoints: [new URL(`${n}.js`, src).pathname], bundle: true, format: 'esm', minify: true, target: 'es2022', charset: 'utf8', define: { FILES: JSON.stringify(FILES) }, write: false }); let h = read(`${n}.html`).toString(); h = swap(h, new RegExp(`"/${n}\\.js"`), `"${file(`${n}.js`, Buffer.from(t.outputFiles[0].contents))}"`); writeFileSync(new URL(`${n}.html`, out), swap(h, /"\/app\.css"/, `"${css}"`)); }
 cpSync(new URL('favicon.svg', src), new URL('favicon.svg', out)); mkdirSync(new URL('event/', out)); page({ path: 'index', view: 'front' });
 page({ path: 'events', view: 'list', name: PAGES.list[1], text: 'Search every eclipse, meteor shower, planet, close pair, full moon and season to 2041.' });
 page({ path: 'sky', view: 'sky', name: PAGES.sky[1], text: 'What can be seen in the sky tonight from where you are, when, and where to look among the constellations.' });

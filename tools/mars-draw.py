@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image
 LIVE, USGS, R, E = 'https://data.skystalker.net/maps/mars-test/2', 'https://planetarymaps.usgs.gov/mosaic', 3389.5, 1024; DOT = [R * math.sqrt(math.pi / 3) / 2 ** L / E for L in range(11)]      # kilometers a dot, by level
 SUN, FILL, EXP, FORM = math.radians(20), .20, 1.36, 2.6; BRIGHT, DARK, ICE = (np.float32(c) for c in ((.0744, .1757, .3396), (.0613, .1021, .1564), (.40, .43, .44))); MARGIN = 260      # colors: blue, green, red, as light
+FINE, UNIT, AZ, POLE = .463, 1, math.radians(46), 86.7      # kilometers a dot of the heights, and their unit in meters; where the Sun is, north of west; how far toward the poles they were measured. tools/moon-draw.py sets its own
 EX = lambda px: float(np.interp(math.log(px), np.log([.125, .375, 1.25, 3.17, 6.67]), [1.1, 1.3, 2.0, 3.2, 4.6]))
 def near(px): t = min(1, max(0, (math.log(2.17) - math.log(px)) / math.log(10))); return t * t * (3 - 2 * t)      # how much the photos tell: nothing from afar, all from 0.2 km a dot
 def get(url, wait=120):
@@ -121,9 +122,9 @@ def photo(L, lon, lat):                                        # the photos at t
 # ---- drawing
 SIZES = None
 def relief(L, lon0, lat0, half, learn=None):                   # the light on the ground around a place: how lit it is, and its forms; with the grid it is on
-    px = DOT[L]; f = 2 ** max(0, L - 3); q = px * f; N = int(half / q) + MARGIN; t = (np.arange(-N, N + 1) * q).astype(np.float64); X, Y = np.meshgrid(t, t); lon, lat = back(lon0, lat0, X, Y); h = (sample(fit(HEIGHT, .463, q), lon, lat, 0 if MID == 0 else 180) / 1000 / q).astype(np.float32); flo = .45 / q
-    a, b = flat(lon0, lat0, lon, np.minimum(lat + .02, 90)); a, b = a - X, b - Y; c = np.maximum(np.hypot(a, b), 1e-9); a, b = a / c, b / c; u, v = math.cos(math.radians(46)), math.sin(math.radians(46)); dx, dy = (a * u + b * v).astype(np.float32), (b * u - a * v).astype(np.float32)      # the Sun: from the northwest, at every spot
-    if abs(lat0) > 80: t = np.clip((abs(lat) - 86.7) / .9, 0, 1).astype(np.float32); h = h * (1 - t) + soft(h, 22 / q) * t      # the heights were not measured past 87 degrees, only filled in: no ridges there that nobody saw
+    px = DOT[L]; f = 2 ** max(0, L - 3); q = px * f; N = int(half / q) + MARGIN; t = (np.arange(-N, N + 1) * q).astype(np.float64); X, Y = np.meshgrid(t, t); lon, lat = back(lon0, lat0, X, Y); h = (sample(fit(HEIGHT, FINE, q), lon, lat, 0 if MID == 0 else 180) * UNIT / 1000 / q).astype(np.float32); flo = FINE * .972 / q
+    a, b = flat(lon0, lat0, lon, np.minimum(lat + .02, 90)); a, b = a - X, b - Y; c = np.maximum(np.hypot(a, b), 1e-9); a, b = a / c, b / c; u, v = math.cos(AZ), math.sin(AZ); dx, dy = (a * u + b * v).astype(np.float32), (b * u - a * v).astype(np.float32)      # the Sun: from the northwest, at every spot
+    if abs(lat0) > 80 and POLE: t = np.clip((abs(lat) - POLE) / .9, 0, 1).astype(np.float32); h = h * (1 - t) + soft(h, 22 / q) * t      # the heights were not measured past 87 degrees, only filled in: no ridges there that nobody saw
     h = h if q > .5 else soft(h, flo); H = np.zeros_like(h); form = np.zeros_like(h); was = h; got = []
     for k in range(8):
         s = 1.2 * 2 ** k / f

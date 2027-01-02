@@ -1,0 +1,29 @@
+name: Moon test
+
+# The pieces of the sharper Moon for the test page site/moon-test.html (tools/moon-draw.py), into the R2 bucket under maps/moon-test/1/. Started by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moon-test
+  cancel-in-progress: true
+
+jobs:
+  pieces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -q numpy healpy opencv-python-headless 'pillow>=12' tifffile imagecodecs boto3
+      - run: python3 tools/moon-draw.py prep w && ls -l w && df -h . | tail -1
+      - run: python3 tools/moon-draw.py draw w
+      - run: |
+          printf '%s\n' 'Photos: Lunar Reconnaissance Orbiter Camera, NASA/GSFC/Intuitive Machines, from the Planetary Data System, and its global mosaic by NASA/USGS. Heights: LOLA, NASA/USGS. Color: CGI Moon Kit, NASA Scientific Visualization Studio. Public domain. Changed: drawn anew for every distance, relief exaggerated from afar.' > w/out/LICENSE.txt
+          du -sh w/out; python3 tools/r2-put.py w/out maps/moon-test/1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
