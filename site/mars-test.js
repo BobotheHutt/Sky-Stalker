@@ -1,6 +1,6 @@
 // The test page for the new kind of map (site/tiles.js): Mars, next to the map the site has now. Not linked from anywhere.
 import { Tiles } from './tiles.js';
-const $ = id => document.getElementById(id), RAD = Math.PI / 180, R = 3389500, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), base = new URLSearchParams(location.search).get('from') ?? 'https://data.skystalker.net/maps/mars-test/2';
+const $ = id => document.getElementById(id), RAD = Math.PI / 180, R = 3389500, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), base = new URLSearchParams(location.search).get('from') ?? 'https://data.skystalker.net/maps/mars-test/3';
 const PLACES = { 'All of Mars': [-70, 5, 0], 'Olympus Mons': [-133.5, 18.6, 700], 'Valles Marineris': [-70, -11, 900], 'Jezero crater': [77.43, 18.43, 42], 'Gale crater': [137.4, -4.75, 40], 'Victoria crater': [-5.53, -2.05, 5] };      // east longitude, latitude, kilometers across the window
 let since = performance.now(), sharp = false, newer = null, aim = 0, from = 0, fly = null; const c = $('mars'), whole = () => 2.5 * Math.max(1, c.clientWidth / c.clientHeight), start = [-70, 5];
 const mars = new Tiles(c, base, { R, lon: start[0], lat: start[1], across: 4, onDraw: q => {
@@ -10,8 +10,8 @@ mars.across = whole(); aim = mars.across;
 // as far in as there is something more to see: twice as large as the pictures have it at most
 const limit = () => { const s = mars.set, j = mars.index, d = mars.deep; if (newer) { mars.index = newer; mars.set = ''; mars.deep = Math.max(...Object.keys(newer)); } const m = mars.sharpest(); mars.set = s; mars.index = j; mars.deep = d; return m / R * c.clientWidth * Math.min(2, devicePixelRatio || 1) / 2; };
 let at = null, tick = 0; function step() {
-  tick = 0; const d = mars.across; if (fly) { const k = clamp((performance.now() - fly.t) / fly.ms, 0, 1), [e, across] = k === 1 ? [1, fly.b[2]] : fly.path(k * k * (3 - 2 * k)); mars.lon = fly.a[0] + fly.d * e; mars.lat = fly.a[1] + (fly.b[1] - fly.a[1]) * e; mars.across = across; aim = mars.across; mars.heading = 1; if (k === 1) { fly = null; mars.goal = null; } else again(); mars.draw(); return; }
-  if (Math.abs(aim / d - 1) < .002) { mars.across = aim; mars.heading = 0; mars.draw(); return; } const next = d * (aim / d) ** .22; if (at && next < 3) { const x = at[0] * (d - next), y = at[1] * (d - next); mars.lat = clamp(mars.lat + y / RAD, -89.9, 89.9); mars.lon += x / RAD / Math.max(.05, Math.cos(mars.lat * RAD)); } mars.across = next; mars.heading = aim < d ? 1 : -1; mars.draw(); again();
+  tick = 0; const d = mars.across; if (fly) { const k = clamp((performance.now() - fly.t) / fly.ms, 0, 1), [e, across] = k === 1 ? [1, fly.b[2]] : fly.path(k * k * (3 - 2 * k)); mars.lon = fly.a[0] + fly.d * e; mars.lat = fly.a[1] + (fly.b[1] - fly.a[1]) * e; mars.across = across; aim = mars.across; if (k === 1) { fly = null; mars.goal = null; } else again(); mars.draw(); return; }
+  if (Math.abs(aim / d - 1) < .002) { mars.across = aim; mars.draw(); return; } const next = d * (aim / d) ** .22; if (at && next < 3) { const x = at[0] * (d - next), y = at[1] * (d - next); mars.lat = clamp(mars.lat + y / RAD, -89.9, 89.9); mars.lon += x / RAD / Math.max(.05, Math.cos(mars.lat * RAD)); } mars.across = next; mars.draw(); again();
 }
 const again = () => { tick ||= requestAnimationFrame(step); }, zoom = (k, p = null) => { fly = null; mars.goal = null; at = p; aim = clamp(aim * k, Math.min(limit(), mars.across), whole() * 1.3); again(); };
 const spot = ev => [(ev.clientX - c.clientWidth / 2) / c.clientWidth, (c.clientHeight / 2 - ev.clientY) / c.clientWidth];
