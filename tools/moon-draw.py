@@ -50,7 +50,7 @@ def onto(folder, f, s, x, y):                                  # a photo on a gr
     f = f"{folder}/{f.split('/')[-1]}"; g = tifffile.TiffFile(f).geotiff_metadata; a = tifffile.memmap(f, mode='r'); px, t = g['ModelPixelScale'][0], g['ModelTiepoint']; lon0, std = g['ProjCenterLongGeoKey'], math.cos(math.radians(g['ProjStdParallel1GeoKey'])); k = std / math.cos(math.radians(LAT))
     cx, cy = (M * math.radians(LON - lon0) * std - t[3]) / px, (t[4] - M * math.radians(LAT)) / px; c0, c1, r0, r1 = (int(v) for v in (max(0, cx - x * k / px - 4), min(a.shape[1], cx + x * k / px + 4), max(0, cy - y / px - 4), min(a.shape[0], cy + y / px + 4))); q = np.array(a[r0:r1, c0:c1]); n = max(1, int(s / px)); ok = (q > 0).astype(np.uint8) * 255
     if n > 1: q, ok = (cv2.resize(v, None, fx=1 / n, fy=1 / n, interpolation=cv2.INTER_AREA) for v in (q, ok))
-    w, h = int(2 * x / s), int(2 * y / s); X, Y = np.meshgrid(((np.arange(w) + .5) * s - x) * k / px, (y - (np.arange(h) + .5) * s) / px); X = ((X + cx - c0) / n - .5).astype(np.float32); Y = ((cy - Y - r0) / n - .5).astype(np.float32); q = cv2.remap(q.astype(np.float32), X, Y, cv2.INTER_CUBIC, borderValue=0); ok = cv2.remap(ok, X, Y, cv2.INTER_LINEAR, borderValue=0) > 250
+    w, h = int(2 * x / s), int(2 * y / s); X, Y = np.meshgrid((((np.arange(w) + .5) * s - x) * k / px).astype(np.float32), ((y - (np.arange(h) + .5) * s) / px).astype(np.float32)); X = ((X + cx - c0) / n - .5).astype(np.float32); Y = ((cy - Y - r0) / n - .5).astype(np.float32); q = cv2.remap(q.astype(np.float32), X, Y, cv2.INTER_CUBIC, borderValue=0); ok = cv2.remap(ok, X, Y, cv2.INTER_LINEAR, borderValue=0) > 250
     d = cv2.distanceTransform(cv2.copyMakeBorder(ok.astype(np.uint8), 1, 1, 1, 1, cv2.BORDER_CONSTANT), cv2.DIST_L2, 3)[1:-1, 1:-1] * s; l = np.log(np.maximum(q, 1.5)); l = np.where(ok, l, l[ok].mean()); return l.astype(np.float32), d
 def fine(l, d, s, much): w = (d > s * 2).astype(np.float32); t = blur(w, much / s); return (l - blur(l * w, much / s) / np.maximum(t, .05)) * w      # what is finer than so many meters, also next to where the photo ends
 class Flat:
@@ -61,11 +61,15 @@ class Flat:
 def site(folder):
     global W, A, B, AW, BW
     z = np.load(f'{folder}/wac.npz'); s = float(z['s']); a = np.log(np.maximum(z['a'].astype(np.float32), 2)); W = Flat(a - blur(a, 700 / s), s, -float(z['x']), float(z['y']))
-    grid = lambda s, x, y: np.meshgrid((np.arange(int(2 * x / s)) + .5) * s - x, y - (np.arange(int(2 * y / s)) + .5) * s)
-    s, x, y = 3.2, 24000, 24000; l, d = onto(folder, WIDE, s, x, y); under = W.at(*grid(s, x, y), s); A = Flat(blur(under, 110 / s) + fine(l, d, s, 110) * .85, s, x, y); AW = Flat(np.clip(d / 3500, 0, 1), s, x, y); del l, d, under
-    s, x, y = .42, 3100, 3100; l, d = onto(folder, WEST, s, x, y); e, f = onto(folder, EAST, s, x, y); under = W.at(*grid(s, x, y), s); path = fine((fine(e, f, s, 12) + fine(l, d, s, 12)) * .5, np.minimum(d, f), s, 12) * np.clip(np.minimum(d, f) / 60, 0, 1)      # both photos together, lit from opposite sides: the shadows cancel, the footpath stays
-    near = fine(l, d, s, 160); path *= np.clip(1 + (blur(np.minimum(near, 0), 1.2) + .25) / .35, 0, 1)      # not in the shadows of the one: there is nothing to see there
-    B = Flat(blur(under, 160 / s) + near * .95 + path * .9, s, x, y); BW = Flat(np.clip(d / 500, 0, 1), s, x, y)
+    def under(s, x, y):                                        # the wide map on such a grid, in strips to spare the memory
+        w, h = int(2 * x / s), int(2 * y / s); o = np.empty((h, w), np.float32); X = (np.arange(w, dtype=np.float32) + .5) * s - x
+        for r in range(0, h, 512): Y = y - (np.arange(r, min(h, r + 512), dtype=np.float32) + .5) * s; o[r:r + 512] = W.at(*np.meshgrid(X, Y), s)
+        return o
+    s, x, y = 3.2, 12500, 24000; l, d = onto(folder, WIDE, s, x, y); A = Flat(blur(under(s, x, y), 110 / s) + fine(l, d, s, 110) * .85, s, x, y); AW = Flat(np.clip(d / 3500, 0, 1), s, x, y); del l, d
+    s, x, y = .42, 2200, 2200; l, d = onto(folder, WEST, s, x, y); e, f = onto(folder, EAST, s, x, y); both = np.minimum(d, f); path = fine(fine(e, f, s, 12) * .5 + fine(l, d, s, 12) * .5, both, s, 12) * np.clip(both / 60, 0, 1); del both      # both photos together, lit from opposite sides: the shadows cancel, the footpath stays
+    near = fine(l, d, s, 160); del l; other = fine(e, f, s, 160); del e, f; c = path.shape[0] // 2; k = int(14 / s); keep = path[c - k:c + k, c - k:c + k].copy()
+    for q in (near, other): path *= 1 - np.clip(blur((q < -.45).astype(np.float32), 3.5) * 5 - .12, 0, 1)      # not in or beside the shadows of either, where the other has none; but at the lander itself
+    path[c - k:c + k, c - k:c + k] = keep; del other, q; near *= .95; near += path * .9; del path; near += blur(under(s, x, y), 160 / s); B = Flat(near, s, x, y); BW = Flat(np.clip(d / 500, 0, 1), s, x, y)
 def photo(L, lon, lat):
     px = DOT[L] * 1000; X, Y = np.radians((lon - LON + 180) % 360 - 180) * M * math.cos(math.radians(LAT)), np.radians(lat - LAT) * M
     if L == 3: return m.sample(FAR, lon, lat)
