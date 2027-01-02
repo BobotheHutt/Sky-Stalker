@@ -1,12 +1,13 @@
 name: Mars test
 
-# The pieces of the test map of Mars, each distance drawn for itself (tools/mars-draw.py), into the R2 bucket under maps/mars-test/3/. Started by hand, or by a change of this file.
+# The pieces of the test map of Mars, each distance drawn for itself (tools/mars-draw.py), into the R2 bucket under maps/mars-test/3/. Started by hand.
 # The photos come from the files that an earlier run kept (PHOTOS), not from Strasbourg again; without them, tools/mars-photos.py fetches them anew.
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/mars-test.yml']
   workflow_dispatch:
+    inputs:
+      parts:
+        description: what to draw (tools/mars-draw.py)
+        default: '["low", "places", "face 0", "face 1", "face 2", "face 3", "face 4", "face 5", "face 6", "face 7", "face 8", "face 9", "face 10", "face 11"]'
 
 permissions:
   contents: read
@@ -39,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [low, places, face 0, face 1, face 2, face 3, face 4, face 5, face 6, face 7, face 8, face 9, face 10, face 11]
+        what: ${{ fromJSON(inputs.parts) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

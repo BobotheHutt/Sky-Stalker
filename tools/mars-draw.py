@@ -3,6 +3,7 @@
   python3 tools/mars-draw.py low <folder>                  levels 0 to 3, the starting picture, the map the site had, and the index
   python3 tools/mars-draw.py face <0 to 11> <folder>       levels 4 and 5 of a face
   python3 tools/mars-draw.py places <folder>               levels 6 to 10, around the landing sites
+  python3 tools/mars-draw.py pole <folder>                 the far north and south again, alone
 Pieces: HEALPix, nested; a piece of level L is 1024 dots wide, row is x and column is y.
 Mapmakers do not shrink a detailed map, they draw each scale anew. So: color from one clean map at every distance; the shape of the ground from its measured heights, lit by a low
 Sun from the upper left, with the shadows it casts; the photos only from near by, and of them only what is finer than the heights can tell.
@@ -71,7 +72,10 @@ def maps(folder):
     import tifffile
     HEIGHT = halves(tifffile.memmap(file(folder, 'Mars_MGS_MOLA_DEM_mosaic_global_463m.tif'), mode='r'), 3, f'{folder}/height'); d = f'{folder}/tone.npy'
     if not os.path.exists(d):
-        t = tifffile.imread(file(folder, 'Mars_MGS_TES_Albedo_mosaic_global_7410m.tif')).astype(np.float32); lat = 90 - (np.arange(1440) + .5) / 8; ok = np.isfinite(t) & (t > .06) & (t < .6) & (abs(lat) < 82)[:, None]; b = lambda a: cv2.GaussianBlur(a, (0, 0), 9); fill = b(np.where(ok, t, 0)) / np.maximum(b(ok.astype(np.float32)), 1e-3); t = np.where(ok, t, np.where(fill > .05, fill, .22))
+        t = tifffile.imread(file(folder, 'Mars_MGS_TES_Albedo_mosaic_global_7410m.tif')).astype(np.float32); lat = 90 - (np.arange(1440) + .5) / 8; t = np.where(np.isfinite(t) & (t > .06) & (t < .6), t, np.nan)
+        for up, a, b in ((1, 81, 84), (-1, 72, 77)):           # toward a pole the measurements get ragged and end: the ground around it takes over, little by little, so that there is no edge
+            l = lat * up; ring = np.nanmean(t[(l > a - 3) & (l < a)], 0); ring = cv2.GaussianBlur(np.tile(np.where(np.isfinite(ring), ring, np.nanmean(ring)), 3)[None].astype(np.float32), (0, 0), 90)[0, 2880:5760]; w = np.clip((l - a) / (b - a), 0, 1)[:, None]; w = w * w * (3 - 2 * w); k = np.clip(1 - (l - a) / (90 - a), 0, 1)[:, None]; t = np.where(w > 0, np.nan_to_num(t, nan=ring.mean()) * (1 - w) + (ring.mean() + (ring - ring.mean()) * k) * w, t)
+        t = np.nan_to_num(t, nan=.22).astype(np.float32)
         at = lambda lo, la: t[int((90 - la) * 8) - 13:int((90 - la) * 8) + 14, int((lo + 180) * 8) - 13:int((lo + 180) * 8) + 14].mean(); lo, hi = at(70, 10), at(25, 22); t = (t - lo) / (hi - lo); print('brightness measured at Syrtis Major and Arabia', lo, hi)
         v = tifffile.imread(file(folder, 'Mars_Viking_ClrMosaic_global_925m.tif')); v = v if v.shape[0] == 3 else v.transpose(2, 0, 1); red = v[0].astype(np.float32); small = cv2.resize(red, (2880, 1440), interpolation=cv2.INTER_AREA); rs = cv2.GaussianBlur(small, (0, 0), 1.2); eq = abs(lat) < 55; q = rs[eq].ravel().astype(np.float64); slope = .8 * np.polyfit(q - q.mean(), t[eq].ravel().astype(np.float64), 1)[0]; print('the two maps agree', np.corrcoef(q, t[eq].ravel())[0, 1])
         h, w = red.shape; big = lambda a: cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR); tone = np.clip(big(t) + (cv2.GaussianBlur(red, (0, 0), 2.4) - big(rs)) * slope, -.12, 1.12); np.save(d, tone.astype(np.float16)); del tone, red
@@ -179,5 +183,10 @@ def low(folder):
         for n in range(12 * 4 ** L): os.makedirs(f'{folder}/out/old/{L}', exist_ok=True); open(f'{folder}/out/old/{L}/{n}.avif', 'wb').write(get(f'{LIVE}/old/{L}/{n}.avif'))
 def face(f, folder): begin(folder); have = index(); many(folder, [(L, n) for L in (4, 5) for n in have[L] if n >> 2 * L == f])
 def places(folder): begin(folder); have = index(); many(folder, [(L, n) for L in range(6, 11) for n in have[L]])
+def pole(folder):                                              # the far north and south alone, and the starting picture
+    import io
+    begin(folder); have = index(); at = lambda L, n: hp.pix2ang(2 ** L, n, nest=True, lonlat=True)[1]; w = lambda L: np.degrees(hp.max_pixrad(2 ** L)); many(folder, [(L, n) for L in range(6) for n in have[L] if at(L, n) < -72 + w(L) or at(L, n) > 81 - w(L)]); a = np.zeros((2048, 1536, 3), np.uint8)
+    for n in range(12): f = f'{folder}/out/0/{n}.avif'; a[n // 3 * 512:n // 3 * 512 + 512, n % 3 * 512:n % 3 * 512 + 512] = cv2.resize(np.array(Image.open(f if os.path.exists(f) else io.BytesIO(get(f"{LIVE[:-1]}3/0/{n}.avif"))).convert('RGB'))[..., ::-1], (512, 512), interpolation=cv2.INTER_AREA)
+    save(folder, 'start', a, 60)
 if __name__ == '__main__':
-    what, *args = sys.argv[1:]; {'stats': stats, 'low': low, 'places': places}.get(what, lambda d: face(int(args[0]), d))(args[-1])
+    what, *args = sys.argv[1:]; {'stats': stats, 'low': low, 'places': places, 'pole': pole}.get(what, lambda d: face(int(args[0]), d))(args[-1])
