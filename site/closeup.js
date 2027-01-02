@@ -52,23 +52,22 @@ export const bodyOf = s => Object.keys(BODIES).find(k => k.toLowerCase() === s?.
 const VERTEX = `#version 300 es
 in vec2 at; out vec2 p; uniform vec2 size; uniform float lift; void main() { p = at * size - vec2(0., lift); gl_Position = vec4(at, 0., 1.); }`;
 const PIXEL = `#version 300 es
-precision highp float; precision highp sampler2DArray; precision highp usampler2D; in vec2 p; out vec4 color; uniform vec3 R, U, T, X, Y, N, S, tint, mp[4], mc[4], earth, axis; uniform vec2 rr, shade; uniform float flat_, px, whole, dim, ms[4]; uniform vec3 glow; uniform int kind, rings, relief, eclipse, cols; uniform sampler2D pic, ring, bump; uniform usampler2D where; uniform sampler2DArray bits;
+precision highp float; precision highp sampler2DArray; precision highp usampler2D; in vec2 p; out vec4 color; uniform vec3 R, U, T, X, Y, N, S, tint, mp[4], mc[4], earth, axis; uniform vec2 rr, shade; uniform float flat_, px, whole, dim, ms[4]; uniform vec3 glow; uniform int kind, rings, eclipse, cols; uniform sampler2D pic, ring; uniform usampler2D where; uniform sampler2DArray bits;
 const float PI = 3.14159265; vec3 sq(vec3 v) { return v + N * dot(v, N) * (1. / (1. - flat_) - 1.); }                            // the ball the flattened planet would be
 vec2 hit(vec3 o, vec3 d) { vec3 a = sq(o), b = sq(d); float B = dot(a, b), K = dot(b, b), D = B * B - K * (dot(a, a) - 1.); return vec2(D < 0. ? -1e9 : (-B + sqrt(D)) / K, D); }
 vec4 ringAt(vec3 q) { float x = (length(q) - rr.x) / (rr.y - rr.x); vec4 c = texture(ring, vec2(clamp(x, 0., 1.), .5)); float w = fwidth(x) + 1e-5; return c * vec4(1., 1., 1., smoothstep(-w, w, x) * (1. - smoothstep(1. - w, 1. + w, x))); }
-// a map at a place on the ball, with no seam where it begins; from the sharp pieces that are there (part 1 of them is the relief)
-vec4 mapAt(sampler2D m, vec3 n, int part) {
+// the map at a place on the ball, with no seam where it begins; from the sharp pieces that are there
+vec4 mapAt(sampler2D m, vec3 n) {
   float lon = atan(dot(n, Y), dot(n, X)) / (2. * PI), a = fract(lon + .5), b = fract(lon) + .5; bool left = fwidth(a) <= fwidth(b) + 1e-6; vec2 q = vec2(left ? a : b, .5 - asin(clamp(dot(n, N), -1., 1.)) / PI), dx = vec2(left ? dFdx(a) : dFdx(b), dFdx(q.y)), dy = vec2(left ? dFdy(a) : dFdy(b), dFdy(q.y)); vec4 c = textureGrad(m, q, dx, dy); if (cols == 0) return c;
-  vec2 g = vec2(cols, cols / 2), k = vec2(fract(q.x), min(q.y, .99999)) * g; uint l = texelFetch(where, ivec2(k) + ivec2(0, part * cols / 2), 0).r; return l == 255u ? c : textureGrad(bits, vec3((fract(k) * 1008. + 8.) / 1024., l), dx * g * .984375, dy * g * .984375);
+  vec2 g = vec2(cols, cols / 2), k = vec2(fract(q.x), min(q.y, .99999)) * g; uint l = texelFetch(where, ivec2(k), 0).r; return l == 255u ? c : textureGrad(bits, vec3((fract(k) * 1008. + 8.) / 1024., l), dx * g * .984375, dy * g * .984375);
 }
 void main() {
   vec3 col = vec3(0.); vec3 o = p.x * R + p.y * U;
   vec3 a0 = sq(o), b0 = sq(T); float t0 = -dot(a0, b0) / dot(b0, b0), away = length(a0 + b0 * t0), edge = 1. - smoothstep(1. - px, 1. + px * .6, away), zp = -1e9; vec2 h = hit(o, T);
-  float t = h.y > 0. ? h.x : t0; vec3 v = o + t * T, n = normalize(sq(sq(v))), c = kind == 1 ? tint : mapAt(pic, n, 0).rgb;
-  vec3 ball = n; if (relief == 1) { vec2 b = mapAt(bump, n, 1).xy * 2. - 1.; float up = sqrt(max(.04, 1. - dot(b, b))); vec3 e = normalize(cross(N, n) + 1e-6), m = cross(n, e); n = normalize(n * up + e * b.x + m * b.y); }
-  if (edge > 0.) { zp = t; float mu0 = max(0., dot(n, S)), mu = max(0., dot(ball, T)), l = pow(mu0, relief == 1 ? .6 : .85) * (relief == 1 ? 1. : .55 + .45 * sqrt(mu)) * 1.16;
+  float t = h.y > 0. ? h.x : t0; vec3 v = o + t * T, n = normalize(sq(sq(v))), c = kind == 1 ? tint : mapAt(pic, n).rgb;
+  if (edge > 0.) { zp = t; float mu0 = max(0., dot(n, S)), mu = max(0., dot(n, T)), l = pow(mu0, .85) * (.55 + .45 * sqrt(mu)) * 1.16;
     if (rings == 1) { float k = -dot(v, N) / dot(S, N); if (k > 0.) l *= 1. - .8 * ringAt(v + k * S).a; }
-    vec3 lit = vec3(l), side = normalize(T + .8 * (U - R)); float even = .63 + .4 * mu; if (relief == 1) even *= clamp(1. + 1.1 * (dot(n, side) - dot(ball, side)), .35, 1.5);      // lit all over: the light comes from us, a little from the upper left where there is relief
+    vec3 lit = vec3(l); float even = .63 + .4 * mu;      // lit all over: the light comes from us
     if (eclipse == 1) { vec3 q = earth + v; float along = dot(q, axis), off = length(q - along * axis), in_ = smoothstep(shade.y, shade.x, off); lit *= mix(vec3(1.), vec3(0.), in_ * in_); lit += in_ * in_ * in_ * vec3(.62, .2, .09) * mix(.6, 1.3, clamp(off / shade.x, 0., 1.)) * mu; }
     lit = mix(lit + dim, vec3(even), whole); col = c * lit * edge; }
   if (glow.r > 0.) col += glow * (1. - edge) * (.5 * exp(-(away - 1.) * 16.) + .22 * exp(-(away - 1.) * 4.5));
@@ -108,7 +107,7 @@ class Ball {
   start() {
     const g = this.gl = this.ball.getContext('webgl2', { antialias: false, alpha: false }); if (!g) return; const p = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, VERTEX], [g.FRAGMENT_SHADER, PIXEL]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(o)); g.attachShader(p, o); }
     g.bindAttribLocation(p, 0, 'at'); g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); this.place = new Map(); this.u = k => { if (!this.place.has(k)) this.place.set(k, g.getUniformLocation(p, k)); return this.place.get(k); };
-    ['pic', 'ring', 'bump', 'where', 'bits'].forEach((k, i) => g.uniform1i(this.u(k), i)); g.activeTexture(g.TEXTURE0);
+    Object.entries({ pic: 0, ring: 1, where: 3, bits: 4 }).forEach(([k, i]) => g.uniform1i(this.u(k), i)); g.activeTexture(g.TEXTURE0);
   }
   pic(name, small, from = FILES.planets) {
     const g = this.gl, file = small && Math.max(this.el.clientWidth, this.el.clientHeight) * (devicePixelRatio || 1) < 1900 ? `${name}-small` : name; let p = this.pics.get(name); if (p) return p; this.pics.set(name, p = {}); const im = new Image(); im.decoding = 'async';
@@ -122,14 +121,14 @@ class Ball {
   }
   // the sharp pieces of the map for what is in view, nearest to the middle first: kept in one stack, with a small map that says which piece is where in it
   pieces(s, l, half, tall, lift, ball) {
-    if (!l.cols || ball * 2 < 1100) return false; const g = this.gl, parts = l.relief ? 2 : 1, room = this.el.clientWidth < 700 ? 20 : 36, rows = l.cols / 2;
+    if (!l.cols || ball * 2 < 1100) return false; const g = this.gl, room = this.el.clientWidth < 700 ? 20 : 36, rows = l.cols / 2;
     if (!this.stack) { const wrap = k => { g.texParameteri(k, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(k, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); }; this.stack = { all: g.createTexture(), map: g.createTexture(), has: new Map(), free: Array.from({ length: room }, (_, i) => i) }; g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D_ARRAY, this.stack.all); g.texStorage3D(g.TEXTURE_2D_ARRAY, 8, g.RGBA8, 1024, 1024, room); g.texParameteri(g.TEXTURE_2D_ARRAY, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); wrap(g.TEXTURE_2D_ARRAY); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, this.stack.map); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST); wrap(g.TEXTURE_2D); g.activeTexture(g.TEXTURE0); }
     const { has, free, map } = this.stack, want = new Map(); for (let i = -12; i <= 12; i++) for (let j = -8; j <= 8; j++) { const x = i / 12 * half, y = j / 8 * tall - lift, q = x * x + y * y; if (q > .98) continue; const z = Math.sqrt(1 - q), v = s.T.map((t, k) => x * s.R[k] + y * s.U[k] + z * t), c = Math.floor((Math.atan2(dot(v, s.Y), dot(v, s.X)) / (2 * Math.PI) + .5) * l.cols) % l.cols, n = Math.floor((.5 - Math.asin(clamp(dot(v, s.N), -1, 1)) / Math.PI) * rows - 1e-9), id = `${n}-${c}`; want.set(id, Math.min(want.get(id) ?? 9, q)); }
-    const now = [...want].sort((a, b) => a[1] - b[1]).slice(0, Math.floor(room / parts)).flatMap(([id]) => [l.map, l.relief].slice(0, parts).map(n => `${n}.${id}`)), use = new Set(now);
+    const now = [...want].sort((a, b) => a[1] - b[1]).slice(0, room).map(([id]) => `${l.map}.${id}`), use = new Set(now);
     if (this.half === null) for (const id of now) { if (has.has(id)) continue; if (!free.length) { const old = [...has].find(([k]) => !use.has(k)); if (!old) break; has.delete(old[0]); free.push(old[1].at); } const p = { at: free.pop() }; has.set(id, p); this.piece(id, p); }
-    if (this.fresh) { this.fresh = false; g.activeTexture(g.TEXTURE4); g.generateMipmap(g.TEXTURE_2D_ARRAY); } const where = new Uint8Array(l.cols * rows * 2).fill(255);
-    for (const [id, p] of has) { const [n, k] = id.split('.'), part = n === l.map ? 0 : n === l.relief ? 1 : -1; if (!p.ready || part < 0) continue; const [y, x] = k.split('-').map(Number); where[(y + part * rows) * l.cols + x] = p.at; }
-    g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, map); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.R8UI, l.cols, rows * 2, 0, g.RED_INTEGER, g.UNSIGNED_BYTE, where); g.activeTexture(g.TEXTURE0); return true;
+    if (this.fresh) { this.fresh = false; g.activeTexture(g.TEXTURE4); g.generateMipmap(g.TEXTURE_2D_ARRAY); } const where = new Uint8Array(l.cols * rows).fill(255);
+    for (const [id, p] of has) { const [n, k] = id.split('.'); if (!p.ready || n !== l.map) continue; const [y, x] = k.split('-').map(Number); where[y * l.cols + x] = p.at; }
+    g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, map); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.R8UI, l.cols, rows, 0, g.RED_INTEGER, g.UNSIGNED_BYTE, where); g.activeTexture(g.TEXTURE0); return true;
   }
   async piece(id, p) {
     const { has } = this.stack, mine = () => !this.over && has.get(id) === p; try { const a = await fetch(`${FILES.planets}/${id}.webp`); if (!a.ok) throw 0; const b = await createImageBitmap(await a.blob()); if (!mine()) return; const g = this.gl; g.activeTexture(g.TEXTURE4); g.texSubImage3D(g.TEXTURE_2D_ARRAY, 0, 0, 0, p.at, 1024, 1024, 1, g.RGBA, g.UNSIGNED_BYTE, b); g.activeTexture(g.TEXTURE0); b.close(); p.ready = this.fresh = true; this.draw(); }
@@ -140,11 +139,11 @@ class Ball {
     this.shown = this.half ?? this.wanted(); const half = this.shown * s.km / body.r, tall = half * h / w, px = half * 2 / (w * d), lift = tall * (this.low() - this.high()) / h, ball = w / 2 / half;      // in the planet's own half widths; ball: how many dots on the screen it is
     for (const c of [this.ball, this.dots]) if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
     if (g) {
-      g.viewport(0, 0, this.ball.width, this.ball.height); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const main = l.color ? { ready: true } : l.tiles ? {} : !l.live ? this.pic(l.map, l.small) : this.maps?.[l.live] ? this.pic(this.maps[l.live].file, true, `${DATA}/live/sun`) : {}, ring = body.ring && this.pic('saturn-ring'), bump = l.relief && this.pic(l.relief, l.small);
+      g.viewport(0, 0, this.ball.width, this.ball.height); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const main = l.color ? { ready: true } : l.tiles ? {} : !l.live ? this.pic(l.map, l.small) : this.maps?.[l.live] ? this.pic(this.maps[l.live].file, true, `${DATA}/live/sun`) : {}, ring = body.ring && this.pic('saturn-ring');
       if (main.ready && (!ring || ring.ready) && ball > .8) {
-        [[0, main], [1, ring], [2, bump]].forEach(([n, t]) => { if (t?.ready?.constructor?.name !== 'WebGLTexture') return; g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, t.ready); }); g.activeTexture(g.TEXTURE0);
+        [[0, main], [1, ring]].forEach(([n, t]) => { if (t?.ready?.constructor?.name !== 'WebGLTexture') return; g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, t.ready); }); g.activeTexture(g.TEXTURE0);
         for (const k of ['N', 'X', 'Y', 'S', 'R', 'U', 'T']) g.uniform3fv(u(k), s[k]); g.uniform2f(u('size'), half, tall); g.uniform1f(u('lift'), lift); g.uniform1f(u('px'), px); g.uniform1f(u('flat_'), body.flat); g.uniform1i(u('kind'), l.color ? 1 : 0); g.uniform3fv(u('tint'), l.color ?? [1, 1, 1]); g.uniform1f(u('whole'), this.dark && !l.always ? 0 : 1); g.uniform3fv(u('glow'), l.glow ?? [0, 0, 0]); g.uniform1f(u('dim'), this.name === 'Moon' ? .035 : .012); g.uniform1i(u('cols'), this.pieces(s, l, half, tall, lift, ball * d) ? l.cols : 0);
-        g.uniform1i(u('rings'), ring ? 1 : 0); g.uniform2fv(u('rr'), body.ring ?? [0, 1]); g.uniform1i(u('relief'), bump?.ready ? 1 : 0); g.uniform1i(u('eclipse'), s.eclipse ? 1 : 0); if (s.eclipse) { g.uniform3fv(u('earth'), s.eclipse.earth); g.uniform3fv(u('axis'), s.eclipse.axis); g.uniform2fv(u('shade'), s.eclipse.shade); }
+        g.uniform1i(u('rings'), ring ? 1 : 0); g.uniform2fv(u('rr'), body.ring ?? [0, 1]); g.uniform1i(u('eclipse'), s.eclipse ? 1 : 0); if (s.eclipse) { g.uniform3fv(u('earth'), s.eclipse.earth); g.uniform3fv(u('axis'), s.eclipse.axis); g.uniform2fv(u('shade'), s.eclipse.shade); }
         const m = s.moons.map(x => x.dark ? 0 : Math.max(x.r, px * 2.6 * d / 1.5)); while (m.length < 4) m.push(0); g.uniform1fv(u('ms'), m); g.uniform3fv(u('mp'), [...s.moons.flatMap(x => x.at), ...Array(12).fill(0)].slice(0, 12)); g.uniform3fv(u('mc'), [...s.moons.flatMap(x => x.c), ...Array(12).fill(0)].slice(0, 12)); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
       }
     }

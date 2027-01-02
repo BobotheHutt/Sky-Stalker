@@ -1,9 +1,9 @@
 The pictures in this folder are made by tools/planets.py, tools/planet-tiles.py and tools/venus-clouds.py, which name every source file. All are resized or adapted.
-A name with numbers, such as moon.5-7, is one piece of the sharp map of that name.
+A name with numbers, such as io.5-7, is one piece of the sharp map of that name.
 
 NASA and USGS, public domain in the United States, credit as given in site/closeup.js:
   jupiter (PIA07782), jupiter-uv (PIA03474), venus-radar (PIA00255, PIA00256, gaps filled from the Magellan map in Wakusei Planets),
-  moon, moon-relief (CGI Moon Kit, NASA's Scientific Visualization Studio, from LRO), mercury, mercury-color (MESSENGER, NASA/Johns Hopkins APL/Carnegie Institution of Washington, by way of USGS),
+  mercury, mercury-color (MESSENGER, NASA/Johns Hopkins APL/Carnegie Institution of Washington, by way of USGS),
   mars-height (MOLA, NASA/JPL/GSFC, by way of USGS), saturn-ring (Cassini, NASA/JPL/Space Science Institute, as prepared by Wakusei Planets),
   saturn-infrared, jupiter-infrared (Li, Liming, Robert West, Xun Jiang, and Benjamin Knowles (2023), Cassini ISS Global Maps of Jupiter and Saturn Bundle, NASA Planetary Data System, https://doi.org/10.17189/rkkb-6y30; the colors are added)
   io, europa, ganymede, callisto (Galileo and Voyager, NASA/JPL/USGS; the color of europa and callisto is added), titan (Cassini, NASA/JPL-Caltech/Space Science Institute, by way of USGS), triton (Voyager 2, NASA/JPL/USGS),

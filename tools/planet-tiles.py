@@ -1,7 +1,7 @@
 """Sharp maps for zooming in on the Moon and the planets (site/closeup.js), cut into pieces, so that only what is looked at is loaded.
   python3 tools/planet-tiles.py <folder with the sources> [names]      needs opencv-python-headless, numpy, tifffile, imagecodecs; after tools/planets.py
 Sources, by the names they have in the folder:
-  lroc_color_16bit_srgb_16k.tif ldem_64_uint.tif    https://svs.gsfc.nasa.gov/4720, NASA's CGI Moon Kit: color from LRO's camera, heights from its laser
+  ldem_64_uint.tif                                  https://svs.gsfc.nasa.gov/4720, NASA's CGI Moon Kit: the heights of the Moon from LRO's laser
   Mercury_MESSENGER_MDIS_Basemap_BDR_Mosaic_Global_166m.tif, Mercury_MESSENGER_MDIS_Basemap_EnhancedColor_Mosaic_Global_665m.tif, Mars_MGS_MOLA_ClrShade_merge_global_463m.tif
                    https://planetarymaps.usgs.gov/mosaic/
   Io_, Europa_, Ganymede_, Callisto_, Titan_, Triton_, Charon_, Pluto_ and Ceres_*.tif, by the names in WORLDS    https://planetarymaps.usgs.gov/mosaic/
@@ -41,13 +41,6 @@ def whole(name, i, q, small=True):
     save(name, cv2.resize(i, (4096, 2048), interpolation=cv2.INTER_AREA), q)
     if small: save(name + '-small', cv2.resize(i, (2048, 1024), interpolation=cv2.INTER_AREA), q)
 
-def moon():
-    i = byte(shrink(tif('lroc_color_16bit_srgb_16k.tif'), 16)[..., 2::-1] / 257); cut('moon', i, 72); whole('moon', i, 80)
-def relief():                                                  # which way the ground tilts: east in red, north in green; twice as steep as it is, to show
-    h = shrink(tif('ldem_64_uint.tif'), 16) / 2; H, W = h.shape; step = 2 * np.pi * 1737400 / W; lat = np.radians(90 - (np.arange(H) + .5) / H * 180)
-    def tilt(h, step, wide=1):
-        x = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * step * np.maximum(np.cos(np.radians(90 - (np.arange(h.shape[0]) + .5) / h.shape[0] * 180)), .02))[:, None]; y = np.gradient(h, axis=0) / -step; x, y = -2 * x, -2 * y; n = np.sqrt(x * x + y * y + 1); return byte(np.stack([np.full_like(x, 128), y / n * 127.5 + 127.5, x / n * 127.5 + 127.5], 2) + .5)
-    cut('moon-relief', tilt(h, step), 74); s = cv2.resize(h, (4096, 2048), interpolation=cv2.INTER_AREA); t = tilt(s, step * W / 4096); save('moon-relief', t, 82); save('moon-relief-small', cv2.resize(t, (2048, 1024), interpolation=cv2.INTER_AREA), 84)
 def mercury():
     g = shrink(tif('Mercury_MESSENGER_MDIS_Basemap_BDR_Mosaic_Global_166m.tif'), 16); g = g.reshape(g.shape[:2]); ok = g > 0; lo, hi = np.percentile(g[ok], [.5, 99.7]); i = byte(30 + ((g - lo) / (hi - lo)).clip(0, 1) ** .62 * 222); i[~ok] = np.median(i[ok]); cut('mercury', i, 68); whole('mercury', i, 80)
 def enhanced():
@@ -130,7 +123,7 @@ def extras():
     i = cv2.imread(os.path.join(SRC, 'LDAM_GRGM1200A_002_700_16PPD-0centered.jpg')); whole('moon-gravity', i, 78)
     i = cv2.imread(os.path.join(SRC, 'BlackMarble_2016_global_7km.png'))[:2880].astype(np.float32); i = cv2.resize(i, (6 * IN, 3 * IN), interpolation=cv2.INTER_CUBIC).clip(0, 255) / 255; warm = (i[..., 2] - i[..., 0] * .95).clip(0, 1); warm = (warm * 2.6 + cv2.GaussianBlur(warm, (0, 0), 3) * 3.2)[..., None] * np.float32((.62, .84, 1)); i = byte(255 * (i ** .8 * 1.1 + warm)); cut('earth-night', i, 72); whole('earth-night', i, 82)      # brighter than it came
     i = cv2.imread(os.path.join(SRC, 'PIA24027.img')); i = cv2.resize(i, (8 * IN, 4 * IN), interpolation=cv2.INTER_AREA); cut('enceladus-infrared', i, 72); whole('enceladus-infrared', i, 82)
-JOBS = {f.__name__: f for f in (moon, relief, mercury, enhanced, height, venus, infrared, neptune, extras)}
+JOBS = {f.__name__: f for f in (mercury, enhanced, height, venus, infrared, neptune, extras)}
 JOBS.update({n + '-height': (lambda n=n: terrain(n)) for n in HEIGHTS})
 def run(n): world(n) if n in WORLDS else JOBS[n](); return n
 if __name__ == '__main__':
