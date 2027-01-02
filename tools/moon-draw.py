@@ -116,7 +116,7 @@ def block(L, n, x0, x1, y0, y1):
     c = [m.sample(m.fit(COLOR[i], .798, px), lon, lat) / 65535 for i in range(3)]; o = np.stack([np.where(v <= .04045, v / 12.92, ((np.maximum(v, 0) + .055) / 1.055) ** 2.4) for v in c[::-1]], 2).astype(np.float32); u = MUCH(L); v = np.maximum(at(lit), m.FILL * .5) ** (.80 - .25 * u) * np.exp(1.6 * at(form) * (1 - .55 * u))
     if u: v *= np.maximum(np.exp(photo(L, lon, lat) * u), .07)
     o = o * v[..., None] * EXP; y = o @ np.float32([.07, .72, .21]); o *= (np.where(y > .5, .5 + .5 * np.tanh((y - .5) / .5), y) / np.maximum(y, 1e-4))[..., None]; o = np.clip(o / np.maximum(1, o.max(2))[..., None], 0, 1); return (np.where(o <= .0031308, 12.92 * o, 1.055 * o ** (1 / 2.4) - .055) * 255 + .5).astype(np.uint8)
-EXP = 1.15
+EXP = .62
 def draw(L, n):
     k = max(1, 8 >> L); s = E // k; o = np.empty((E, E, 3), np.uint8)
     for a in range(k):
